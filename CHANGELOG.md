@@ -260,3 +260,24 @@ phrases, covers 18.1s of the track, hash ok"), median shot 1.14 s. Ten of 13 lin
   so full that the composed hole is thin. Those shots need either a wider composition or the line moved to a
   neighbouring phrase.
 - The gate cannot read words; it proves timing against this track, not correctness of the lyrics.
+
+## Cycle 13 — 2026-12-12
+
+**Changed.**
+- New `tools/check_zones.py`: scores each shot's declared `text_zone` with the box the words will actually
+  occupy and exits non-zero when the zone is busy. It found exactly the three shots I had seen by eye, in
+  under a second, before any render. Documented in SKILL.md Step 6 and trap 27.
+- Fixed a real placement bug: on bottom anchors (`bc`, `bl`, `br`) the second line was stacked on top of the
+  hero word instead of above it, so "Kehna hai" and "nazron ka" printed on top of each other. The rest line
+  now stacks above the hero's top edge.
+- Regenerated the eyes panel, which had come back with a hard rectangular border that read as a pasted
+  collage, and re-paired two panels with the zones their compositions actually left empty.
+
+**Test 13 (out/test-31.mp4).** 13 shots, real 13-line lyric track, `check_zones.py` reports 0 of 13 zones
+busy, GATE: PASS ("13 lines, 13 phrases, covers 18.1s of the track, hash ok"), median shot 1.14 s. Every
+line now sits on paper, and the two-line stacks read correctly.
+
+**What still fails.**
+- "Teri ore dil pheka" on the reach panel sits close to the boy's head - inside the limit, but tight.
+- The gate still cannot read words; timing against this track is proven, lyric correctness is not.
+- The whip is still a slide, not a smear; motion is camera-only.

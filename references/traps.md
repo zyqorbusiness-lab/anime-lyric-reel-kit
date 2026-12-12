@@ -57,3 +57,7 @@
     the real track with the song's real lines, and `plan.lyrics` declaring the source. `qc.py` now FAILS a
     plan with text but no lyric source, a track whose hash does not match the one the lines were timed
     against, and lines that do not start on a vocal phrase boundary.
+27. **A zone that is empty somewhere else.** The panel has a hole, the plan points at a different side, and
+    the words land on a head. Fix: `check_zones.py` before the render; it scores the declared zone with the
+    real text box and fails when it is busy. Matching the zone to the panel took three shots in example-05
+    from "TOO BUSY" to clean without redrawing anything.

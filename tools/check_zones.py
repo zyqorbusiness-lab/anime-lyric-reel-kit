@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Check that every declared text_zone is actually empty, before you render.
+
+usage: check_zones.py plan.json [--lyrics lyrics.txt] [--max 0.28] [--json]
+
+A panel can be drawn with a hole and still have the hole in the wrong place, or too small for the line
+that lands on it. This scores each shot's declared zone with the box the words will really occupy, using
+line density as the subject mask (skin is paper colour in this style, so colour tells you nothing).
+
+Exit code 1 when a zone is too busy: fix the panel, not the gate.
+"""
+import sys, os, json, argparse
+import numpy as np
+from PIL import Image, ImageFilter
+
+ZONES = {"tc": (50, 9, "an8"), "bc": (50, 91, "an2"),
+         "tl": (8, 11, "an7"), "tr": (92, 11, "an9"),
+         "bl": (8, 89, "an1"), "br": (92, 89, "an3"),
+         "ml": (8, 47, "an4"), "mr": (92, 47, "an6")}
+RIGHT = ("an9", "an3", "an6")
+LEFT = ("an7", "an1", "an4")
+
+def subject_mask(path, zoom=1.08, move="drift"):
+    im = Image.open(path).convert("RGB")
+    eff = max(zoom, 1.12 if move == "drift" else 1.0)
+    if eff > 1.001:
+        W0, H0 = im.size
+        cw, ch = int(W0 / eff), int(H0 / eff)
+        im = im.crop(((W0 - cw) // 2, (H0 - ch) // 2, (W0 + cw) // 2, (H0 + ch) // 2))
+    im = im.resize((320, 180))
+    g = np.asarray(im.convert("L").filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32) / 255.0
+    gx = np.zeros_like(g); gy = np.zeros_like(g)
+    gx[:, 1:-1] = np.abs(g[:, 2:] - g[:, :-2]) * 0.5
+    gy[1:-1, :] = np.abs(g[2:, :] - g[:-2, :]) * 0.5
+    mag = np.hypot(gx, gy)
+    mag[:3, :] = 0; mag[-3:, :] = 0; mag[:, :3] = 0; mag[:, -3:] = 0
+    m8 = np.clip(mag * 255 * 4, 0, 255).astype(np.uint8)
+    mb = np.asarray(Image.fromarray(m8).filter(ImageFilter.GaussianBlur(2)), dtype=np.float32) / 255.0
+    ref = np.percentile(mb, 95) or 1.0
+    return np.clip(mb / (ref * 0.6), 0.0, 1.0)
+
+def box(zone, hero, rest, w, h, hero_px=128, rest_px=54):
+    px, py, an = ZONES[zone]
+    x = px / 100.0 * w
+    avail = (x - 16) if an in RIGHT else ((w - x - 16) if an in LEFT else 2 * min(x, w - x) - 16)
+    hs = min(hero_px, int(hero_px * 10 / max(4, len(hero))))
+    rs = min(rest_px, int(rest_px * 22 / max(6, len(rest)))) if rest else 0
+    bw = max(len(hero) * hs * 0.52, len(rest) * rs * 0.52 if rest else 0)
+    bh = hs + (rs + 18 if rest else 0)
+    x0 = (x - bw) / w if an in RIGHT else (x / w if an in LEFT else (x - bw / 2) / w)
+    y0 = (py / 100.0) - (bh / h) if an in ("an1", "an2", "an3") else py / 100.0
+    return max(0.0, x0), min(1.0, x0 + bw / w), max(0.0, y0), min(1.0, y0 + bh / h)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("plan"); ap.add_argument("--lyrics", default="")
+    ap.add_argument("--max", type=float, default=0.28, help="busiest a zone may be (share of ink under the words)")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    plan = json.load(open(a.plan))
+    w, h = plan.get("w", 1280), plan.get("h", 720)
+    lines = []
+    lf = a.lyrics or (plan.get("lyrics") or {}).get("file", "")
+    if lf and os.path.exists(lf):
+        lines = [l.strip().split("|") for l in open(lf, encoding="utf-8") if l.strip() and not l.startswith("#")]
+    t, rows, bad = 0.0, [], 0
+    for i, s in enumerate(plan["shots"]):
+        zone = s.get("text_zone")
+        if not zone or zone not in ZONES:
+            rows.append(dict(shot=i, zone=None, score=None, verdict="no zone declared"))
+        else:
+            ln = lines[i] if i < len(lines) else None
+            hero = ln[2] if ln else "Mai tere"
+            rest = ln[3] if ln else "deewane"
+            m = subject_mask(s["image"], float(s.get("zoom", 0.08)), s.get("move", "drift"))
+            x0, x1, y0, y1 = box(zone, hero, rest, w, h)
+            H, W = m.shape
+            reg = m[int(y0 * H):max(int(y1 * H), int(y0 * H) + 1), int(x0 * W):max(int(x1 * W), int(x0 * W) + 1)]
+            frac = float(reg.mean()) if reg.size else 1.0
+            ok = frac <= a.max
+            bad += 0 if ok else 1
+            rows.append(dict(shot=i, zone=zone, score=round(frac, 2),
+                             verdict="ok" if ok else "TOO BUSY - redraw with a bigger hole"))
+        t += s["dur"]
+    if a.json:
+        print(json.dumps(dict(rows=rows, busy=bad, limit=a.max)))
+    else:
+        for r in rows:
+            sc = "" if r["score"] is None else f"{r['score']:.2f}"
+            print(f"shot {r['shot']:2d}  zone {str(r['zone']):4s}  ink {sc:5s}  {r['verdict']}")
+        print(f"\n{bad} of {len(rows)} zones over the {a.max} limit")
+    sys.exit(1 if bad else 0)
+
+if __name__ == "__main__":
+    main()

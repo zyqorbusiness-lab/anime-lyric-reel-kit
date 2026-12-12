@@ -121,6 +121,15 @@ python3 tools/captions_ass.py build/beatmap.json lyrics.txt --style paper --out 
 Two tiers per line (`hero` + `rest`), jitter, 80 ms pop-in, safe margins. Then check every line against the
 frame it lands on: no word over a face, no word off the edge, no line longer than 3 words at hero size.
 
+**Check the zones before you render.**
+```
+python3 tools/check_zones.py build/plan.json --lyrics lyrics.txt
+```
+It scores every declared `text_zone` with the box the words will really occupy and exits non-zero when a
+zone is too busy (over 0.28 ink). Fix the panel or move the line; do not render and hope. A panel can be
+drawn with a hole and still have the hole where the line is not - this is how that gets caught in seconds
+instead of after a render.
+
 **Placement.** Add `--zones-from examples/example-02/plan.json`: a shot that declares `text_zone` gets that
 anchor (the panel was drawn for it), and the rest are placed by scoring
 the box its glyphs will actually occupy against a subject mask of the shot: the anchor with the least

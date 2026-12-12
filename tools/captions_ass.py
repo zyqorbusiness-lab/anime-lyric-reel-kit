@@ -183,9 +183,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         hsize=_fit(hero, int(st["hero_size"]*min(1.0, 10.0/max(4,len(hero)))), avail)
         rsize=_fit(rest, int(st["rest_size"]*min(1.0, 22.0/max(6,len(rest)))), avail) if rest else 0
         hx,hy=x,y; rx=x
-        if an in ("an1","an2"):
-            # bottom anchors: the hero baseline is the bottom edge, so the rest line goes ABOVE it
-            ry=y-(rsize+8)
+        if an in ("an1","an2","an3"):
+            # bottom anchors: the hero's bottom edge is y, so the rest line stacks above the hero's TOP
+            ry=y-hsize-8
         else:
             ry=y+hsize+8
         ev.append(f"Dialogue: 1,{ts(l['start'])},{ts(l['end'])},{style},,0,0,0,,{{\\an{an[2:]}\\pos({hx},{hy})\\fad(40,20)\\frz{rot}{halo}\\t(0,80,\\fscx100\\fscy100)\\t(0,0,\\fscx94\\fscy94)}}{hero}")
