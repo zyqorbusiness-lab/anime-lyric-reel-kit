@@ -73,11 +73,30 @@ def main():
                      "--style", "paper", "--zones-from", a.plan, "--out", ass])
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
+
+    # lane/audio: cut -> duck -> fade -> two-pass master, then the reel encodes that file instead of
+    # normalising a raw cut on the way into the encoder. The stage writes its own measurements next to
+    # the mix, and audio_qc gates the delivered audio after the render.
+    mix_out = os.path.join(os.path.dirname(a.out) or ".", "mix.wav")
+    mix_cmd = [a.py, f"{here}/audio_mix.py", a.plan, "--out", mix_out]
+    if plan.get("voice", {}).get("file"):
+        mix_cmd += ["--voice", plan["voice"]["file"]]
+    run("audio_mix", mix_cmd)
+    plan = json.load(open(a.plan))
+    plan["audio_master_file"] = mix_out
+    json.dump(plan, open(a.plan, "w"), indent=1)
+
     run("assemble", [a.py, f"{here}/assemble.py", a.plan, "--out", a.out])
     run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", a.plan])
     # the colour gate: paper on the reference value, ink still dark enough, one paper hue, a real
     # vignette and real grain. qc.py owns timing and loudness; this owns the look (tools/grade.py).
     run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", a.plan])
+    # the audio gate, last: stream format, loudness, peaks, declick and tail, ducking under the voice
+    aq = [a.py, f"{here}/audio_qc.py", a.out, "--plan", a.plan,
+          "--music", mix_out.rsplit(".", 1)[0] + ".music.wav"]
+    if plan.get("voice", {}).get("file"):
+        aq += ["--voice", plan["voice"]["file"]]
+    run("audio_qc", aq)
     print(f"\nDONE {a.out}")
 
 if __name__ == "__main__":

@@ -87,10 +87,23 @@ def main():
     vf += grade.look_chain(plan)
     vf.append("format=yuv420p")
     cmd=["ffmpeg","-v","error","-y","-i",joined]
-    if plan.get("audio"): cmd+=["-ss",str(plan.get("audio_start",0)),"-i",plan["audio"]]
+    # lane/audio: the sound is cut, ducked, faded and mastered by audio_mix.py. When the plan carries
+    # audio_master_file, that file is already the right length and already at the delivery target, so this
+    # stage only ENCODES it. Otherwise the old single-pass path still works for a raw cut. Either way the
+    # output is forced to 48 kHz: ffmpeg 8's loudnorm leaves the stream at 96 kHz and a 96 kHz AAC is a
+    # delivery bug, not a quality win.
+    mastered = plan.get("audio_master_file")
+    asrc = mastered or plan.get("audio")
+    if asrc:
+        cmd += (["-i", asrc] if mastered else ["-ss", str(plan.get("audio_start", 0)), "-i", asrc])
     cmd+=["-vf",",".join(vf)]
-    if plan.get("audio"):
-        cmd+=["-af","loudnorm=I=-14:TP=-1:LRA=11","-c:a","aac","-b:a","192k","-shortest"]
+    if asrc:
+        if mastered:
+            cmd += ["-af", "aresample=48000", "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-ac", "2",
+                    "-shortest"]
+        else:
+            cmd += ["-af", "loudnorm=I=-14:TP=-1:LRA=11,aresample=48000", "-c:a", "aac", "-b:a", "320k",
+                    "-ar", "48000", "-ac", "2", "-shortest"]
     cmd+=["-c:v","libx264","-preset","medium","-crf","18","-movflags","+faststart",a.out]
     run(cmd)
     print("wrote",a.out)

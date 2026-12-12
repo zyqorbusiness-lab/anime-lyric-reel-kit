@@ -63,26 +63,47 @@ def phrases(a, sr, hop=0.01, win=0.04):
     med = sorted(energy)[len(energy) // 2]
     return [(s, t) for (s, t), en in zip(merged, energy) if en >= 0.45 * med]
 
-def boundaries(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4):
-    """Every phrase boundary the audio supports - no forced count.
-
-    A song has music under every line, so quiet gaps are not phrase breaks; the dip where a line ends
-    and the breath starts is. Boundaries are the deepest local minima of the smoothed envelope, and a
-    boundary is only kept if it leaves plausible phrase lengths on both sides (0.9-3.4 s). Forcing the
-    count to the number of lines hides a wrong line list - better to report the mismatch.
-    """
+def _envelope(a, sr, hop=0.01):
     h, w = int(sr * hop), int(sr * 0.04)
     idx = np.arange(0, max(1, len(a) - w), h)
     e = np.array([np.sqrt(np.mean(a[i:i + w] ** 2) + 1e-12) for i in idx], dtype=np.float32)
     k = max(1, int(0.05 / hop))
-    sm = np.convolve(e, np.ones(k) / k, mode="same")
-    dur = len(a) / sr
+    return np.convolve(e, np.ones(k) / k, mode="same")
+
+
+def _band(a, sr, lo=200.0, hi=4000.0):
+    """Zero everything outside the vocal band. A kick and a bass line live below 200 Hz and never help."""
+    if getattr(a, "ndim", 1) > 1:
+        a = a.mean(axis=1)
+    n = len(a)
+    spec = np.fft.rfft(a)
+    f = np.fft.rfftfreq(n, 1.0 / sr)
+    spec[(f < lo) | (f > hi)] = 0.0
+    return np.fft.irfft(spec, n).astype(np.float32)
+
+
+def _contrast(sm, hop, win=1.2):
+    """Level relative to its own slow floor: a valley is a dip against the music, not against silence.
+
+    With a steady pad under the lines the absolute envelope never falls far, so an absolute depth test
+    stops seeing phrase breaks. Dividing by a 1.2 s running mean makes the dip scale-free, which is what a
+    ducked pad or a constant pad both leave behind.
+    """
+    k = max(3, int(win / hop))
+    floor = np.convolve(sm, np.ones(k) / k, mode="same")
+    return (sm / (floor + 1e-9)).astype(np.float32)
+
+
+def _valleys(sm, hop, min_phrase, dur, rel=True):
+    """Local minima of a 1-D level curve, deepest first, kept if they leave plausible phrases."""
     rad = int(0.25 / hop)
     cands = []
     for i in range(int(min_phrase / hop), len(sm) - int(min_phrase / hop)):
         lo, hi = max(0, i - rad), min(len(sm), i + rad + 1)
+        peak = float(sm[lo:hi].max())
         if sm[i] <= sm[lo:hi].min() + 1e-9:
-            cands.append((float(sm[lo:hi].max()) - float(sm[i]), i * hop))
+            depth = (peak - float(sm[i])) / (peak + 1e-9) if rel else (peak - float(sm[i]))
+            cands.append((depth, i * hop))
     cands.sort(reverse=True)
     keep = []
     for depth, t in cands:
@@ -94,6 +115,56 @@ def boundaries(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4):
         keep.append(t)
     return sorted(keep)
 
+
+def boundary_variants(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4):
+    """Phrase boundaries under four readings of the same audio, most literal first.
+
+    A constant or ducked music bed keeps the absolute envelope up in the gaps, and then the plain detector
+    finds fewer valleys than the song has lines. It used to fail the run and blame the line list. These
+    variants are cheap to compute and each is a legitimate reading:
+
+      1 full band        the original detector, absolute level, deepest dips
+      2 vocal band       same, but with everything outside 200-4000 Hz removed
+      3 vocal contrast   vocal band, level divided by its own 1.2 s floor (a dip against the music)
+      4 full contrast    the same relative test on the whole band
+
+    `boundaries()` picks the reading whose phrase count matches the line count when it knows the count, and
+    otherwise keeps the original behaviour, so nothing silently changes for audio that already worked.
+    """
+    dur = len(a) / sr
+    out = []
+    sm_full = _envelope(a, sr, hop)
+    sm_band = _envelope(_band(a, sr), sr, hop)
+    out.append(("full band", _valleys(sm_full, hop, min_phrase, dur)))
+    out.append(("vocal band 200-4000", _valleys(sm_band, hop, min_phrase, dur)))
+    out.append(("vocal contrast", _valleys(_contrast(sm_band, hop), hop, min_phrase, dur)))
+    out.append(("full contrast", _valleys(_contrast(sm_full, hop), hop, min_phrase, dur)))
+    return out
+
+
+def boundaries(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4, n_hint=None):
+    """Every phrase boundary the audio supports - no forced count.
+
+    A song has music under every line, so quiet gaps are not phrase breaks; the dip where a line ends
+    and the breath starts is. Boundaries are the deepest local minima of the smoothed envelope, and a
+    boundary is only kept if it leaves plausible phrase lengths on both sides (0.9-3.4 s). Forcing the
+    count to the number of lines hides a wrong line list - better to report the mismatch.
+
+    `n_hint` is the number of lyric lines, when the caller knows it. It does not force the count: it only
+    lets the caller pick which of the four readings to believe. Without a hint the original full-band
+    reading is returned, which is the behaviour every existing caller already had.
+    """
+    variants = boundary_variants(a, sr, hop, min_phrase, max_phrase)
+    if not n_hint:
+        return variants[0][1]
+    want = max(1, int(n_hint) - 1)
+    for name, cuts in variants:
+        if len(cuts) == want:
+            return cuts
+    best = min(variants, key=lambda v: (abs(len(v[1]) - want), -len(v[1])))
+    return best[1]
+
+
 def vocal_onset(a, sr, t0, t1, hop=0.01):
     """Where the voice actually starts inside a phrase window.
 
@@ -103,18 +174,19 @@ def vocal_onset(a, sr, t0, t1, hop=0.01):
     """
     h, w = int(sr * hop), int(sr * 0.04)
     i0, i1 = int(t0 / hop), min(int(t1 / hop), int(len(a) / sr / hop))
-    seg = a[i0 * h:i1 * h]
+    seg = _band(a[i0 * h:i1 * h], sr)   # a bed under the voice would otherwise keep the level up
     if seg.size < w * 2:
         return t0
     e = np.array([np.sqrt(np.mean(seg[i:i + w] ** 2) + 1e-12) for i in range(0, len(seg) - w, h)])
     k = max(1, int(0.03 / hop))
     sm = np.convolve(e, np.ones(k) / k, mode="same")
     peak = float(np.percentile(sm, 95)) or 1.0
-    loud = np.where(sm >= 0.30 * peak)[0]
+    floor = float(np.percentile(sm, 10))          # whatever the music is holding up between words
+    loud = np.where(sm >= floor + 0.30 * (peak - floor))[0]
     if loud.size == 0:
         return t0
     i = int(loud[0])
-    while i > 0 and sm[i] > 0.15 * peak:
+    while i > 0 and sm[i] > floor + 0.15 * (peak - floor):
         i -= 1
     return round(t0 + i * hop, 3)
 
@@ -126,14 +198,15 @@ def vocal_offset(a, sr, t0, t1, hop=0.01):
     """
     h, w = int(sr * hop), int(sr * 0.04)
     i0, i1 = int(t0 / hop), min(int(t1 / hop), int(len(a) / sr / hop))
-    seg = a[i0 * h:i1 * h]
+    seg = _band(a[i0 * h:i1 * h], sr)   # same reason: the bed must not hold the offset out to the edge
     if seg.size < w * 2:
         return t1
     e = np.array([np.sqrt(np.mean(seg[i:i + w] ** 2) + 1e-12) for i in range(0, len(seg) - w, h)])
     k = max(1, int(0.03 / hop))
     sm = np.convolve(e, np.ones(k) / k, mode="same")
     peak = float(np.percentile(sm, 95)) or 1.0
-    voiced = np.where(sm >= 0.20 * peak)[0]
+    floor = float(np.percentile(sm, 10))
+    voiced = np.where(sm >= floor + 0.20 * (peak - floor))[0]
     if voiced.size == 0:
         return t1
     return round(t0 + int(voiced[-1]) * hop + 0.04, 3)
@@ -167,14 +240,37 @@ def main():
     lines = [l.strip() for l in raw.splitlines() if l.strip() and not l.strip().startswith("#")]
     x, sr = load(a.song)
     dur = len(x) / sr
-    cuts = boundaries(x, sr)
+    variants = boundary_variants(x, sr)
+    cuts = boundaries(x, sr, n_hint=len(lines))
     edges = [0.0] + cuts + [dur]
     ph = [(edges[i], edges[i + 1]) for i in range(len(edges) - 1)]
     if len(ph) != len(lines):
+        # Two different problems produce the same refusal, and the old message blamed the line list for
+        # both. The variants tell them apart: if a bed-masked reading finds more valleys than the plain one,
+        # the music is hiding the gaps and the line list is probably fine.
+        counts = [(name, len(c) + 1) for name, c in variants]
+        plain = counts[0][1]
+        best = max(c for _, c in counts)
         msg = [f"{a.song}: {len(ph)} sung phrases detected, but {len(lines)} lyric lines were given.",
-               "Detected phrases (start-end):"]
-        msg += [f"  {i+1:2d}  {s0:5.2f} - {s1:5.2f}" for i,(s0,s1) in enumerate(ph)]
-        msg.append("Fix the source list to match the song's own phrasing, then rerun.")
+               "Readings of the same audio (phrases found):"]
+        used_name = next((name for name, n in counts if n == len(ph)), None)
+        msg += [f"  {name:22s} {n:3d}" + ("   <- used" if name == used_name else "") for name, n in counts]
+        if best > plain:
+            msg += ["",
+                    f"Diagnosis: the plain detector finds {plain} phrases, but with the music bed removed or",
+                    f"relative to it, the same audio yields {best}. The gaps between lines are being filled by",
+                    "music, so the phrase count is short - the line list is probably fine.",
+                    "Fix the audio, not the list: use a stem with the bed quieter, low-pass the bed, or cut the",
+                    "hook where the arrangement thins. A pad that ducks in the gaps is enough to fix it."]
+        else:
+            msg += ["",
+                    f"Diagnosis: every reading agrees on {plain} phrases, so this is most likely the line list,",
+                    "not the audio - a line is missing, doubled, or two lines belong on one phrase. Split or",
+                    "merge the source list to match the song's own phrasing."]
+        msg += ["", f"Detected phrases from the {'most complete' if best > plain else 'plain'} reading:"]
+        ref = max(variants, key=lambda v: len(v[1]))[1] if best > plain else cuts
+        ref_edges = [0.0] + ref + [dur]
+        msg += [f"  {i+1:2d}  {s0:5.2f} - {s1:5.2f}" for i, (s0, s1) in enumerate(zip(ref_edges, ref_edges[1:]))]
         sys.exit("\n".join(msg))
 
     out = []; onsets = []; offsets = []
