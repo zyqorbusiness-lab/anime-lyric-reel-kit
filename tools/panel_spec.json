@@ -1,0 +1,49 @@
+{
+ "_comment": "Gates for tools/panel_audit.py. Defaults are the measured reference bands (references/reference-deep-dive.md section 7); per-panel entries override them. paper_share's floor is the study's 11%. Its ceiling is 0.95, not the study's 0.59: that band is measured on a video frame where the art fills the frame, while a panel composed with a lyric hole carries more paper by construction, and a wide shot that keeps its sense of distance sits at the top of the range (p10_walk 0.93). Anything emptier than 0.95 is a panel that needs scene detail.",
+ "defaults": {
+  "min_margin_px": 16,
+  "lw_ratio": [
+   0.75,
+   1.35
+  ],
+  "paper_share": [
+   0.11,
+   0.95
+  ],
+  "ink_share": [
+   0.0,
+   0.18
+  ],
+  "hue_sd_max_deg": 10.0,
+  "second_hue_family_max": 0.05,
+  "edge_px": [
+   1.0,
+   5.5
+  ],
+  "halation_max": 0.02,
+  "seam_max": 0.35,
+  "tie_width_max": 0.55,
+  "tie_solid_min": 0.85
+ },
+ "panels": {
+  "p1_twoshot": {},
+  "p2_glasses": {},
+  "p3_lookup": {
+   "full_bleed": true
+  },
+  "p4_eyes": {
+   "full_bleed": true
+  },
+  "p5_apart": {},
+  "p6_laugh": {},
+  "p7_reach": {},
+  "p8_wall": {},
+  "p9_charm": {},
+  "p10_walk": {},
+  "p11_walk": {},
+  "p12_eye": {
+   "full_bleed": true
+  },
+  "p13_wide": {}
+ }
+}

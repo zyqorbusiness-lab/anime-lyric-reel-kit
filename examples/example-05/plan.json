@@ -19,13 +19,13 @@
    "dur": 1.29,
    "move": "in",
    "zoom": 0.07,
-   "text_zone": "mr",
+   "text_zone": "tr",
    "faces": [
     [
      0.02,
-     0.02,
+     0.03,
      0.26,
-     0.28
+     0.3
     ]
    ],
    "line": 0,
@@ -33,19 +33,12 @@
    "of": 1
   },
   {
-   "image": "examples/example-05/p2_glasses.jpg",
+   "image": "examples/example-05/p11_shoulder.jpg",
    "dur": 1.42,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "ml",
-   "faces": [
-    [
-     0.27,
-     0.0,
-     0.34,
-     0.24
-    ]
-   ],
+   "faces": [],
    "line": 1,
    "part": 1,
    "of": 1
@@ -58,10 +51,10 @@
    "text_zone": "ml",
    "faces": [
     [
-     0.52,
+     0.55,
      0.0,
-     0.26,
-     0.26
+     0.45,
+     0.3
     ]
    ],
    "line": 2,
@@ -73,7 +66,7 @@
    "dur": 1.34,
    "move": "slam",
    "zoom": 0.07,
-   "text_zone": "bc",
+   "text_zone": "br",
    "faces": [
     [
      0.0,
@@ -91,15 +84,15 @@
    "dur": 0.8,
    "move": "slam",
    "zoom": 0.07,
-   "text_zone": "br",
+   "text_zone": "mr",
    "entry": "smear",
    "whip_side": "right",
    "faces": [
     [
      0.35,
-     0.4,
-     0.15,
-     0.15
+     0.27,
+     0.16,
+     0.1
     ]
    ],
    "line": 4,
@@ -114,10 +107,10 @@
    "text_zone": "br",
    "faces": [
     [
-     0.66,
-     0.33,
-     0.24,
-     0.2
+     0.62,
+     0.18,
+     0.28,
+     0.18
     ]
    ],
    "line": 5,
@@ -125,17 +118,17 @@
    "of": 1
   },
   {
-   "image": "examples/example-05/p7_reach.jpg",
+   "image": "examples/example-05/p11_walk.jpg",
    "dur": 1.11,
    "move": "in",
    "zoom": 0.07,
-   "text_zone": "bl",
+   "text_zone": "tr",
    "faces": [
     [
-     0.2,
      0.38,
-     0.24,
-     0.2
+     0.56,
+     0.18,
+     0.14
     ]
    ],
    "line": 6,
@@ -147,13 +140,13 @@
    "dur": 1.58,
    "move": "push",
    "zoom": 0.07,
-   "text_zone": "tl",
+   "text_zone": "ml",
    "faces": [
     [
-     0.56,
-     0.41,
-     0.18,
-     0.15
+     0.35,
+     0.3,
+     0.16,
+     0.12
     ]
    ],
    "line": 7,
@@ -165,13 +158,13 @@
    "dur": 1.61,
    "move": "in",
    "zoom": 0.07,
-   "text_zone": "ml",
+   "text_zone": "bl",
    "faces": [
     [
-     0.8,
+     0.55,
      0.35,
-     0.2,
-     0.18
+     0.45,
+     0.6
     ]
    ],
    "line": 8,
@@ -186,10 +179,10 @@
    "text_zone": "tr",
    "faces": [
     [
-     0.19,
-     0.55,
-     0.17,
-     0.13
+     0.2,
+     0.58,
+     0.26,
+     0.14
     ]
    ],
    "line": 9,
@@ -197,21 +190,14 @@
    "of": 1
   },
   {
-   "image": "examples/example-05/p11_walk.jpg",
+   "image": "examples/example-05/p7_reach_gutter.jpg",
    "dur": 1.35,
    "move": "in",
    "zoom": 0.07,
-   "text_zone": "tr",
+   "text_zone": "bc",
    "entry": "smear",
    "whip_side": "left",
-   "faces": [
-    [
-     0.33,
-     0.53,
-     0.17,
-     0.14
-    ]
-   ],
+   "faces": [],
    "line": 10,
    "part": 1,
    "of": 1
@@ -224,10 +210,10 @@
    "text_zone": "tl",
    "faces": [
     [
-     0.85,
-     0.55,
-     0.15,
-     0.28
+     0.75,
+     0.38,
+     0.25,
+     0.45
     ]
    ],
    "line": 11,
@@ -235,19 +221,12 @@
    "of": 1
   },
   {
-   "image": "examples/example-05/p13_wide.jpg",
+   "image": "examples/example-05/p2_glasses_gutter.jpg",
    "dur": 1.37,
    "move": "drift",
    "zoom": 0.07,
-   "text_zone": "tc",
-   "faces": [
-    [
-     0.06,
-     0.76,
-     0.22,
-     0.12
-    ]
-   ],
+   "text_zone": "bc",
+   "faces": [],
    "line": 12,
    "part": 1,
    "of": 2
@@ -260,16 +239,15 @@
    "text_zone": "tc",
    "faces": [
     [
-     0.06,
-     0.76,
-     0.22,
-     0.12
+     0.04,
+     0.78,
+     0.24,
+     0.14
     ]
    ],
    "line": 12,
    "part": 2,
    "of": 2
   }
- ],
- "audio_master_file": "out/mix.wav"
+ ]
 }
