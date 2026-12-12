@@ -127,3 +127,19 @@ also varies by side across the reel instead of clustering in one corner.
 - Motion is still camera-only. Image-to-video per panel is the next real upgrade, and now that panels are
   composed with a hole, the hole has to stay still in the generated motion.
 - Song audio in the test is the reference's own track: private test only.
+
+## Cycle 7 — 2026-12-12
+
+**Changed.** `assemble.py` gets two new camera moves and a transition. `slam` lands from a close crop and
+settles in 4 frames (impact beats), `push` is a steady creep for held beats, and `entry: "whip"` slides the
+frame in from the side over 4 frames so a cut reads as a pan. SKILL.md Step 5 lists the moves and the 6%
+framing cost of the whip.
+
+**Test 7 (out/test-23.mp4).** example-02 re-rendered with moves cycling slam/drift/push/in/out and whips on
+shots 4, 7 and 10. 15.6 s, 11 shots, GATE: PASS. Frame checks at 4.30 / 4.40 / 5.00 s show the whip sliding
+in and settling inside 4 frames with the lyric already parked in the composed paper. No line moved.
+
+**What still fails.**
+- The whip's 6% zoom is a visible framing pop between whip shots and the rest. It works, but a real whip
+  needs a smear, not just a slide, and ffmpeg's boxblur has no timeline support for a 4-frame smear.
+- Motion is still camera only. That is the last structural gap between this and the references.

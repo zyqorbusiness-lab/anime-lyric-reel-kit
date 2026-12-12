@@ -11,7 +11,11 @@ MOVES={"drift":"z='min({zmax},1+{amt}*on/{frames})'",
        "in":"z='min({zmax},1+{amt}*on/{frames})'",
        "out":"z='max(1.0,{zmax}-{amt}*on/{frames})'",
        "pan_l":"z='1.06'",
-       "none":"z='1.0'"}
+       "none":"z='1.0'",
+       # slam: land hard from a close crop and settle in 4 frames - manga impact grammar
+       "slam":"z='if(lt(on,4),1.0+{amt}*2.4*(4-on)/4,min({zmax},1.0+{amt}))'",
+       # push: slow creep in that never stops, for held beats
+       "push":"z='min({zmax},1+{amt}*on/{frames})'"}
 
 def shot_clip(s,i,td):
     w,h,fps=td["w"],td["h"],td["fps"]; frames=max(1,int(round(s["dur"]*fps)))
@@ -27,6 +31,12 @@ def shot_clip(s,i,td):
     if mv=="drift":
         vf+=(f",scale={int(w*1.12)}:{int(h*1.12)},rotate='0.006*sin(2*PI*t/3.4)':fillcolor=black@0,"
              f"crop={w}:{h}:(iw-{w})/2+2*sin(t*1.3):(ih-{h})/2+2*cos(t*1.1)")
+    if s.get("entry")=="whip":
+        # whip-in: the frame slides in from the side over 4 frames, so a cut reads as a pan
+        side=s.get("whip_side","right")
+        vf+=(f",scale={int(w*1.12)}:{int(h*1.12)},"
+             f"crop={w}:{h}:x='(iw-{w})/2{'+' if side=='right' else '-'}if(lt(n,4),(iw-{w})/2*(4-n)/4,0)':y=(ih-{h})/2,"
+             f"scale={w}:{h}")
     if s.get("shake"): vf+=f",crop={w-8}:{h-8}:8+3*sin(n*1.7):8+3*cos(n*2.3),scale={w}:{h}"
     fx=s.get("fx","")
     if "whip" in fx:

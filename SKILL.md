@@ -74,6 +74,14 @@ same ink weight, same palette. 16:9 or 9:16 at 1K+, then upscale to at least 1.5
 Reject and regenerate on rule 10.
 
 ### Step 5 — Move them
+
+Camera moves are set per shot with `move` in the plan: `drift` (slow push plus a tiny handheld wobble, the
+default), `push` (steady creep in), `in` / `out` (zoom over the shot), `slam` (land from a close crop and
+settle in 4 frames, for a beat that hits), `pan_l`, `none`. `entry: "whip"` slides the frame in from the side
+over 4 frames so a cut reads as a pan; it costs about 6% of the framing, so use it on shots with room.
+
+Motion is camera only. That is honest to the references, which are stills moved the same way. If you wire an
+image-to-video model in, the composed negative space has to stay still or the words will land on the art.
 Two routes, both valid:
 - **Model route (best):** image → image-to-video, 2–4 s per panel, camera move + one character action,
   no morphing, no new characters. Prompt pattern in the prompt library.
