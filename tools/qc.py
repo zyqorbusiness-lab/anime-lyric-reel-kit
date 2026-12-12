@@ -126,20 +126,19 @@ def main():
                 # C1: each line must fall inside the shot that carries it
                 # a line may be carried by more than one shot when a long line is split, so a line is
                 # covered if its span sits inside the union of the shots that name it
-                t0=0.0; cover={}
-                for k,sh in enumerate(plan["shots"]):
-                    li=sh.get("line", k)
-                    lo,hi=cover.get(li,(t0,t0+sh["dur"]))
-                    cover[li]=(min(lo,t0), max(hi,t0+sh["dur"]))
-                    t0+=sh["dur"]
+                # A held take carries several lines over one panel, so the line a shot NAMES is not the
+                # only line that plays over it. What has to hold is that each sung line sits inside one
+                # shot, so its caption never runs over a cut - checked against the shot spans, not against
+                # the line field.
+                spans=[]; t0=0.0
+                for sh in plan["shots"]:
+                    spans.append((t0, t0+sh["dur"])); t0+=sh["dur"]
                 for i,r in enumerate(rows):
-                    if i not in cover:
-                        fails.append(f"lyric line {i} has no shot to play over")
-                        continue
-                    a0_,b0_=cover[i]
-                    if float(r[0]) < a0_-0.001 or float(r[1]) > b0_+0.001:
-                        fails.append(f"lyric line {i} ({r[0]}-{r[1]}s) straddles its shots "
-                                     f"({a0_:.2f}-{b0_:.2f}s)")
+                    s0_,s1_=float(r[0]),float(r[1])
+                    if not any(s0_>=a-0.001 and s1_<=b+0.001 for a,b in spans):
+                        near=min(spans,key=lambda ab: abs(ab[0]-s0_)) if spans else (0.0,0.0)
+                        fails.append(f"lyric line {i} ({s0_}-{s1_}s) does not sit inside one shot "
+                                     f"(nearest {near[0]:.2f}-{near[1]:.2f}s) - its caption runs over a cut")
                 # C2: nothing may print past the end of the video
                 vid_end=dur
                 last=max(float(r[1]) for r in rows) if rows else 0

@@ -136,9 +136,15 @@ def shot_masks(plan_path):
 
 
 def mask_at(masks, t):
-    """-> (subject_mask, declared_text_zone, faces) for the shot covering t."""
+    """-> (subject_mask, declared_text_zone, faces) for the shot covering t.
+
+    A time that lands exactly on a cut belongs to the shot that STARTS there, not the one that ends
+    there. The spans are built by adding up durations, so the boundary is 5.5199999... while the
+    lyric file says 5.52: without this the line was given the previous panel's zone, and the caption
+    was drawn in a zone that panel was composed for but the new one was not - measured at 0.93 ink.
+    """
     for row in masks:
-        if row[0] <= t < row[1]:
+        if row[0] - 1e-9 <= t < row[1] - 1e-9:
             return row[2], row[3], row[4]
     return None, None, []
 

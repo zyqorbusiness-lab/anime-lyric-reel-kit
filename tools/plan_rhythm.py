@@ -36,12 +36,20 @@ def main():
     ap.add_argument("--beatmap", required=True)
     ap.add_argument("--lyrics", required=True)
     ap.add_argument("--min-hit", type=float, default=0.12, help="shortest fast hit worth its own shot")
+    ap.add_argument("--hit-clear", type=float, default=0.06,
+                    help="clearance between a fast hit and the sung phrase on either side of it. A caption "
+                         "is drawn from its line's start to its line's end, so a hit that starts on the "
+                         "line's end puts the last frame of that caption on the hit's panel - which is what "
+                         "the straddle counter used to miss, because it ignored line-less shots")
     ap.add_argument("--max-hit", type=float, default=0.70)
     ap.add_argument("--hit-energy", type=float, default=0.55, help="a beat at or above this is percussive")
     ap.add_argument("--take", type=float, default=4.5, help="target length of the held take")
     ap.add_argument("--max-take", type=float, default=6.0)
     ap.add_argument("--min-take", type=float, default=2.2,
                     help="shortest run of lines worth merging into one held take")
+    ap.add_argument("--hold-ink", type=float, default=0.28,
+                    help="a held take's panel may carry at most this much ink under each of its lines. "
+                         "The hold is a gate: if no panel in the run is under it, the run stops.")
     ap.add_argument("--hold", action="store_true",
                     help="merge the longest run of lines into one held take (needs --ass to prove the panel "
                          "can host every line in it)")
@@ -50,7 +58,9 @@ def main():
                          "play over it, so a hold is only kept when that panel can host every one of them; "
                          "without an ASS no hold is made, because an unmeasured hold puts captions on art "
                          "drawn for another line.")
-    ap.add_argument("--out", default="")
+    ap.add_argument("--out", default="",
+                    help="where to write the retimed plan (default <name>.rhythm.json). Never the input: a "
+                         "planner that rewrites its own input makes the next run measure a different plan")
     ap.add_argument("--min-share", type=float, default=0.0,
                     help="aim for this share of shots under 0.7s; gap hits first, then the longest "
                          "line-bearing shots are split at a beat, which puts that line's caption across a "
@@ -75,11 +85,21 @@ def main():
             return 0.0
         return max(beats, key=lambda b: -abs(b[0] - t))[1]
 
+    def energy_in(t0, t1):
+        """The percussive energy inside a span, not the energy of the nearest grid beat.
+
+        A gap is 0.3-0.5s wide and the grid is coarser than that, so the nearest beat can sit inside the
+        sung phrase on either side and report the phrase's energy for the gap - which made a track with a
+        hit in every gap place only a third of them. The gap's own span is what the question is about.
+        """
+        inside = [b[1] for b in beats if t0 <= b[0] <= t1]
+        return max(inside) if inside else energy_at((t0 + t1) / 2)
+
     gaps = []
     for i in range(len(lines) - 1):
         g0, g1 = lines[i][1], lines[i + 1][0]
         if g1 - g0 >= 0.25:            # a gap worth cutting into at all
-            gaps.append((i, g0, g1, energy_at((g0 + g1) / 2)))
+            gaps.append((i, g0, g1, energy_in(g0, g1)))
 
     # 1. the held take: the longest run of phrases whose beats are NOT percussive
     best = (0.0, 0, 0)
@@ -100,14 +120,18 @@ def main():
     # was composed for all of them. Until a plan declares a held panel explicitly, merging lines is the
     # caller's choice via --hold, not something a default pass does behind their back.
     use_take = bool(a.hold and a.ass) and take_span >= min(a.take, a.min_take)
+    held_panel = ""
     if use_take:
-        # trim the take so it does not run past the cap
+        # trim the take so it does not run past the cap, and say so - the run the caller asked for and the
+        # run that fits under the cap are not always the same thing
         while lines[take_j][1] - lines[take_i][0] > a.max_take and take_j > take_i:
+            print(f"note: hold trimmed from lines {take_i}-{take_j} to fit the {a.max_take:.1f}s cap")
             take_j -= 1
         take_span = lines[take_j][1] - lines[take_i][0]
         # A held take shows ONE panel while several lines play over it, so that panel must host every one of
-        # them. Measure it: shrink the run until a panel in the run can carry all its lines, and drop the hold
-        # if none can. An unmeasured hold is what put three captions on art drawn for one.
+        # them. This is a gate, not a preference: the run either finds a panel that carries all its lines or
+        # there is no hold. It used to shrink the run until some panel fit, which silently changed the shape
+        # it was asked for and then reported success.
         here = os.path.dirname(os.path.abspath(__file__))
         import importlib.util
 
@@ -136,20 +160,26 @@ def main():
             return max(float(reg.mean()), zi.worst_cell(reg)) if reg.size else 9.0
 
         texts = list(boxes)
-        kept = False
-        while take_j >= take_i and not kept:
-            want = texts[take_i:take_j + 1]
-            for cand_i in range(take_i, min(take_j + 1, len(base))):
-                panel = base[cand_i]["image"]
-                if want and all(ink_on(panel, boxes[t]) <= 0.28 for t in want if t in boxes):
-                    kept = True
-                    break
-            if not kept:
-                take_j -= 1
-        if not kept:
-            use_take = False
-        else:
-            take_span = lines[take_j][1] - lines[take_i][0]
+        want = [t for t in texts[take_i:take_j + 1] if t in boxes]
+        best_panel, best_ink = "", None
+        for cand_i in range(take_i, min(take_j + 1, len(base))):
+            panel = base[cand_i]["image"]
+            if not want:
+                best_panel, best_ink = panel, 9.0
+                break
+            worst = max(ink_on(panel, boxes[t]) for t in want)
+            if best_ink is None or worst < best_ink:
+                best_panel, best_ink = panel, worst
+        if want and (best_ink is None or best_ink > a.hold_ink):
+            sys.exit(f"hold refused: lines {take_i}-{take_j} ({take_span:.2f}s, {len(want)} captions) "
+                     f"cannot share one panel - the best of the {min(len(base), take_j + 1 - take_i)} "
+                     f"candidate panel(s) is {os.path.basename(best_panel or '?')} at ink "
+                     f"{best_ink if best_ink is not None else 9.0:.2f}, over the {a.hold_ink:.2f} limit. Draw a panel "
+                     f"for this run, or retime without --hold.")
+        held_panel = best_panel
+        take_span = lines[take_j][1] - lines[take_i][0]
+        print(f"hold: lines {take_i}-{take_j} over {take_span:.2f}s on {os.path.basename(held_panel)} "
+              f"(worst ink {best_ink:.2f} across {len(want)} caption(s))")
 
     # 2. build the shot list as a timeline of STARTS, then take the differences: every shot runs until the
     #    next one starts, so the picture covers the whole track instead of stopping at the last phrase.
@@ -157,14 +187,20 @@ def main():
     events = []                       # (start, line)
     gap_by_line = {g[0]: g for g in gaps}
     for i, (s0, s1) in enumerate(lines):
+        # Shot 0 starts at zero and carries the lead-in, so the durations add up to the times the lyric
+        # file gives. Starting it at the first phrase instead shifted every panel 0.11s early against the
+        # captions - the plan then had two clocks, and every gate walked the wrong one.
+        st0 = 0.0 if i == 0 else s0
         if use_take and take_i <= i <= take_j:
             if i == take_i:
-                events.append((s0, i))     # one held take; the words change inside it
+                events.append((st0, i))    # one held take; the words change inside it
             continue
-        events.append((s0, i))
+        events.append((st0, i))
         g = gap_by_line.get(i)
-        if g and g[3] >= a.hit_energy and (g[2] - g[1]) - 0.06 >= a.min_hit:
-            events.append((g[1] + 0.03, -1))   # percussive gap: a fast hit with no lyric of its own
+        if g and g[3] >= a.hit_energy and (g[2] - g[1]) - 2 * a.hit_clear >= a.min_hit:
+            # percussive gap: a fast hit with no lyric of its own. It starts a clearance after the
+            # phrase ends and leaves the same before the next one, so no caption is ever drawn over it.
+            events.append((round(g[1] + a.hit_clear, 3), -1))
     # A fast hit needs a panel that is not already carrying a line: reusing a line's panel for a hit shows
     # the same picture twice, and a hit placed between two lines shifts the panel that follows it. Cap the
     # hits at the number of spare panels and say so, rather than colliding.
@@ -176,7 +212,19 @@ def main():
     print(f"note: {len(hits)} fast hit(s) wanted, {spare_panels} spare panel(s); "
           f"{'using spare panels' if spare_panels else 'reusing panels a line uses elsewhere'}")
     events.sort()
+    # End the picture where the track ends. A tail past the audio freezes the last panel after the song;
+    # a tail short of it cuts the closing caption.
     end = total + 0.30
+    if plan.get("audio"):
+        import subprocess
+        try:
+            ad = float(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                 plan["audio"]], capture_output=True, text=True).stdout.strip())
+            if ad > total:
+                end = ad
+        except Exception:
+            pass
     shots = []
     for k, (st, line) in enumerate(events):
         stop = events[k + 1][0] if k + 1 < len(events) else end
@@ -197,17 +245,25 @@ def main():
             spare = [b for b in base if b["image"] not in line_panels]
             n_hits = len([sh for sh in shots if sh.get("line", -1) < 0])
             src = dict(spare[n_hits % len(spare)]) if spare else dict(base[len(shots) % len(base)])
-        src["dur"] = round(min(dur, a.max_take), 2)
+        # A shot's length is the gap to the next cut, exactly. Capping it at --max-take here shortened the
+        # shot without moving the next one, so the durations stopped adding up to the starts and every gate
+        # measured captions against the panel before the one they were composed for.
+        src["dur"] = round(dur, 3)
         src["line"] = line
-        src["start"] = round(st, 2)
+        src["start"] = round(st, 3)
         shots.append(src)
+
+    # Derive every duration from the two starts that bracket it, so the plan has one clock: adding up
+    # `dur` from zero reproduces `start` to the millisecond.
+    for k, sh in enumerate(shots):
+        stop = shots[k + 1]["start"] if k + 1 < len(shots) else round(end, 3)
+        sh["dur"] = round(stop - sh["start"], 3)
 
     want = round(end, 2)
     have = round(sum(sh["dur"] for sh in shots), 2)
-    if shots and have < want:
-        shots[-1]["dur"] = round(shots[-1]["dur"] + (want - have), 2)
+    if shots and have < want - 0.005:
+        shots[-1]["dur"] = round(shots[-1]["dur"] + (want - have), 3)
 
-    straddles = 0
     if a.min_share > 0:
         def share():
             d = [s["dur"] for s in shots]
@@ -227,7 +283,32 @@ def main():
             second = dict(shots[i]); second["dur"] = round(shots[i]["dur"] - half, 2)
             second["start"] = round(st + half, 2)
             shots[i:i + 1] = [first, second]
-            straddles += 1
+        # the split rewrites two durations by hand, so restore the one-clock invariant before reporting
+        for k, sh in enumerate(shots):
+            stop = shots[k + 1]["start"] if k + 1 < len(shots) else round(end, 3)
+            sh["dur"] = round(stop - sh["start"], 3)
+
+    # Count captions that cross a cut for real: walk the shot spans and check every sung line sits
+    # inside the shot that carries it. The old count only looked at splits this function made itself, so
+    # it reported 0 while a fast hit was cutting the last frames off a caption.
+    spans, _t = [], 0.0
+    for sh in shots:
+        spans.append((_t, _t + sh["dur"]))
+        _t += sh["dur"]
+    crossings = []
+    for i, sh in enumerate(shots):
+        k = sh.get("line", -1)
+        if k is None or k < 0 or k >= len(lines):
+            continue
+        s0, s1 = lines[k]
+        a0, a1 = spans[i]
+        if s0 < a0 - 0.005 or s1 > a1 + 0.005:
+            crossings.append((k, round(s0, 2), round(s1, 2), round(a0, 2), round(a1, 2)))
+    if crossings:
+        for k, s0, s1, a0, a1 in crossings:
+            print(f"caption across a cut: line {k} sung {s0:.2f}-{s1:.2f}s sits on a shot "
+                  f"{a0:.2f}-{a1:.2f}s")
+    straddles = len(crossings)
 
     durs = sorted(s["dur"] for s in shots)
     med = durs[len(durs) // 2]
@@ -235,11 +316,14 @@ def main():
     plan["rhythm"] = dict(planner="plan_rhythm.py", median=round(med, 2),
                           fast_hits=sum(1 for d in durs if d < 0.7),
                           held_take=round(take_span, 2) if use_take else 0.0,
+                          held_panel=os.path.basename(held_panel) if use_take else "",
                           take_lines=[take_i, take_j] if use_take else [],
                           shots=len(shots), total=round(sum(durs), 2),
                           fast_hit_share=round(sum(1 for d in durs if d < 0.7) / max(1, len(durs)), 3),
                           caption_straddles=straddles, source_shots=base)
-    out = a.out or a.plan
+    out = a.out or (os.path.splitext(a.plan)[0] + ".rhythm.json")
+    if os.path.abspath(out) == os.path.abspath(a.plan):
+        sys.exit("refusing to retime a plan in place: pass --out (make_reel writes its staged copy)")
     json.dump(plan, open(out, "w"), indent=1)
     print(f"{out}: {len(shots)} shots, median {med:.2f}s, {plan['rhythm']['fast_hits']} under 0.7s, "
           f"held take {plan['rhythm']['held_take']:.2f}s over lines {take_i}-{take_j}, "

@@ -4,9 +4,11 @@
 usage: make_reel.py plan.json [--lines lyrics_source.txt] [--out out/reel.mp4] [--beatmap build/beatmap.json]
 
 Stages, each one stopping the run if it fails:
+  0. stage        the plan you passed -> a working copy under build/, which is the only plan written to
   1. vocal_align  real lyric lines + real audio -> timed lyrics.txt + lyrics.json  (only with --lines)
   2. beatmap      the hook -> bpm, beat grid, cut plan
-  3. check_zones  every declared text_zone is actually empty
+  2b. plan_from_lyrics  cut every shot at its own lyric line, so the picture timeline and the sung
+                  timeline are the same clock. The lyric file is the authority for when a line is sung.
   3b. timeline    every lyric line fits inside the reel the plan describes
   4. captions     timed lines -> styled ASS
   5. assemble     panels + motion + text + grade -> the reel
@@ -15,6 +17,12 @@ Stages, each one stopping the run if it fails:
 
 Nothing is rendered until the words are on the vocal and the zones are clean, so a bad plan fails in
 seconds instead of after a render you then have to inspect by eye.
+
+The plan you pass in is never modified. Earlier this tool rewrote its input in four places (the lyric
+metadata, the rhythm pass, the placement repair, the mastered mix), so a second run measured a different
+plan than the first: the same command could pass and then fail, and a gate whose verdict depends on how
+many times it has run cannot certify anything. Every write now goes to build/staged-<name>.json, and the
+staged path is printed first so a log says which plan produced the numbers.
 """
 import argparse, json, os, subprocess, sys
 
@@ -38,6 +46,8 @@ def main():
     ap.add_argument("--out", default="out/reel.mp4")
     ap.add_argument("--beatmap", default="build/beatmap.json")
     ap.add_argument("--py", default=sys.executable or "python3")
+    ap.add_argument("--staged", default="",
+                    help="where to write the working copy of the plan (default build/staged-<name>.json)")
     ap.add_argument("--rhythm", action="store_true",
                     help="retime the plan to the study's shape before captions. Off by default: on a dense "
                          "song it has no spare panel or gap to work with, and the shipped example is cut to "
@@ -47,11 +57,24 @@ def main():
                          "cross a cut, and it is reported")
     a = ap.parse_args()
 
-    plan = json.load(open(a.plan))
-    audio = plan.get("audio", "")
+    given = json.load(open(a.plan))
+    audio = given.get("audio", "")
     if not audio or not os.path.exists(audio):
         sys.exit(f"plan.audio missing or not found: {audio!r}")
     here = os.path.dirname(os.path.abspath(__file__))
+
+    # Stage 0. One working copy, and it is the only plan anything writes to.
+    work = a.staged or os.path.join("build", "staged-" + os.path.basename(a.plan))
+    os.makedirs(os.path.dirname(work) or ".", exist_ok=True)
+    if os.path.abspath(work) == os.path.abspath(a.plan):
+        sys.exit("--staged must not be the plan you passed: this tool never writes its input")
+    # A mastered mix from an earlier run is a build artefact of THAT run: assemble honours it, so a stale
+    # path cuts this reel to a foreign track (a 20s plan rendered as 17.67s because out/mix.wav belonged to
+    # the stand-in). Drop it here; this run sets its own after mixing.
+    given.pop("audio_master_file", None)
+    json.dump(given, open(work, "w"), indent=1)
+    print(f"[stage] working copy {work} (from {a.plan}; the input is never written)")
+    plan = json.load(open(work))
 
     if a.lines:
         lyr = plan.get("lyrics") or {}
@@ -62,75 +85,101 @@ def main():
         meta = json.load(open(os.path.splitext(out_lyr)[0] + ".json"))
         plan["lyrics"] = dict(file=out_lyr, audio_sha256=meta["audio_sha256"],
                               title=lyr.get("title", os.path.basename(audio)))
-        json.dump(plan, open(a.plan, "w"), indent=1)
+        json.dump(plan, open(work, "w"), indent=1)
         print(f"[vocal_align] plan.lyrics updated: {out_lyr}")
 
     os.makedirs(os.path.dirname(a.beatmap) or ".", exist_ok=True)
     run("beatmap", [a.py, f"{here}/beatmap.py", audio, "--out", a.beatmap])
 
-    run("timeline", [a.py, f"{here}/timeline_check.py", a.plan,
-                     "--lyrics", (plan.get("lyrics") or {}).get("file", "")])
+    # Stage 2b. The picture timeline is the sung timeline. A plan hand-cut to a different recording (or
+    # to a stand-in track) has cuts that fall between the lines, and a caption then runs over the cut
+    # onto a panel composed for another line - which is what the placement gate kept finding.
+    lyric_file = (plan.get("lyrics") or {}).get("file", "")
+    if lyric_file and os.path.exists(lyric_file) and not plan.get("fixture"):
+        if plan.get("rhythm"):
+            # Already retimed against these lyrics: plan_rhythm cut every shot at its own line and kept the
+            # original shot list in rhythm.source_shots. Re-cutting here would silently throw that away.
+            print("[plan_from_lyrics] skipped: the plan is already retimed (plan.rhythm is present)")
+        else:
+            # Only re-cut when a sung line does not fit inside the shot that carries it: that is the
+            # defect this stage exists to repair. A plan already cut at its lines is left alone, because
+            # imposing this cut pattern on a plan that has one is not a repair, it is a rewrite.
+            rows = [l.strip().split("|") for l in open(lyric_file, encoding="utf-8")
+                    if l.strip() and not l.startswith("#")]
+            spans, t = [], 0.0
+            for sh in plan["shots"]:
+                spans.append((t, t + float(sh.get("dur") or 0.0)))
+                t += float(sh.get("dur") or 0.0)
+            off = []
+            for k, r in enumerate(rows):
+                s0, s1 = float(r[0]), float(r[1])
+                if not any(s0 >= a0 - 0.02 and s1 <= a1 + 0.02 for a0, a1 in spans):
+                    off.append(k)
+            if off:
+                print(f"[plan_from_lyrics] {len(off)} line(s) do not fit inside the shot that carries "
+                      f"them (first {off[:5]}): re-cutting every shot at its own line")
+                run("plan_from_lyrics", [a.py, f"{here}/plan_from_lyrics.py", work, "--lyrics", lyric_file])
+                plan = json.load(open(work))
+            else:
+                print("[plan_from_lyrics] skipped: every sung line already sits inside its own shot")
+
+    run("timeline", [a.py, f"{here}/timeline_check.py", work, "--lyrics", lyric_file])
 
     ass = plan.get("ass") or "build/lyrics.ass"
     os.makedirs(os.path.dirname(ass) or ".", exist_ok=True)
-    run("captions", [a.py, f"{here}/captions_ass.py", a.beatmap,
-                     (plan.get("lyrics") or {}).get("file", ""),
-                     "--style", "paper", "--zones-from", a.plan, "--out", ass])
+    run("captions", [a.py, f"{here}/captions_ass.py", a.beatmap, lyric_file,
+                     "--style", "paper", "--zones-from", work, "--out", ass])
 
     # Rhythm, second pass: a held take needs the ASS, because the panel it shows has to host every line
     # that plays over it. Build the captions first, retime with that measurement, then rebuild them.
-    if getattr(a, "rhythm", False) and not plan.get("fixture") and os.path.exists(f"{here}/plan_rhythm.py"):
-        rh = [a.py, f"{here}/plan_rhythm.py", a.plan, "--beatmap", a.beatmap,
-              "--lyrics", (plan.get("lyrics") or {}).get("file", ""), "--ass", ass]
-        if getattr(a, "rhythm_share", 0):
+    if a.rhythm and not plan.get("fixture") and os.path.exists(f"{here}/plan_rhythm.py"):
+        rh = [a.py, f"{here}/plan_rhythm.py", work, "--beatmap", a.beatmap,
+              "--lyrics", lyric_file, "--ass", ass, "--out", work]
+        if a.rhythm_share:
             rh += ["--min-share", str(a.rhythm_share)]
         run("plan_rhythm", rh)
-        plan = json.load(open(a.plan))
-        run("captions", [a.py, f"{here}/captions_ass.py", a.beatmap,
-                         (plan.get("lyrics") or {}).get("file", ""),
-                         "--style", "paper", "--zones-from", a.plan, "--out", ass])
+        plan = json.load(open(work))
+        run("captions", [a.py, f"{here}/captions_ass.py", a.beatmap, lyric_file,
+                         "--style", "paper", "--zones-from", work, "--out", ass])
 
     # Placement repair: a shot whose drawn caption box sits on art may take a panel that is free
     # anywhere in the sequence. It never reorders, never changes the shot count or the duration, and
-    # every move is reported with both ink figures. This is the step the court found was missing.
+    # every move is reported with both ink figures.
     if not plan.get("fixture") and os.path.exists(f"{here}/plan_repair.py"):
         panels_dir = os.path.dirname(plan["shots"][0]["image"]) if plan.get("shots") else ""
-        run("plan_repair", [a.py, f"{here}/plan_repair.py", a.plan, "--ass", ass,
-                            "--panels", panels_dir or "."])
-        plan = json.load(open(a.plan))
+        run("plan_repair", [a.py, f"{here}/plan_repair.py", work, "--ass", ass,
+                            "--panels", panels_dir or ".", "--apply", "--out", work])
+        plan = json.load(open(work))
 
     if plan.get("fixture"):
         print("[check_zones] skipped: fixture plan")
     else:
-        run("check_zones", [a.py, f"{here}/check_zones.py", a.plan,
-                            "--lyrics", (plan.get("lyrics") or {}).get("file", "")])
+        run("check_zones", [a.py, f"{here}/check_zones.py", work, "--lyrics", lyric_file])
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-    run("assemble", [a.py, f"{here}/assemble.py", a.plan, "--out", a.out])
+    run("assemble", [a.py, f"{here}/assemble.py", work, "--out", a.out])
     mix_out = os.path.join(os.path.dirname(a.out) or ".", "mix.wav")
-    run("audio_mix", [a.py, f"{here}/audio_mix.py", a.plan, "--out", mix_out])
-    # The mastered mix is a build artefact: it is written into the working copy of the plan, never into
-    # the tracked one, so a fresh clone can assemble before anything has been mixed.
+    run("audio_mix", [a.py, f"{here}/audio_mix.py", work, "--out", mix_out])
+    # The mastered mix is a build artefact: it goes into the working copy, never into the plan given.
     plan["audio_master_file"] = mix_out
-    json.dump(plan, open(a.plan, "w"), indent=1)
-    run("picture_gate", [a.py, f"{here}/picture_gate.py", a.out, "--plan", a.plan, "--ass", ass])
-    run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", a.plan])
-    lc = [a.py, f"{here}/lyric_check.py", "--plan", a.plan, "--report", "build/lyric-check.json"]
+    json.dump(plan, open(work, "w"), indent=1)
+    run("picture_gate", [a.py, f"{here}/picture_gate.py", a.out, "--plan", work, "--ass", ass])
+    run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", work])
+    lc = [a.py, f"{here}/lyric_check.py", "--plan", work, "--report", "build/lyric-check.json"]
     try:
         run("lyric_check", lc)
     except SystemExit:
         print("[lyric_check] SKIPPED - ASR engine unavailable (pip install vosk + model); "
               "word correctness is UNVERIFIED for this build")
-    run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", a.plan])
-    aq = [a.py, f"{here}/audio_qc.py", a.out, "--plan", a.plan,
+    run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", work])
+    aq = [a.py, f"{here}/audio_qc.py", a.out, "--plan", work,
           "--music", mix_out.rsplit(".", 1)[0] + ".music.wav"]
     if plan.get("voice", {}).get("file"):
         aq += ["--voice", plan["voice"]["file"]]
     run("audio_qc", aq)
-    run("rhythm_gate", [a.py, f"{here}/rhythm_gate.py", a.out, "--plan", a.plan])
-    zi = [a.py, f"{here}/zone_ink.py", a.plan, "--ass", ass]
-    run("zone_ink", zi)
-    print(f"\nDONE {a.out}")
+    run("rhythm_gate", [a.py, f"{here}/rhythm_gate.py", a.out, "--plan", work])
+    run("zone_ink", [a.py, f"{here}/zone_ink.py", work, "--ass", ass])
+    print(f"\nDONE {a.out}\n     staged plan: {work}")
 
 if __name__ == "__main__":
     main()

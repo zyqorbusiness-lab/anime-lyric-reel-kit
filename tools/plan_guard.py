@@ -14,6 +14,14 @@ Checks:
   - every shot declares an image that exists
   - the reel covers its last caption (unless the plan is marked a fixture)
   - a non-fixture plan declares an ASS track
+  - the plan's own two clocks agree: a shot's declared `start` must equal the sum of the
+    durations before it. Every gate and the renderer walk the shot list by adding up
+    `dur`, so a plan whose `start` says one thing and whose durations say another is
+    measured against the wrong panel - which is exactly how a caption composed for one
+    panel got scored on its neighbour.
+  - every line-bearing shot covers its lyric line, when a lyric file is available. The
+    lyric file is the authority for when a line is sung, so the shot that carries a line
+    must be on screen for that line's whole sung span.
 """
 import argparse
 import json
@@ -44,6 +52,49 @@ def validate(plan, lyrics_path="", base_dir=""):
         if not (plan.get("lyrics") or {}).get("file") and not lyrics_path:
             fails.append("the plan declares no lyric source (plan.lyrics), so the words cannot be "
                          "proven against the track")
+
+    # The plan's two clocks. Everything downstream - captions_ass, picture_gate, typo_check,
+    # zone_ink, and assemble.py itself - places a shot by adding up `dur` from zero, while the
+    # `start` field carries the time the retimer meant. When they disagree, a caption is scored
+    # against whatever panel the accumulated clock puts under it.
+    t = 0.0
+    for i, s in enumerate(shots):
+        d = float(s.get("dur") or 0.0)
+        if "start" in s and s["start"] is not None:
+            drift = float(s["start"]) - t
+            if abs(drift) > 0.02:
+                fails.append(f"shot {i} declares start {float(s['start']):.2f}s but the durations "
+                             f"before it add up to {t:.2f}s (drift {drift:+.2f}s): the plan has two "
+                             f"clocks, and every gate walks the second one")
+        t += d
+
+    # A line's shot must be on screen for the line's whole sung span. The lyric file is the
+    # authority for that span, so this compares the shot's own span against it rather than
+    # trusting any time the retimer wrote.
+    lyr = lyrics_path or (plan.get("lyrics") or {}).get("file") or ""
+    if lyr and base_dir and not os.path.isabs(lyr):
+        for cand in (os.path.join(base_dir, lyr), os.path.join(base_dir, "..", lyr)):
+            if os.path.exists(cand):
+                lyr = cand
+                break
+    if lyr and os.path.exists(lyr):
+        rows = [l.strip().split("|") for l in open(lyr, encoding="utf-8")
+                if l.strip() and not l.startswith("#")]
+        lines = [(float(r[0]), float(r[1]), " ".join(r[2:])) for r in rows]
+        spans, t = [], 0.0
+        for s in shots:
+            spans.append((t, t + float(s.get("dur") or 0.0)))
+            t += float(s.get("dur") or 0.0)
+        for i, s in enumerate(shots):
+            k = s.get("line", -1)
+            if k is None or k < 0 or k >= len(lines):
+                continue
+            s0, s1, text = lines[k]
+            a0, a1 = spans[i]
+            if s0 < a0 - 0.02 or s1 > a1 + 0.02:
+                fails.append(f"shot {i} carries line {k} ({text!r}, sung {s0:.2f}-{s1:.2f}s) but is on "
+                             f"screen {a0:.2f}-{a1:.2f}s: the caption would run over the cut into the "
+                             f"next panel, which was composed for another line")
     return fails
 
 

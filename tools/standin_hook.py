@@ -53,6 +53,18 @@ def main():
     ap.add_argument("--gap", type=float, default=0.24, help="seconds of bed-only gap between phrases")
     ap.add_argument("--lead-in", type=float, default=0.12, help="seconds before the first phrase")
     ap.add_argument("--tail", type=float, default=0.15, help="seconds of bed-only tail after the last phrase")
+    ap.add_argument("--accent-offset", type=int, default=0,
+                    help="first gap that carries an accent, so the quiet run can be moved to lines whose "
+                         "art can host a held take")
+    ap.add_argument("--accent-every", type=int, default=1,
+                    help="put the accent in every Nth gap (1 = every gap). A track with a hit in EVERY gap "
+                         "has no quiet run, so it cannot show a held take - the other half of the study's "
+                         "shape")
+    ap.add_argument("--accent", type=float, default=0.0,
+                    help="length of a percussive hit in the middle of every gap, in seconds. 0 (default) "
+                         "leaves the gaps as bed only. The rhythm fixture needs this: a fast hit is placed "
+                         "on a percussive moment, so a track with no percussive gaps cannot show the "
+                         "study's shape however good the planner is")
     ap.add_argument("--seed", type=int, default=7)
     a = ap.parse_args()
     rng = np.random.default_rng(a.seed)
@@ -86,6 +98,16 @@ def main():
     for i in range(len(spans) - 1):
         m = (t >= spans[i][1]) & (t < spans[i + 1][0])
         out[m] *= 0.45
+    if a.accent > 0:
+        # A short low thump, decaying, centred in each gap: a beat for a fast hit to land on.
+        for i in range(len(spans) - 1):
+            if (i - a.accent_offset) % max(1, a.accent_every) or i < a.accent_offset:
+                continue
+            c = (spans[i][1] + spans[i + 1][0]) / 2.0
+            j0 = int((c - 0.01) * a.sr)
+            j1 = int((c + a.accent) * a.sr)
+            seg = t[j0:j1] - t[j0]
+            out[j0:j1] += 1.6 * np.exp(-seg / (a.accent / 2.0)) * np.sin(2 * np.pi * 82.0 * seg)
     peak = float(np.abs(out).max())
     out = out / max(peak, 1e-9) * 0.72
     pcm = (out * 32767).astype("<i2")

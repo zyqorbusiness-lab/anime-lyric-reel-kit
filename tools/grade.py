@@ -299,10 +299,20 @@ def frame_palette(fr):
     h, w, _ = fr.shape
     cy0, cy1, cx0, cx1 = int(0.15 * h), h - int(0.15 * h), int(0.15 * w), w - int(0.15 * w)
     cen = fr[cy0:cy1, cx0:cx1]
-    q = (cen // 8).reshape(-1, 3).astype(np.int32)
+    # The paper is one hue, so measure the paper - not the brightest flat region in the shot. A lit cloud is
+    # flat and near-white and can cover more of the frame than the paper does: p4_eyes at 4.8s read #F3DDBB,
+    # 33.9 dE away from the reel's own paper, and the hue-spread gate called that a grade defect. The mode is
+    # taken over the paper family (warm, orange-brown, mid-light) and the share is reported.
+    clab = to_lab(cen.reshape(-1, 3).astype(np.float32) / 255.0)
+    fam = ((clab[:, 1] >= 8) & (clab[:, 2] >= 25) & (clab[:, 0] >= 45) & (clab[:, 0] <= 92))
+    if fam.mean() < 0.05:
+        fam = np.ones(clab.shape[0], dtype=bool)
+    fam_share = float(fam.mean())
+    px = cen.reshape(-1, 3)[fam]
+    q = (px // 8).astype(np.int32)
     keys = q[:, 0] * 4096 + q[:, 1] * 64 + q[:, 2]
     vals, cnt = np.unique(keys, return_counts=True)
-    paper = (cen.reshape(-1, 3).astype(np.float32) / 255.0)[keys == vals[cnt.argmax()]].mean(0)
+    paper = px[keys == vals[cnt.argmax()]].astype(np.float32).mean(0) / 255.0
     plab = to_lab(paper)
     ink_m = lab[:, 0] <= np.percentile(lab[:, 0], 0.5)
     ink = rgb[ink_m].mean(0)
@@ -316,6 +326,7 @@ def frame_palette(fr):
     hue_sd = float(np.std(hue)) if hue.size > 100 else float("nan")
     accent = float(((np.sqrt(((lab - to_lab(hex_rgb(TARGET["accent"]))) ** 2).sum(-1)) < 22)).mean())
     return dict(paper=[int(x) for x in (paper * 255).round()], paper_lab=[round(float(x), 2) for x in plab],
+                paper_family_share=round(fam_share, 3),
                 shoulder_p99=round(float(np.percentile(y, 99)), 3),
                 # The highlight in this style is a small lit shape, a cloud or a collar, not a large bright
                 # field: at 0.18% of the pixels a p99 misses it entirely, which is why a reel carrying a

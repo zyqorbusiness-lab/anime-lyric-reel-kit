@@ -38,6 +38,8 @@ def main():
     ap.add_argument("--panels", default="")
     ap.add_argument("--max", type=float, default=0.28)
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--out", default="", help="where to write the repaired plan (default: beside the input; "
+                                             "make_reel passes its staged copy)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
@@ -100,7 +102,11 @@ def main():
         rows.append(row)
 
     if a.apply and subs:
-        json.dump(plan, open(a.plan, "w"), indent=1)
+        out = a.out or a.plan
+        if os.path.abspath(out) == os.path.abspath(a.plan) and a.out:
+            sys.exit("--out must not be the plan passed in")
+        json.dump(plan, open(out, "w"), indent=1)
+        print(f"repaired plan written to {out}")
 
     if a.json:
         print(json.dumps(dict(rows=rows, substitutions=subs, placement_failures=stuck,

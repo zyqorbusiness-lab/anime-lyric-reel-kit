@@ -367,3 +367,49 @@ means anything; there is no automatic face detector in this toolchain (no OpenCV
 - qc.py black-frame check: main (06e5fd3) runs ffmpeg at -v error, which swallows blackdetect's report, so the check cannot fire. integration reads it at info level (commit e36244d). Verified both ways with a clip carrying 0.5 s of black.
 - check_zones.subject_mask: main crops with eff = max(zoom, ...), which never crops because zoom is a travel fraction (0.07 means 1.07x). integration uses max(1.0 + zoom, ...) at line 25.
 - Reading main and assuming the branch matches cost this lane a cycle twice. Check the commit, not the file name.
+
+## One clock, one plan, and fixtures that cannot lie
+
+Three defects, each of which made an earlier number in this file mean nothing.
+
+**A fixture overwrote the example's song.** `scripts/standin_fixture.sh` used to write `build/hook04.wav`,
+which is the file the tracked example-05 plan points at. Running the fixture silently replaced the example's
+track, so every later run read lyrics timed against a different recording and every caption looked out of
+sync. Two cycles of "plan_rhythm placement bug" were this. The fixture now writes `build/standin-hook.wav`.
+
+**A build artefact was baked into a tracked plan.** `examples/example-05/plan.json` carried
+`audio_master_file: out/mix.wav`. `assemble.py` honours that field, so a 20 s plan rendered as a 17.67 s
+video cut to whatever `out/mix.wav` last held - another reel's master. Removed from the tracked plan;
+`make_reel.py` drops any inherited master and sets its own after mixing.
+
+**The plan had two clocks.** `plan_rhythm` wrote a `start` per shot and capped durations at `--max-take`,
+while every consumer - `captions_ass`, `picture_gate`, `typo_check`, `zone_ink`, `assemble` - places shots
+by adding up `dur` from zero. The two disagreed by the lead-in (0.11 s) and by every capped shot, so a
+caption composed for one panel was measured against its neighbour. Now the durations are derived from the
+starts, so adding them up reproduces `start`, and `plan_guard` fails a plan whose two clocks disagree or
+whose shot does not contain its own sung line.
+
+**No tool writes the plan it was given.** `make_reel.py` staged a copy under `build/staged-<name>.json`
+after it was found to rewrite its input in four places (lyric metadata, rhythm, repair, mastered mix). The
+same command could pass and then fail because the second run measured the first run's edits. Every write
+now goes to the staged copy, the path is printed first, and `plan_rhythm` / `plan_repair` refuse to write
+their input.
+
+**A caption that lands exactly on a cut belongs to the shot that starts there.** `mask_at` compared
+`t` against spans built by adding up floats, so 5.52 s (the lyric file's time) was 5.5199999 in the plan and
+the line was given the previous panel's zone: `p5_apart` drew a caption at 0.93 ink in a zone composed for
+`p4_eyes`. Fixed at the comparison, not by moving the times.
+
+**A fast hit no longer sits under a caption, and the straddle counter counts every crossing.** Hits start
+and end a clearance away from the sung phrase, and `caption_straddles` is now computed from the lyric spans
+against the shot spans instead of counting only the splits the planner made itself - it used to report 0
+while a hit was cutting the last frames off a caption.
+
+**The hold is a gate.** A held take shows one panel while several lines play over it, so that panel must
+host every line: if none does, the run stops and names the run, the panel and the ink. It used to shrink the
+run until something fit and report success.
+
+**The rhythm fixture has beats to cut to.** `standin_hook.py --accent` puts a percussive hit in every Nth
+gap. A track with silent gaps cannot show the study's fast-hit share however good the planner is, and a
+track with a hit in every gap has no quiet run, so it cannot show a held take either. The fixture accents
+every second gap: 18 shots, median 1.26 s, 6 fast hits (33%), a 2.77 s held take, 0 captions across a cut.
