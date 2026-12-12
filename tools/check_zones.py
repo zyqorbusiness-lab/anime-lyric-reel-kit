@@ -77,17 +77,32 @@ def main():
             H, W = m.shape
             reg = m[int(y0 * H):max(int(y1 * H), int(y0 * H) + 1), int(x0 * W):max(int(x1 * W), int(x0 * W) + 1)]
             frac = float(reg.mean()) if reg.size else 1.0
-            ok = frac <= a.max
+            faces = s.get("faces") or []
+            hit = 0.0
+            for fx, fy, fw, fh in faces:
+                ix = max(0.0, min(x1, fx + fw) - max(x0, fx))
+                iy = max(0.0, min(y1, fy + fh) - max(y0, fy))
+                hit = max(hit, ix * iy)
+            box_area = max(1e-6, (x1 - x0) * (y1 - y0))
+            hit_share = hit / box_area
+            ok = frac <= a.max and hit_share <= 0.02
             bad += 0 if ok else 1
+            if hit_share > 0.02:
+                verdict = f"ON A FACE - {hit_share*100:.0f}% of the text box is inside a face box"
+            elif frac > a.max:
+                verdict = "TOO BUSY - redraw with a bigger hole"
+            else:
+                verdict = "ok"
             rows.append(dict(shot=i, zone=zone, score=round(frac, 2),
-                             verdict="ok" if ok else "TOO BUSY - redraw with a bigger hole"))
+                             face=round(hit_share, 3), verdict=verdict))
         t += s["dur"]
     if a.json:
         print(json.dumps(dict(rows=rows, busy=bad, limit=a.max)))
     else:
         for r in rows:
             sc = "" if r["score"] is None else f"{r['score']:.2f}"
-            print(f"shot {r['shot']:2d}  zone {str(r['zone']):4s}  ink {sc:5s}  {r['verdict']}")
+            fc = "" if r.get("face") is None else f"{r['face']*100:.0f}%"
+            print(f"shot {r['shot']:2d}  zone {str(r['zone']):4s}  ink {sc:5s}  face {fc:5s}  {r['verdict']}")
         print(f"\n{bad} of {len(rows)} zones over the {a.max} limit")
     sys.exit(1 if bad else 0)
 

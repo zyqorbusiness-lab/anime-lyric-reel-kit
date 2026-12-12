@@ -144,12 +144,21 @@ python3 tools/captions_ass.py build/beatmap.json lyrics.txt --style paper --out 
 Two tiers per line (`hero` + `rest`), jitter, 80 ms pop-in, safe margins. Then check every line against the
 frame it lands on: no word over a face, no word off the edge, no line longer than 3 words at hero size.
 
+**Re-time the shots to the lines first.** If a plan's shot boundaries drift away from the lyric timings, each
+line plays over the wrong panel and lands on whatever art that panel has:
+```
+python3 tools/plan_from_lyrics.py build/plan.json --lyrics lyrics.txt
+```
+One shot per line, durations from the line spans, panels and zones kept in order.
+
 **Check the zones before you render.**
 ```
 python3 tools/check_zones.py build/plan.json --lyrics lyrics.txt
 ```
-It scores every declared `text_zone` with the box the words will really occupy and exits non-zero when a
-zone is too busy (over 0.28 ink). Fix the panel or move the line; do not render and hope. A panel can be
+It scores every declared `text_zone` with the box the words will really occupy, and exits non-zero when the
+zone is too busy (over 0.28 ink) or when the text box touches a face. Label the faces per panel with
+`"faces": [[x, y, w, h], ...]` (normalised) and any overlap over 2% of the text box fails: "tight but inside
+the limit" is not good enough when the thing it is tight against is a face. Fix the panel or move the line; do not render and hope. A panel can be
 drawn with a hole and still have the hole where the line is not - this is how that gets caught in seconds
 instead of after a render.
 

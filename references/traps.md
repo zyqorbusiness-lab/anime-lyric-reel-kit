@@ -68,3 +68,9 @@
 29. **A timing bug that only shows when the audio is trimmed.** Lyric times are in reel time, the detector
     works in file time. If `audio_start` is not zero, every comparison is off by that amount. `qc.py` shifts
     the detected vocal times by `audio_start` before comparing.
+30. **Words on a face while the ink score says fine.** A panel can be mostly empty and still put a line across
+    a face. Fix: hand-label a face box per panel in the plan (`faces`) and let `check_zones.py` fail any
+    overlap over 2% of the text box. When a panel cannot hold its line at all, either redraw it with the hole
+    or move the line to a shot that has the room - tuning a threshold is not a fix.
+31. **Shot boundaries drifting off the lyric timings.** Re-aligning the lyrics without re-timing the shots
+    puts every line over the previous panel. Fix: `plan_from_lyrics.py` rebuilds the shot list one-shot-per-line.

@@ -338,3 +338,27 @@ Negative tests: a lyrics file shifted 120 ms early FAILS on entry; one ending 25
 onsets and offsets, so a hand edit, a swapped track or a trim offset cannot slip through. It cannot prove the
 onset detector found the true syllable - music under the voice can move its estimate by tens of milliseconds,
 and only listening or an ASR pass settles that.
+
+## Cycle 17 — 2026-12-12
+
+**The defect.** Lines sat on faces and hair. Two causes, both structural: the plan's shot boundaries had
+drifted off the re-aligned lyric timings (so each line played over the previous panel), and `check_zones`
+only measured "is this zone busy", never "is this zone a face".
+
+**Changed.**
+- New `tools/plan_from_lyrics.py`: rebuilds the shot list one-shot-per-line from the timed lyrics, so shot k is
+  the frame line k plays over. Panels, moves and zones keep their order.
+- `check_zones.py` takes hand-labelled face boxes per shot (`faces`) and fails any text box that overlaps one
+  by more than 2% of its area. Face boxes are head-only; the ink score stays as a second test.
+- Every panel in example-05 now carries its head boxes. Four zones were moved off faces (2 ml, 6 bl, 7 tl,
+  10 tr) and three panels were **redrawn** because no zone on them could hold the line: the look-up panel
+  (now characters right, left half empty), the wall panel (now bottom-right, top-left empty) and the walking
+  pair (now bottom-left, top-right empty).
+- SKILL.md Step 6 and traps 30-31 document both.
+
+**Test 17 (out/test-36.mp4).** 13 shots, 16.96 s, `check_zones` 0 of 13 busy and 0 of 13 touching a face,
+GATE: PASS with the lyric gate active (entry 0 ms, exit -10..+60 ms). Frame at the midpoint of every line
+confirms all 13 sit on paper: /downloads/lines-36.jpg.
+
+**What still fails.** The face boxes are hand-labelled, so a new panel needs its own labels before the check
+means anything; there is no automatic face detector in this toolchain (no OpenCV, no paid models).

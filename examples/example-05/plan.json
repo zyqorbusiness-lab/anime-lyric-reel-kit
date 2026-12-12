@@ -16,98 +16,215 @@
  "shots": [
   {
    "image": "examples/example-05/p1_twoshot.jpg",
-   "dur": 1.12,
+   "dur": 1.16,
    "move": "in",
    "zoom": 0.07,
-   "text_zone": "mr"
+   "text_zone": "mr",
+   "faces": [
+    [
+     0.02,
+     0.03,
+     0.28,
+     0.35
+    ]
+   ],
+   "line": 0
   },
   {
    "image": "examples/example-05/p2_glasses.jpg",
-   "dur": 1.07,
+   "dur": 1.22,
    "move": "slam",
    "zoom": 0.07,
-   "text_zone": "ml"
+   "text_zone": "ml",
+   "faces": [
+    [
+     0.28,
+     0.0,
+     0.34,
+     0.32
+    ]
+   ],
+   "line": 1
   },
   {
    "image": "examples/example-05/p3_lookup.jpg",
-   "dur": 1.0,
+   "dur": 0.95,
    "move": "slam",
    "zoom": 0.07,
-   "text_zone": "tc"
+   "text_zone": "ml",
+   "faces": [
+    [
+     0.5,
+     0.15,
+     0.5,
+     0.7
+    ]
+   ],
+   "line": 2
   },
   {
    "image": "examples/example-05/p4_eyes.jpg",
-   "dur": 1.0,
+   "dur": 1.08,
    "move": "slam",
    "zoom": 0.07,
-   "text_zone": "bc"
+   "text_zone": "bc",
+   "faces": [
+    [
+     0.0,
+     0.0,
+     1.0,
+     0.45
+    ]
+   ],
+   "line": 3
   },
   {
    "image": "examples/example-05/p5_apart.jpg",
-   "dur": 1.0,
+   "dur": 0.9,
    "move": "slam",
-   "zoom": 0.07,
-   "text_zone": "tr",
-   "entry": "smear",
-   "whip_side": "right"
-  },
-  {
-   "image": "examples/example-05/p6_laugh.jpg",
-   "dur": 1.0,
-   "move": "slam",
-   "zoom": 0.07,
-   "text_zone": "mr"
-  },
-  {
-   "image": "examples/example-05/p7_reach.jpg",
-   "dur": 1.19,
-   "move": "in",
-   "zoom": 0.07,
-   "text_zone": "tl"
-  },
-  {
-   "image": "examples/example-05/p8_wall.jpg",
-   "dur": 1.42,
-   "move": "push",
-   "zoom": 0.07,
-   "text_zone": "tc"
-  },
-  {
-   "image": "examples/example-05/p9_charm.jpg",
-   "dur": 1.43,
-   "move": "in",
-   "zoom": 0.07,
-   "text_zone": "ml"
-  },
-  {
-   "image": "examples/example-05/p10_walk.jpg",
-   "dur": 1.45,
-   "move": "push",
-   "zoom": 0.07,
-   "text_zone": "ml"
-  },
-  {
-   "image": "examples/example-05/p11_shoulder.jpg",
-   "dur": 1.14,
-   "move": "in",
    "zoom": 0.07,
    "text_zone": "tl",
    "entry": "smear",
-   "whip_side": "left"
+   "whip_side": "right",
+   "faces": [
+    [
+     0.58,
+     0.24,
+     0.22,
+     0.2
+    ]
+   ],
+   "line": 4
+  },
+  {
+   "image": "examples/example-05/p6_laugh.jpg",
+   "dur": 1.06,
+   "move": "slam",
+   "zoom": 0.07,
+   "text_zone": "mr",
+   "faces": [
+    [
+     0.0,
+     0.04,
+     0.36,
+     0.38
+    ]
+   ],
+   "line": 5
+  },
+  {
+   "image": "examples/example-05/p7_reach.jpg",
+   "dur": 1.34,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "bl",
+   "faces": [
+    [
+     0.33,
+     0.2,
+     0.34,
+     0.3
+    ]
+   ],
+   "line": 6
+  },
+  {
+   "image": "examples/example-05/p8_wall.jpg",
+   "dur": 1.57,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "tl",
+   "faces": [
+    [
+     0.55,
+     0.55,
+     0.4,
+     0.4
+    ]
+   ],
+   "line": 7
+  },
+  {
+   "image": "examples/example-05/p9_charm.jpg",
+   "dur": 1.58,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "ml",
+   "faces": [
+    [
+     0.6,
+     0.32,
+     0.4,
+     0.68
+    ]
+   ],
+   "line": 8
+  },
+  {
+   "image": "examples/example-05/p10_walk.jpg",
+   "dur": 1.6,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "ml",
+   "faces": [
+    [
+     0.74,
+     0.36,
+     0.24,
+     0.24
+    ]
+   ],
+   "line": 9
+  },
+  {
+   "image": "examples/example-05/p11_walk.jpg",
+   "dur": 1.29,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "tr",
+   "entry": "smear",
+   "whip_side": "left",
+   "faces": [
+    [
+     0.1,
+     0.5,
+     0.4,
+     0.4
+    ]
+   ],
+   "line": 10
   },
   {
    "image": "examples/example-05/p12_eye.jpg",
-   "dur": 1.21,
+   "dur": 1.36,
    "move": "push",
    "zoom": 0.07,
-   "text_zone": "tl"
+   "text_zone": "tl",
+   "faces": [
+    [
+     0.54,
+     0.16,
+     0.46,
+     0.8
+    ]
+   ],
+   "line": 11
   },
   {
    "image": "examples/example-05/p13_wide.jpg",
-   "dur": 2.56,
+   "dur": 1.85,
    "move": "drift",
    "zoom": 0.07,
-   "text_zone": "tc"
+   "text_zone": "tc",
+   "faces": [
+    [
+     0.4,
+     0.42,
+     0.26,
+     0.3
+    ]
+   ],
+   "line": 12
   }
  ]
 }
