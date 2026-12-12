@@ -45,13 +45,13 @@ def main():
         # with ceil so a 4 s line cuts in two, durations are clamped, and the last part absorbs rounding.
         start = 0.0 if i == 0 else float(ln[0])
         nxt = float(lines[i + 1][0]) if i + 1 < len(lines) else max(audio_end, float(ln[1]) + 0.10)
-        span = max(a.min, nxt - start)
+        span = max(0.4, nxt - start)   # exact: clamping here shifts every later boundary
         src = old[i % len(old)]
         parts = max(1, int(math.ceil(span / a.max - 1e-9)))
         step = round(span / parts, 2)
         for k in range(parts):
             dur = step if k + 1 < parts else round(span - step * (parts - 1), 2)
-            new.append(dict(src, dur=round(max(a.min, min(a.max, dur)), 2),
+            new.append(dict(src, dur=round(max(0.4, min(a.max, dur)), 2),
                             line=i, part=k + 1, of=parts))
     if len(new) > len(old):
         print(f"note: {len(new)} shots from {len(lines)} lines but {len(old)} panels - panels are reused in order")
@@ -65,7 +65,7 @@ def main():
         except Exception:
             total = 0.0
     if total - end > 0.05 and new:
-        tail = round(max(a.min, min(a.max, total - end)), 2)
+        tail = round(total - end, 2)
         new.append(dict(new[-1], dur=tail, line=None))
         print(f"note: audio runs {total:.2f}s and the last line ends {end:.2f}s - added a {tail:.2f}s shot")
     plan["shots"] = new
