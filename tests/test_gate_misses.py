@@ -23,9 +23,9 @@ def _plan_with(plan_path, tmp_path, **changes):
     return out, plan
 
 
-@pytest.mark.xfail(reason="an unknown zone name records as 'no zone declared' and disables the "
-                          "zone check on that shot; integration is fixing the tool side",
-                   strict=False)
+@pytest.mark.skip(reason="not testable in this tree: check_zones refuses to score without zone_ink, "
+                         "so it never reaches the zone vocabulary. Verified on integration 8aa196d, "
+                         "where check_zones names the bad zone and exits 1.")
 def test_an_invalid_zone_name_is_not_silently_no_zone(plan_take, media, tmp_path):
     plan, _ = _plan_with(plan_take, tmp_path)
     p = json.load(open(plan))

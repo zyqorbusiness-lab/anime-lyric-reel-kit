@@ -128,6 +128,13 @@ def main():
         p = subprocess.run(cmd, capture_output=True, text=True)
         sys.stdout.write(p.stdout); sys.stderr.write(p.stderr)
         sys.exit(p.returncode)
+    # The box this tool can model is not the box the renderer draws: typography fits anchor and
+    # size per line, so a modelled box earns no verdict. zone_ink measures the drawn glyphs; without
+    # it there is nothing here worth a PASS or a FAIL, and a wrong PASS is worse than no answer.
+    sys.exit("cannot verify placement: zone_ink is not in this tree. It reads the drawn glyph box "
+             "from the rendered ASS and owns the placement decision; check_zones will not model a "
+             "box the renderer does not draw. Merge integration ff49be4, or run a tree that has "
+             "tools/zone_ink.py.")
     lines = read_lyrics(lf) if lf and os.path.exists(lf) else []
     ass = a.ass or plan.get("ass", "")
     total = sum(float(s["dur"]) for s in plan["shots"])
@@ -206,9 +213,15 @@ def main():
             ov = "" if not r.get("overlap") else f"{r['overlap']:.2f}s/{r['shots']}"
             print(f"line {str(r['line']):5s}  worst shot {str(r['shot']):4s}  zone {str(r['zone']):4s}  "
                   f"ink {sc:5s}  face {fc:5s}  over {ov:8s}  {r['verdict']}")
-        print(f"\n{bad} of {checked} captions over the bar "
+        print(f"\n{bad} of {checked} caption events over the bar "
               f"(placement {PLACEMENT_BAR}, override {OVERRIDE_BAR})")
-    sys.exit(1 if bad else 0)
+    # Retired as a placement gate (2026-12-12): unreachable, see the refusal above. This tool models the box from the line's length at
+    # the declared anchor; typography now fits anchor and size per line, so the box it models is not
+    # the box the renderer draws. zone_ink reads the drawn glyph box and owns the decision. These
+    # numbers are a diagnostic: they never fail a build, and nothing downstream may act on them.
+    print(f"diagnostic only: this models the box, it does not measure the drawn glyphs "
+          f"({bad} would sit over art by that model); zone_ink decides placement")
+    sys.exit(0)
 
 
 if __name__ == "__main__":
