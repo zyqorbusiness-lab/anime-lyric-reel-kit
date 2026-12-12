@@ -78,16 +78,30 @@ each hash), so none of it is new.
   fixture no longer has. Fixture API drift; the tests never reach the behaviour they name.
 - `test_make_reel::test_one_command_runs_the_whole_chain`: the pipeline runs and then grade rejects the
   fixture reel on two numbers - grain 0.0 (band 2.5-5.5) and saturation 0.596 (band top 0.58). The fixture's
-  panels are synthetic flat fills: no grain to measure and one saturation mode across every panel. A
-  synthetic fixture cannot satisfy gates that describe the style, so the test's "the whole chain passes"
-  needs either a fixture that carries grain and the right paper, or a documented exemption.
+  panels are synthetic flat fills: no grain to measure and one saturation mode across every panel.
+
+  RULED (main, 23:52): do not exempt the gates and do not weaken the test to "the pipeline runs" silently.
+  Scope it to what it names - it is a PIPELINE test, so it asserts the stages run and hand off, and it must
+  not assert the style gates on a fixture that has no grain and one saturation mode by construction. Say
+  that in the test's own docstring in one sentence, and keep the style gates asserted where a fixture can
+  satisfy them. A flat fill proving the plumbing is fine; a flat fill graded as if it were art is the thing
+  to stop. Not implemented yet.
+
+  Housekeeping on the rest of this list (main, 23:52): fix each by asserting the property or the current
+  mechanism, never by deleting the coverage.
 - `test_picture_gate::test_a_real_reel_passes_and_every_shot_shows_its_panel` and
   `test_a_reel_with_the_words_never_drawn_fails`: both pin the exact string "16 of 16 shots show their own
   panel"; the pipeline fixture now produces 19 shots because make_reel re-cuts at the lyric lines. Count in a
   message, same class as the two already rewritten to assert the property.
 - `test_qc::test_audio_start_shifts_the_vocal_into_reel_time` and `test_lyric_gate_passes_a_track_timed_by_the_aligner`:
   qc rejects lyric line 0 at -0.4s with "does not sit inside the shot(s) drawn for it". The fixture's hook
-  starts mid-phrase, so the first line legitimately begins before reel time. Open question, not a
-  test-only issue: should qc clamp a line that starts before the reel to 0 rather than fail it?
+  starts mid-phrase, so the first line legitimately begins before reel time.
+
+  RULED (main, 23:52): clamp the start to zero and print it as a note, do not fail it - a reel legitimately
+  begins mid-phrase and the caption should be on screen at frame 0 with the words already running. Two
+  conditions: the clamp applies only when the line's END is after reel time (a line that ends before the
+  reel starts is orphaned and must still fail - that is an authoring error, not a hook), and the note must
+  say the line was clamped and by how much, so a reader sees the reel opens mid-word rather than being told
+  nothing. A caption not visible at frame 0 is still a failure. Not implemented yet.
 - `test_golden::test_pipeline_numbers_match_the_committed_baseline` (error): it needs the pipeline's numbers,
   and the pipeline fixture fails at grade for the reason above.
