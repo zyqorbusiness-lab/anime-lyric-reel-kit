@@ -60,17 +60,17 @@ def main():
     os.makedirs(os.path.dirname(a.beatmap) or ".", exist_ok=True)
     run("beatmap", [a.py, f"{here}/beatmap.py", audio, "--out", a.beatmap])
 
-    if plan.get("fixture"):
-        print("[check_zones] skipped: fixture plan")
-    else:
-        run("check_zones", [a.py, f"{here}/check_zones.py", a.plan,
-                            "--lyrics", (plan.get("lyrics") or {}).get("file", "")])
-
     ass = plan.get("ass") or "build/lyrics.ass"
     os.makedirs(os.path.dirname(ass) or ".", exist_ok=True)
     run("captions", [a.py, f"{here}/captions_ass.py", a.beatmap,
                      (plan.get("lyrics") or {}).get("file", ""),
                      "--style", "paper", "--zones-from", a.plan, "--out", ass])
+
+    if plan.get("fixture"):
+        print("[check_zones] skipped: fixture plan")
+    else:
+        run("check_zones", [a.py, f"{here}/check_zones.py", a.plan,
+                            "--lyrics", (plan.get("lyrics") or {}).get("file", "")])
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
 
@@ -81,13 +81,19 @@ def main():
     mix_cmd = [a.py, f"{here}/audio_mix.py", a.plan, "--out", mix_out]
     if plan.get("voice", {}).get("file"):
         mix_cmd += ["--voice", plan["voice"]["file"]]
+    run("assemble", [a.py, f"{here}/assemble.py", a.plan, "--out", a.out])
     run("audio_mix", mix_cmd)
     plan = json.load(open(a.plan))
     plan["audio_master_file"] = mix_out
     json.dump(plan, open(a.plan, "w"), indent=1)
 
-    run("assemble", [a.py, f"{here}/assemble.py", a.plan, "--out", a.out])
     run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", a.plan])
+    # lane/lyric-accuracy: does the text on screen match what is actually sung? qc.py proves the timing
+    # is on the vocal; this proves the words are the ones in the audio.
+    lc = [a.py, f"{here}/lyric_check.py", "--plan", a.plan, "--report", "build/lyric-check.json"]
+    if a.lines:
+        lc += ["--source", a.lines]
+    run("lyric_check", lc)
     # the colour gate: paper on the reference value, ink still dark enough, one paper hue, a real
     # vignette and real grain. qc.py owns timing and loudness; this owns the look (tools/grade.py).
     run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", a.plan])
