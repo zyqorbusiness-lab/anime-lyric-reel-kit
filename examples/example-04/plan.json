@@ -1,0 +1,95 @@
+{
+ "w": 1280,
+ "h": 720,
+ "fps": 30,
+ "audio": "build/hook04.wav",
+ "audio_start": 0.0,
+ "ass": "build/lyrics-04.ass",
+ "fontsdir": "assets/fonts",
+ "grain": 0.04,
+ "vignette": 0.12,
+ "lyrics": {
+  "file": "examples/example-04/lyrics.txt",
+  "audio_sha256": "04c6c1b67d6f17ca2c59acfb534920cd4c3c257bcad55660a3bcfec219f36a34",
+  "title": "Maine Tujhko Dekha"
+ },
+ "shots": [
+  {
+   "image": "examples/example-03/p1_twoshot.jpg",
+   "dur": 1.29,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "mr"
+  },
+  {
+   "image": "examples/example-03/p2_eyes.jpg",
+   "dur": 2.21,
+   "move": "drift",
+   "zoom": 0.07,
+   "text_zone": "tc"
+  },
+  {
+   "image": "examples/example-03/p3_hands.jpg",
+   "dur": 2.6,
+   "move": "drift",
+   "zoom": 0.07,
+   "text_zone": "ml"
+  },
+  {
+   "image": "examples/example-03/p4_walkaway.jpg",
+   "dur": 1.59,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "tl"
+  },
+  {
+   "image": "examples/example-03/p5_running.jpg",
+   "dur": 0.9,
+   "move": "slam",
+   "zoom": 0.07,
+   "text_zone": "tr"
+  },
+  {
+   "image": "examples/example-03/p6_car.jpg",
+   "dur": 2.36,
+   "move": "drift",
+   "zoom": 0.07,
+   "text_zone": "mr"
+  },
+  {
+   "image": "examples/example-03/p7_crowd.jpg",
+   "dur": 1.31,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "bl"
+  },
+  {
+   "image": "examples/example-03/p8_falling.jpg",
+   "dur": 2.6,
+   "move": "drift",
+   "zoom": 0.07,
+   "text_zone": "tc"
+  },
+  {
+   "image": "examples/example-03/p9_eye_edge.jpg",
+   "dur": 1.6,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "mr"
+  },
+  {
+   "image": "examples/example-03/p10_handin.jpg",
+   "dur": 1.6,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "tc"
+  },
+  {
+   "image": "examples/example-03/p11_overshoulder.jpg",
+   "dur": 1.6,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "ml"
+  }
+ ]
+}

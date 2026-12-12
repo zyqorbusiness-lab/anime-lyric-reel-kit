@@ -19,6 +19,7 @@ model you already have (Gemini/Veo, Imagen, local).
 | `references/traps.md` | The 25 ways this format breaks, and the fix for each. |
 | `references/qc-checklist.md` | Ship gate: every box or it does not go out. |
 | `tools/reference_study.py` | Re-run the frame study on any new reference reel, and `--plan` writes a plan.json skeleton that keeps that reel's own cut rhythm. |
+| `tools/vocal_align.py` | Real lyric lines + real audio -> timed lines on the sung phrases, with a track hash for the gate. |
 | `tools/hook_finder.py` | Finds the best 15–18 s hook window in a full song, offline: energy, lift, dead air, beat-snapped. |
 | `tools/beatmap.py` | Song → bpm, beat grid, section energy, suggested cut plan. |
 | `tools/texture.py` | Procedural manga speed lines, halftone, paper grain, flash frames. |
@@ -26,6 +27,7 @@ model you already have (Gemini/Veo, Imagen, local).
 | `tools/assemble.py` | Beat-synced assembly: panels + motion + overlays + text + grade. |
 | `tools/qc.py` | Automated checks on the finished file. |
 | `examples/example-01/` | First worked reel: 12 panels, no composed text space, manual zones. |
+| `examples/example-04/` | A real song with its real lyrics: `lyrics_source.txt` -> `vocal_align.py` -> timed lines on the vocal, gated. |
 | `examples/example-02/` | The recommended way: 11 panels each drawn with a negative-space hole plus `text_zone`, so every lyric line lands on clean paper. |
 
 ## Quick start

@@ -1,0 +1,102 @@
+{
+ "w": 1280,
+ "h": 720,
+ "fps": 30,
+ "audio": "build/hook03.wav",
+ "audio_start": 0.0,
+ "ass": "build/lyrics-03.ass",
+ "fontsdir": "assets/fonts",
+ "grain": 0.04,
+ "vignette": 0.12,
+ "shots": [
+  {
+   "image": "examples/example-03/p1_twoshot.jpg",
+   "dur": 2.6,
+   "move": "drift",
+   "zoom": 0.07,
+   "text_zone": "mr"
+  },
+  {
+   "image": "examples/example-03/p2_eyes.jpg",
+   "dur": 0.72,
+   "move": "slam",
+   "zoom": 0.07,
+   "text_zone": "tc"
+  },
+  {
+   "image": "examples/example-03/p3_hands.jpg",
+   "dur": 1.04,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "ml"
+  },
+  {
+   "image": "examples/example-03/p4_walkaway.jpg",
+   "dur": 1.2,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "tl",
+   "entry": "whip",
+   "whip_side": "right"
+  },
+  {
+   "image": "examples/example-03/p5_running.jpg",
+   "dur": 1.32,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "tr"
+  },
+  {
+   "image": "examples/example-03/p6_car.jpg",
+   "dur": 1.32,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "mr"
+  },
+  {
+   "image": "examples/example-03/p7_crowd.jpg",
+   "dur": 0.52,
+   "move": "slam",
+   "zoom": 0.07,
+   "text_zone": "bl"
+  },
+  {
+   "image": "examples/example-03/p8_falling.jpg",
+   "dur": 2.4,
+   "move": "drift",
+   "zoom": 0.07,
+   "text_zone": "tc"
+  },
+  {
+   "image": "examples/example-03/p9_eye_edge.jpg",
+   "dur": 1.0,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "mr",
+   "entry": "whip",
+   "whip_side": "left"
+  },
+  {
+   "image": "examples/example-03/p10_handin.jpg",
+   "dur": 1.12,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "tc"
+  },
+  {
+   "image": "examples/example-03/p11_overshoulder.jpg",
+   "dur": 1.2,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "ml"
+  },
+  {
+   "image": "examples/example-03/p12_wide.jpg",
+   "dur": 2.27,
+   "move": "drift",
+   "zoom": 0.07,
+   "text_zone": "tl"
+  }
+ ],
+ "fixture": true
+}

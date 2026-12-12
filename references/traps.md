@@ -52,3 +52,8 @@
     colour, so the "emptiest" region of a face-heavy panel is a cheek. Fix: prompt the negative space into
     the panel (see prompt library) and record it as `text_zone`. Tested both ways - 8 of 11 shots placed on
     art with automatic scoring, 11 of 11 clean once the space was composed in.
+26. **Placeholder lyrics in a real edit.** A render with sample lines cycled over a song is a template, not
+    an edit - the words are wrong and they land wherever the beat grid puts them. Fix: `vocal_align.py` on
+    the real track with the song's real lines, and `plan.lyrics` declaring the source. `qc.py` now FAILS a
+    plan with text but no lyric source, a track whose hash does not match the one the lines were timed
+    against, and lines that do not start on a vocal phrase boundary.

@@ -205,3 +205,35 @@ test, not a quality reel - the panels are placeholders against someone else's rh
 - Because the panels are placeholders, some lines land on art in that test. With real panels drawn for each
   shot's `text_zone`, the same plan would be clean; that is the next real reel.
 - The tempo estimate in hook_finder still disagrees with beatmap; motion is still camera-only.
+
+## Cycle 11 — 2026-12-12
+
+**The defect.** Every test reel up to cycle 10 used placeholder lines cycled from an example over a track
+they had nothing to do with. That is a template, not an edit, and no gate caught it.
+
+**Changed.**
+- New `tools/vocal_align.py`: takes the song's real lines in order plus the real audio and places one line on
+  each sung phrase. Phrase boundaries come from energy valleys, not from silence: a song has music under
+  every line, so the first version (looking for quiet gaps) found one giant segment and produced a perfectly
+  uniform 2.15 s per line - a metronome wearing a lyric track. Valleys are where a line actually ends.
+- `qc.py` gains a lyric gate. It FAILS when a plan carries text but declares no lyric source; when the
+  audio's sha256 does not match the one the lines were timed against; when the line count does not match the
+  number of sung phrases; and when a line does not start on a detected phrase boundary.
+- `examples/example-04/` is the first real edit: "Maine Tujhko Dekha" (Golmaal Again) on the reel audio that
+  uses that song, lyrics sourced from the published lyric sheet, 8 lines on 8 phrases, 18.4 s.
+- Layout fixtures (example-01/02/03) are marked `"fixture": true` so qc reports loudly that the lyric gate
+  is skipped, instead of pretending they are real edits.
+
+**What the gate can and cannot verify.** It can prove the words were timed against this exact audio file, that
+there is one line per sung phrase, and that each line starts where a phrase starts. It cannot read the words:
+a wrong-but-in-order lyric list still passes. Only a person or an ASR pass can confirm the words are right.
+
+**Test 11 (out/test-28.mp4).** 18.40 s, 11 shots, GATE: PASS with the lyric gate active ("8 lines, 8 phrases,
+covers 18.1s of the track, hash ok"). Negative tests: the same reel with no `plan.lyrics` FAILS; with a
+different track declared it FAILS on both the hash and the phrase boundaries.
+
+**What still fails.**
+- The phrase detector split this hook into 8 phrases where the song's own phrasing may have more; a 4.4 s
+  segment suggests two lines were merged. It needs a smarter boundary (spectral, not just energy).
+- Panels in example-04 are reused from example-03, so a few lines sit on art. A real reel draws panels for
+  its own zones.

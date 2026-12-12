@@ -47,6 +47,27 @@ lift and dead air and prints the ffmpeg cut; use it to find the window, then jud
 selection test (is the phrase short, is it singable, does it name a feeling the drawing can act out).
 Write down: song, artist, timestamp range, bpm, and the exact lyric lines.
 
+### Step 1b — Put the real words on the real vocal
+```
+python3 tools/vocal_align.py build/hook.wav lyrics_source.txt \
+  --out examples/example-04/lyrics.txt --meta examples/example-04/lyrics.json
+```
+`lyrics_source.txt` is the song's own lines, in singing order, one per line, no timings. The tool finds the
+sung phrases in the audio (energy-valley boundaries: a song has music under every line, so quiet gaps are
+not phrase breaks - the dip where the line ends is) and puts one line on each phrase, in order. It writes
+the timed `lyrics.txt` plus `lyrics.json`, which records the song and the audio's sha256.
+
+Three rules, and the gate enforces them:
+1. The lines come from the song that is actually in the audio, in order. Never reuse another example's lines.
+2. One line per sung phrase. A long line that does not fit its phrase gets split in the source list, not
+   stretched on screen; a phrase with no words gets no line.
+3. The plan declares where the words came from:
+   `"lyrics": {"file": "...", "audio_sha256": "...", "title": "..."}`.
+
+What this cannot do: it cannot read the words. If the line list is wrong or belongs to another song, the
+timing will still look self-consistent. The gate catches a swapped track and lines that are not tied to the
+vocal; only a person (or an ASR pass) can confirm the words themselves.
+
 ### Step 2 — Beat map
 ```
 python3 tools/beatmap.py hook.wav --out build/beatmap.json

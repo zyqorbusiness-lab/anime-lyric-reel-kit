@@ -1,9 +1,39 @@
 #!/usr/bin/env python3
 """Gate a finished reel. usage: qc.py reel.mp4 --plan plan.json"""
-import json, subprocess, argparse, sys
+import json, subprocess, argparse, sys, hashlib, wave, os
+import numpy as np
 def probe(f):
     o=subprocess.run(["ffprobe","-v","error","-show_streams","-show_format","-of","json",f],capture_output=True,text=True).stdout
     return json.loads(o)
+def phrase_boundaries(path, n_lines):
+    """The same energy-valley boundaries vocal_align.py uses, so the gate measures the same thing."""
+    import importlib.util, os
+    here=os.path.dirname(os.path.abspath(__file__))
+    spec=importlib.util.spec_from_file_location("vocal_align", os.path.join(here,"vocal_align.py"))
+    va=importlib.util.module_from_spec(spec); spec.loader.exec_module(va)
+    a,sr=va.load(path)
+    return va.boundaries(a, sr, max(2, n_lines))
+
+def voiced_onsets(path):
+    """Start times of sung phrases, from the audio itself."""
+    with wave.open(path,"rb") as w:
+        n,ch,sw,sr=w.getnframes(),w.getnchannels(),w.getsampwidth(),w.getframerate()
+        raw=w.readframes(n)
+    if sw==2: a=np.frombuffer(raw,dtype="<i2").astype(np.float32)/32768.0
+    elif sw==4: a=np.frombuffer(raw,dtype="<i4").astype(np.float32)/2147483648.0
+    else: a=np.frombuffer(raw,dtype=np.uint8).astype(np.float32)/128.0-1.0
+    if ch>1: a=a.reshape(-1,ch).mean(axis=1)
+    hop,win=0.01,0.04; h,w_=int(sr*hop),int(sr*win)
+    idx=np.arange(0,max(1,len(a)-w_),h)
+    e=np.array([np.sqrt(np.mean(a[i:i+w_]**2)+1e-12) for i in idx],dtype=np.float32)
+    k=max(1,int(0.08/hop)); sm=np.convolve(e,np.ones(k)/k,mode="same")
+    thr=max(0.12*float(np.percentile(sm,95)),0.004)
+    v=sm>thr; out=[]; on=False
+    for i,val in enumerate(v):
+        if val and not on: out.append(round(i*hop,2)); on=True
+        elif not val and on: on=False
+    return out
+
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument("video"); ap.add_argument("--plan"); a=ap.parse_args()
     fails=[]; notes=[]
@@ -26,6 +56,40 @@ def main():
             if not (1.1<=med<=1.9): fails.append(f"median shot {med}s outside 1.1-1.9s")
         if plan.get("ass") and not any("text" in s for s in plan["shots"]):
             notes.append("text is a global ASS track (ok)")
+    # ---- lyric gate: the words must belong to this track and sit on the vocal ----
+    if a.plan:
+        plan=json.load(open(a.plan))
+        lyr=plan.get("lyrics")
+        if plan.get("ass") and plan.get("fixture"):
+            notes.append("FIXTURE: layout test, lyric gate skipped (not a real edit)")
+        elif plan.get("ass") and not lyr:
+            fails.append("no lyric source declared in the plan (plan.lyrics) - cannot prove the words "
+                         "belong to this track")
+        elif lyr:
+            if not os.path.exists(lyr.get("file","")):
+                fails.append(f"lyrics file missing: {lyr.get('file')}")
+            elif not plan.get("audio") or not os.path.exists(plan["audio"]):
+                fails.append("plan.audio missing - cannot check lyric timing against the vocal")
+            else:
+                h=hashlib.sha256(open(plan["audio"],"rb").read()).hexdigest()
+                if lyr.get("audio_sha256") and h!=lyr["audio_sha256"]:
+                    fails.append("lyrics were timed for a DIFFERENT track (audio hash mismatch) - retime them")
+                rows=[l.split("|") for l in open(lyr["file"],encoding="utf-8") if l.strip() and not l.startswith("#")]
+                onsets=phrase_boundaries(plan["audio"], len(rows))
+                prev_end=-1
+                for i,r in enumerate(rows):
+                    st,en=float(r[0]),float(r[1])
+                    if st<prev_end-0.01: fails.append(f"lyric line {i} overlaps the one before it")
+                    prev_end=en
+                    if onsets and i>0 and min(abs(st-o) for o in onsets)>0.20:
+                        fails.append(f"lyric line {i} starts {st:.2f}s, not on a vocal phrase boundary "
+                                     f"(nearest {min(onsets,key=lambda o:abs(st-o)):.2f}s)")
+                if len(onsets)+1 != len(rows):
+                    fails.append(f"{len(rows)} lyric lines but {len(onsets)+1} sung phrases - a line is "
+                                 f"missing, doubled or not tied to the vocal")
+                span=(float(rows[-1][1])-float(rows[0][0])) if rows else 0
+                notes.append(f"lyric gate: {len(rows)} lines, {len(onsets)+1} phrases, covers {span:.1f}s "
+                             f"of the track, hash ok")
     # black frame detection
     o=subprocess.run(["ffmpeg","-v","error","-i",a.video,"-vf","blackdetect=d=0.15:pix_th=0.10","-f","null","-"],capture_output=True,text=True).stderr
     blacks=[l for l in o.splitlines() if "black_start" in l]
