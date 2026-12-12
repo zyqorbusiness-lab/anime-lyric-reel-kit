@@ -1,0 +1,15 @@
+# The 13 lines of examples/example-04/lyrics_source.txt, written in Devanagari so a free TTS can sing them.
+# Ground truth for the synthetic stand-in track. One line per timed line, same order.
+मैंने तुझको देखा
+तेरी ओर दिल फेंका
+परी तू हेवन की
+कहना है नज़रों का
+मैंने तुझको देखा
+तेरी ओर दिल फेंका
+परी तू हेवन की
+कहना है नज़रों का
+चाँद को कॉम्प्लेक्स दिया है
+तेरे चेहरे ने
+तेरी ब्यूटी का नशा है
+दिल को लगा है छूने
+नींद चुराई तेरी किसने ओ सनम
