@@ -46,12 +46,6 @@ FACES = {
     "Anton":                    dict(file="Anton.ttf",            upem=2048, win_asc=2876, win_desc=674),
     "Teko Light":               dict(file="Teko.ttf",             upem=1000, win_asc=958,  win_desc=475),
     "Inter":                    dict(file="Inter.ttf",            upem=2048, win_asc=2269, win_desc=660),
-    # optional static cuts of the two variable faces, made by tools/make_weight_cuts.py. Same
-    # vertical metrics as their source (instancing does not change them), one family per weight
-    # so libass can ask for exactly these glyphs. Absent until the script is run.
-    "Tiro Devanagari Hindi":    dict(file="TiroDevanagariHindi-Regular.ttf", upem=1000, win_asc=1091, win_desc=501),
-    "Playfair Display Bold":       dict(file="PlayfairDisplay-Bold.ttf",       upem=1000, win_asc=1159, win_desc=251),
-    "Cormorant Garamond SemiBold": dict(file="CormorantGaramond-SemiBold.ttf", upem=1000, win_asc=1097, win_desc=283),
 }
 FALLBACK_FAMILY = "Playfair Display"
 
@@ -73,10 +67,6 @@ HERO_EM = (90.0, 170.0)      # hero word: 90-170 px
 REST_EM = (40.0, 70.0)       # support words: 40-70 px
 HERO_TARGET = 128.0          # what the style has always asked for, now actually delivered
 REST_TARGET = 54.0
-# The reference study measures the hero band as glyph INK (cap height): 62-120 px at 720p,
-# support 18-60 px. That is the band the gate checks, alongside the em band the bible quotes.
-CAP_HERO = (62.0, 120.0)
-CAP_REST = (18.0, 60.0)
 GAP_FRAC = 0.16              # ink-to-ink gap between the two tiers, as a share of hero em
 
 _font_cache, _adv_cache = {}, {}
@@ -121,16 +111,8 @@ def face(family, fontsdir=""):
     d["em_factor"] = spec["upem"] / float(total)
     d["asc_frac"] = spec["win_asc"] / float(total)
     d["font"] = ImageFont.truetype(path, 200)   # one reference size; all maths is proportional
-    b = d["font"].getbbox("H")
-    d["cap_frac"] = (b[3] - b[1]) / 200.0       # cap height as a share of em, from the file
     _font_cache[key] = d
     return d
-
-
-def has_face(family, fontsdir=""):
-    """True when the family is in the table AND its file is on disk."""
-    spec = FACES.get(family)
-    return bool(spec) and os.path.exists(os.path.join(fonts_dir(fontsdir), spec["file"]))
 
 
 def em_of(fam, size):

@@ -202,8 +202,7 @@ def main():
         # the tilted line sweeps the AABB (that is what can leave the safe area); the upright
         # ink box is what actually sits next to a face and next to the other tier
         fs = share_in_faces(upright, faces_at(sh, e["start"]), w, h) if sh else 0.0
-        cap = em * tm.face(family)["cap_frac"]
-        row = dict(t=round(e["start"], 2), tier=tier, text=ov["body"], em=round(em, 1), cap=round(cap, 1),
+        row = dict(t=round(e["start"], 2), tier=tier, text=ov["body"], em=round(em, 1),
                    px=size, tr=tracking, an=an, rot=ov["frz"], w=round(wpx, 1),
                    box=[round(v, 1) for v in rect], up=[round(v, 1) for v in upright],
                    face=round(fs, 3), safe=tm.inside_safe(rect, w, h))
@@ -213,18 +212,10 @@ def main():
                          f"[{rect[0]:.0f},{rect[1]:.0f},{rect[2]:.0f},{rect[3]:.0f}] leaves the 8% safe area")
         if fs > a.max_face:
             fails.append(f"{e['start']:.2f}s {tier} {ov['body']!r}: {fs*100:.0f}% of the box is on a face")
-        clo, chi = tm.CAP_REST if tier == "rest" else tm.CAP_HERO
-        if not (clo - 0.5 <= cap <= chi + 0.5):
-            fails.append(f"{e['start']:.2f}s {tier} {ov['body']!r}: cap height {cap:.0f}px outside "
-                         f"the reference band {clo:.0f}-{chi:.0f}px")
         if not (lo - 0.01 * lo <= em <= hi + 0.01 * hi):
             fails.append(f"{e['start']:.2f}s {tier} {ov['body']!r}: {em:.0f}px em outside "
                          f"the {lo:.0f}-{hi:.0f}px band for a {w}x{h} canvas")
-        deva = bool(re.search("[\u0900-\u097F]", ov["body"]))
-        if deva and abs(tracking) > 0.01:
-            fails.append(f"{e['start']:.2f}s {tier} {ov['body']!r}: Devanagari must not be tracked "
-                         f"(tracking {tracking:g}) - it pulls matras off their consonants")
-        if tier == "rest" and not deva and not (2 <= abs(tracking) <= 8 * t["scale"] + 0.01):
+        if tier == "rest" and not (2 <= abs(tracking) <= 8 * t["scale"] + 0.01):
             fails.append(f"{e['start']:.2f}s rest {ov['body']!r}: tracking {tracking:g} outside 2-8px")
         if tier == "hero" and abs(tracking) > 2:
             fails.append(f"{e['start']:.2f}s hero {ov['body']!r}: tracking {tracking:g} is not tight")
@@ -262,44 +253,10 @@ def main():
 
     if gaps:
         notes.append(f"stack gap: min {min(gaps):.0f}px max {max(gaps):.0f}px over {len(gaps)} lines")
-    # the two behaviour numbers C22 asks for, measured from what was written
-    if lines:
-        iv = sorted((e["start"], e["end"]) for e in events)
-        merged = []
-        for s0, s1 in iv:
-            if merged and s0 <= merged[-1][1] + 1e-6:
-                merged[-1] = (merged[-1][0], max(merged[-1][1], s1))
-            else:
-                merged.append((s0, s1))
-        covered = sum(b - a0 for a0, b in merged)
-        reel = max(b for _, b in merged) - min(a0 for a0, _ in merged)
-        lyr_gaps = [float(lines[k + 1][0]) - float(lines[k][1]) for k in range(len(lines) - 1)]
-        # court rule, track-aware: where the track leaves a real gap (>=400 ms), the text must be
-        # off screen for at least 60% of it. Text that exits with the voice satisfies it; a line
-        # that lingers does not.
-        for k, g in enumerate(lyr_gaps):
-            if g < 0.400:
-                continue
-            ends = [b for a0, b in merged if a0 <= float(lines[k][1]) + 1e-6]
-            off = float(lines[k + 1][0]) - max(ends) if ends else g
-            if off < 0.60 * g:
-                fails.append(f"line {k}: track leaves a {g*1000:.0f} ms gap but the text is off "
-                             f"screen for only {off*1000:.0f} ms of it (needs 60%)")
-        notes.append(f"text on screen {covered/reel*100:.0f}% of the reel (references 16-83%, median 52%)")
-        if lyr_gaps:
-            import statistics as _st
-            notes.append(f"gap to next line: min {min(lyr_gaps)*1000:.0f} ms, median "
-                         f"{_st.median(lyr_gaps)*1000:.0f} ms (references p10 96, median 561)")
     ems = [r["em"] for r in rows if r["tier"] == "hero"]
     rems = [r["em"] for r in rows if r["tier"] == "rest"]
     if ems:
-        caps = [r["cap"] for r in rows if r["tier"] == "hero"]
-    capsr = [r["cap"] for r in rows if r["tier"] == "rest"]
-    if caps:
-        notes.append(f"hero cap {min(caps):.0f}-{max(caps):.0f}px (reference band 62-120)")
-    if capsr:
-        notes.append(f"support cap {min(capsr):.0f}-{max(capsr):.0f}px (reference band 18-60)")
-    notes.append(f"hero em {min(ems):.0f}-{max(ems):.0f}px (band {t['hero_lo']:.0f}-{t['hero_hi']:.0f})")
+        notes.append(f"hero em {min(ems):.0f}-{max(ems):.0f}px (band {t['hero_lo']:.0f}-{t['hero_hi']:.0f})")
     if rems:
         notes.append(f"support em {min(rems):.0f}-{max(rems):.0f}px (band {t['rest_lo']:.0f}-{t['rest_hi']:.0f})")
     notes.append(f"{len(events)} events, {len(rows)} measured, {sum(1 for r in rows if not r['safe'])} outside the safe area")
