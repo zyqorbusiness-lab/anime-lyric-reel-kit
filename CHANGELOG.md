@@ -109,3 +109,21 @@ Tried two things and did not keep either, because the test videos showed them wo
 Both are reverted; `tools/captions_ass.py` and `examples/example-01/lyrics.txt` are back at cycle 4. Next
 attempt needs a border-cropped, blur-normalised edge map, and the retiming only once placement can be
 trusted on a face-heavy panel.
+
+## Cycle 6 — 2026-12-12
+
+**Changed.** Placement moved from post-hoc guessing to composition. The prompt library now ends every shot
+prompt with a negative-space clause ("characters in the left third, the right 45 percent empty amber paper
+for a lyric caption"), each plan shot carries `text_zone`, and `captions_ass.py` uses the declared zone
+before it ever scores a mask. SKILL.md Step 4, the prompt library and trap 25 document it.
+
+**Test 6 (out/test-22.mp4, example-02).** New 11-panel reel generated with the clause, 15.6 s, 11 shots at
+1.42 s, 11 lyric lines, GATE: PASS. Every line sits on clean paper - including the face close-up, the
+eye close-up and the hand-reach panel, which is exactly where automatic placement used to fail. Placement
+also varies by side across the reel instead of clustering in one corner.
+
+**What still fails.**
+- The crowd panel's top zone is clean but the crowd sits right under the words; readable, tight.
+- Motion is still camera-only. Image-to-video per panel is the next real upgrade, and now that panels are
+  composed with a hole, the hole has to stay still in the generated motion.
+- Song audio in the test is the reference's own track: private test only.

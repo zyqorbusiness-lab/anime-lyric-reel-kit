@@ -16,7 +16,7 @@ model you already have (Gemini/Veo, Imagen, local).
 | `references/style-bible.md` | The measured look: palette hex, type sizes, shot lengths, effect list. |
 | `references/prompt-library.md` | Copy-paste image and image-to-video prompts per shot type + character lock. |
 | `references/song-hook-and-lyrics.md` | How to find the song, cut the hook, time the lyric lines. |
-| `references/traps.md` | The 18 ways this format breaks, and the fix for each. |
+| `references/traps.md` | The 25 ways this format breaks, and the fix for each. |
 | `references/qc-checklist.md` | Ship gate: every box or it does not go out. |
 | `tools/reference_study.py` | Re-run the frame study on any new reference reel. |
 | `tools/beatmap.py` | Song → bpm, beat grid, section energy, suggested cut plan. |
@@ -24,6 +24,8 @@ model you already have (Gemini/Veo, Imagen, local).
 | `tools/captions_ass.py` | The typography engine: lyric lines → styled ASS subtitles. |
 | `tools/assemble.py` | Beat-synced assembly: panels + motion + overlays + text + grade. |
 | `tools/qc.py` | Automated checks on the finished file. |
+| `examples/example-01/` | First worked reel: 12 panels, no composed text space, manual zones. |
+| `examples/example-02/` | The recommended way: 11 panels each drawn with a negative-space hole plus `text_zone`, so every lyric line lands on clean paper. |
 
 ## Quick start
 

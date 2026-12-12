@@ -58,13 +58,20 @@ def shot_masks(plan_path):
                 W0,H0=im.size; cw,ch=int(W0/eff),int(H0/eff)
                 im=im.crop(((W0-cw)//2,(H0-ch)//2,(W0+cw)//2,(H0+ch)//2))
             im=im.resize((320,180))
-            a=np.asarray(im, dtype=np.float32)
-            r,g,b=a[...,0],a[...,1],a[...,2]
-            mx=a.max(axis=2); mn=a.min(axis=2)
-            sat=np.where(mx>0,(mx-mn)/np.maximum(mx,1),0)
-            paper=((sat>0.35)&(mx>110)&((r-b)>40))
-            subj=1.0-paper.astype(np.float32)
-        out.append((t, t+s["dur"], subj))
+            # Subject = LINE DENSITY, not colour. In this style the skin is left as bare paper, so a
+            # face and the background are the same colour and no colour test can keep words off a face.
+            # Hair strands, lashes and folds are dense edges; empty paper has almost none.
+            g=np.asarray(im.convert("L").filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32)/255.0
+            gy=np.zeros_like(g); gx=np.zeros_like(g)
+            gx[:,1:-1]=np.abs(g[:,2:]-g[:,:-2])*0.5
+            gy[1:-1,:]=np.abs(g[2:,:]-g[:-2,:])*0.5
+            mag=np.hypot(gx,gy)
+            mag[:3,:]=0; mag[-3:,:]=0; mag[:,:3]=0; mag[:,-3:]=0   # panel border is not a subject
+            m8=np.clip(mag*255*4,0,255).astype(np.uint8)
+            mb=np.asarray(Image.fromarray(m8).filter(ImageFilter.GaussianBlur(2)), dtype=np.float32)/255.0
+            ref=np.percentile(mb,95) or 1.0
+            subj=np.clip(mb/(ref*0.6),0.0,1.0)
+        out.append((t, t+s["dur"], subj, s.get("text_zone")))
         t+=s["dur"]
     return out
 
@@ -109,9 +116,10 @@ def choose_anchor(subj,hero,rest,st,w,h):
     return best
 
 def mask_at(masks,t):
-    for s0,s1,arr in masks:
-        if s0<=t<s1: return arr
-    return None
+    """-> (subject_mask, declared_text_zone) for the shot covering t."""
+    for row in masks:
+        if row[0]<=t<row[1]: return row[2], (row[3] if len(row)>3 else None)
+    return None, None
 
 def ts(t):
     h=int(t//3600); m=int(t%3600//60); s=t%60
@@ -156,10 +164,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if l["zone"]:
             px,py,an=ZONES[l["zone"]]
         elif masks:
-            subj=mask_at(masks,l["start"])
-            got=choose_anchor(subj,hero,rest,st,a.w,a.h) if subj is not None else None
-            if got: px,py,an,_,_,frac=got
-            else:   px,py,an=POS[i%len(POS)]
+            subj,declared=mask_at(masks,l["start"])
+            if declared in ZONES:
+                # the panel was DRAWN with this area left empty - trust the composition
+                px,py,an=ZONES[declared]
+            else:
+                got=choose_anchor(subj,hero,rest,st,a.w,a.h) if subj is not None else None
+                if got: px,py,an,_,_,frac=got
+                else:   px,py,an=POS[i%len(POS)]
         else:
             px,py,an=POS[i%len(POS)]
         x,y=int(a.w*px/100),int(a.h*py/100)

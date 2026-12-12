@@ -48,3 +48,7 @@
 24. **One lyric line across two shots.** If a line's start and end fall in different shots, its placement
     is decided by the first shot and the words then drift over whatever the next shot shows. Keep each
     line inside one shot.
+25. **Hunting for empty space after the panel is drawn.** No mask wins this: in this style skin is paper
+    colour, so the "emptiest" region of a face-heavy panel is a cheek. Fix: prompt the negative space into
+    the panel (see prompt library) and record it as `text_zone`. Tested both ways - 8 of 11 shots placed on
+    art with automatic scoring, 11 of 11 clean once the space was composed in.

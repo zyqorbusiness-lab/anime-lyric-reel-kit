@@ -24,6 +24,29 @@ Lock it: every later panel is generated as **edit of this sheet** ("same two cha
 they stand facing each other on a ground line, chest-up") or with the sheet attached as a reference image.
 Never re-describe the characters from scratch — that is where drift comes from.
 
+## Leave a hole for the words (do this on EVERY panel)
+
+The lyric has to sit on empty paper, and this style fills the frame with the character. Do not try to fix
+that after the fact: **compose the empty area into the panel** and record which side it is on.
+
+Append one clause to every shot prompt:
+
+```
+character(s) placed in the <LEFT THIRD / RIGHT THIRD / BOTTOM HALF> of the frame, the <RIGHT 45 PERCENT /
+TOP 40 PERCENT / LEFT 45 PERCENT> of the frame completely empty flat amber paper with only faint grain,
+deliberate negative space for a lyric caption, no text, no letters, no watermark
+```
+
+and record it in the plan:
+
+```
+{"image": "examples/example-02/p2_faces_low.jpg", "dur": 1.42, "move": "in", "zoom": 0.07, "text_zone": "tc"}
+```
+
+`captions_ass.py --zones-from plan.json` uses `text_zone` first and only falls back to automatic scoring
+when a shot does not declare one. This is the single biggest quality lever in the whole kit: a panel drawn
+with a hole always beats a panel that has to be searched for a hole.
+
 ## Shot prompts (one per panel)
 
 **1. two-shot facing**

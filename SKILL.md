@@ -64,6 +64,11 @@ crowd/stadium behind · sky with one cloud · ground line with long shadow · ba
 face half out of frame · falling/tilted horizon · hand reaching into frame.
 
 ### Step 4 — Draw the panels
+
+Every panel prompt ends with the negative-space clause from `references/prompt-library.md`, and every shot
+in the plan carries `text_zone` naming the side that was left empty (`tl tc tr ml mr bl bc br`). The words
+then have somewhere to go by construction. Fixing placement after the fact cannot work in this style: the
+skin is bare paper, so a face and an empty background are the same colour.
 Generate every panel from the **same character lock** (see `references/prompt-library.md`), same paper,
 same ink weight, same palette. 16:9 or 9:16 at 1K+, then upscale to at least 1.5× your output size.
 Reject and regenerate on rule 10.
@@ -83,7 +88,8 @@ python3 tools/captions_ass.py build/beatmap.json lyrics.txt --style paper --out 
 Two tiers per line (`hero` + `rest`), jitter, 80 ms pop-in, safe margins. Then check every line against the
 frame it lands on: no word over a face, no word off the edge, no line longer than 3 words at hero size.
 
-**Automatic placement.** Add `--zones-from examples/example-01/plan.json` and each line is placed by scoring
+**Placement.** Add `--zones-from examples/example-02/plan.json`: a shot that declares `text_zone` gets that
+anchor (the panel was drawn for it), and the rest are placed by scoring
 the box its glyphs will actually occupy against a subject mask of the shot: the anchor with the least
 subject under the real text rectangle wins.
 
