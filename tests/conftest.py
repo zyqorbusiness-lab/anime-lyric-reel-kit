@@ -45,6 +45,18 @@ def media(tmp_path_factory):
     with open(m.lines_take_path, "w") as f:
         f.write("\n".join(m.lines_take) + "\n")
 
+    # a track that fits the reel's own 15-20 s band: 10 phrases at 1.5 s, one line each, and
+    # enough beats for a plan that covers the last line without running long
+    m.durs_pipe = [1.5] * 10
+    m.spans_pipe = F.phrase_spans(m.durs_pipe, gap=0.15)
+    m.song_pipe = str(d / "song_pipe.wav")
+    F.synth_song(m.song_pipe, m.spans_pipe)
+    m.lines_pipe = F.LINES_TAKE[:10]
+    m.lines_pipe_path = str(d / "lines_pipe.txt")
+    with open(m.lines_pipe_path, "w") as f:
+        f.write("\n".join(m.lines_pipe) + "\n")
+    m.pipe_end = m.spans_pipe[-1][1]
+
     m.click120 = str(d / "click120.wav"); F.click_track(m.click120, bpm=120.0, dur=8.0)
     m.ql = str(d / "quiet_loud.wav"); m.ql_info = F.quiet_then_loud(m.ql)
 
@@ -79,11 +91,36 @@ def plan_take(tmp_path_factory, media):
 
 
 @pytest.fixture(scope="session")
-def pipeline_take(tmp_path_factory, media, plan_take):
+def plan_pipe(tmp_path_factory, media):
+    """A 15-20 s plan on the beat that covers its last lyric line, which the fixture above cannot:
+    a plan sized to the whole 26 s track is outside the reel's own duration band."""
+    from kit import load_tool
+    d = tmp_path_factory.mktemp("pipeplan")
+    bm = load_tool("beatmap.py")
+    x, sr = bm.load(media.song_pipe)
+    bpm, beat = bm.detect(x, sr)
+    durs, i = [], 0
+    while sum(durs) < media.pipe_end:
+        durs.append(round(beat if i < 4 else 2 * beat, 2))
+        i += 1
+    shots = []
+    for k, dur in enumerate(durs):
+        img = str(d / f"p{k}.jpg")
+        F.make_panel(img, w=640, h=360, ink_side="right", variant=k)
+        shots.append(dict(image=img, dur=dur, move="push", zoom=0.07, text_zone="ml"))
+    plan = str(d / "plan.json")
+    write_plan(plan, shots, audio=media.song_pipe, ass=str(d / "lyrics.ass"),
+               lyrics=dict(file=media.lines_pipe_path, audio_sha256="PENDING", title="fixture"),
+               fixture=True)
+    return plan
+
+
+@pytest.fixture(scope="session")
+def pipeline_take(tmp_path_factory, media, plan_pipe):
     """The whole documented chain on the 10-shot plan: one command, gated, rendered, qc'd."""
     d = tmp_path_factory.mktemp("pipeline_take")
     out = str(d / "reel.mp4")
-    p = run_tool("make_reel.py", plan_take, "--lines", media.lines_take_path, "--out", out,
+    p = run_tool("make_reel.py", plan_pipe, "--lines", media.lines_pipe_path, "--out", out,
                  "--beatmap", str(d / "beatmap.json"))
-    return dict(plan=plan_take, out=out, rc=p.returncode, stdout=p.stdout, stderr=p.stderr,
+    return dict(plan=plan_pipe, out=out, rc=p.returncode, stdout=p.stdout, stderr=p.stderr,
                 qc=parse_qc(p.stdout), exists=os.path.exists(out))

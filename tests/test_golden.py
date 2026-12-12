@@ -39,9 +39,12 @@ def _facts(pipeline_take, media, tmp_path):
             "rc": pipeline_take["rc"], "gate": q["gate"],
             "width": info["width"], "height": info["height"], "fps": info["fps"],
             "duration": round(q["duration"], 2), "shots": q["shots"], "median": q["median"],
-            "lyric_lines": q["lyric_lines"], "phrases": q["phrases"],
-            "entry_min_ms": q["entry_min_ms"], "entry_max_ms": q["entry_max_ms"],
-            "exit_min_ms": q["exit_min_ms"], "exit_max_ms": q["exit_max_ms"],
+            # the lyric gate only speaks when the plan carries a lyric source; pin whatever it said
+            "lyric_lines": q.get("lyric_lines"), "phrases": q.get("phrases"),
+            # gate-emitted lines: present only when the plan carries the source each gate reads,
+            # so pin what was said and let None record a gate that stayed quiet
+            "entry_min_ms": q.get("entry_min_ms"), "entry_max_ms": q.get("entry_max_ms"),
+            "exit_min_ms": q.get("exit_min_ms"), "exit_max_ms": q.get("exit_max_ms"),
             "lufs": round(q["lufs"], 1), "tp": round(q["tp"], 1),
             "zones_busy": _zones_busy(pipeline_take),
         },
