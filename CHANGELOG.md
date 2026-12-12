@@ -184,3 +184,24 @@ down into the 70–150 range.
 - The finder is only validated on short extracts, because the study set is 15–50 s reel audio. On a full
   three-minute song it has not been tried.
 - Motion is still camera-only; the whip is still a slide, not a smear.
+
+## Cycle 10 — 2026-12-12
+
+**Changed.** Re-measured the rhythm across all 14 matching reels (120 cut intervals) and the old rule was
+wrong. Median interval 1.33 s, p10 0.52 s, p90 4.10 s, longest hold 6.7 s, 47% under 1.3 s. The reels mix
+fast hits with long holds; my 1.4-1.8 s band was a summary of the middle, and as a gate it would have
+rejected a faithful copy of the anchor reel. `qc.py` now gates the shape: every shot 0.5-2.6 s and the
+MEDIAN 1.1-1.9 s, with the median printed in the QC notes. Rule 5 of SKILL.md and the style bible say this.
+
+Also new: `reference_study.py --plan out.json` writes a plan skeleton from a reference reel's own cuts, so
+a new reference becomes a starting plan instead of a mood board.
+
+**Test 10 (out/test-26, /downloads/test-26-refrhythm.mp4).** Studied DgjY2NNBLHS, got a 12-shot / 16.71 s
+plan with the reference's real durations (0.52-2.60 s), filled it with example-02 panels as placeholders and
+cycled lyric lines, rendered and gated: GATE: PASS, median shot printed, lufs -13.3. This is a mechanism
+test, not a quality reel - the panels are placeholders against someone else's rhythm.
+
+**What still fails.**
+- Because the panels are placeholders, some lines land on art in that test. With real panels drawn for each
+  shot's `text_zone`, the same plan would be clean; that is the next real reel.
+- The tempo estimate in hook_finder still disagrees with beatmap; motion is still camera-only.

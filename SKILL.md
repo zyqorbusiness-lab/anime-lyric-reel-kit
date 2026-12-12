@@ -23,8 +23,9 @@ Deviating from a rule is allowed only if you say which rule and why in the run l
 4. **Ink line art, monochrome characters.** Characters are drawn in black-brown ink on the paper: white or
    silver hair, white shirt, black tie, black skirt/trousers. Skin is paper. Colour is reserved for
    background washes, one accent (red #B5342A) and the text.
-5. **A shot lasts 1.4–1.8 s.** 10–12 shots in a 17 s reel. Hard cuts on beats. Whip-pan blur between
-   shots instead of a cross-dissolve; 2–3 white flash frames on the biggest hit.
+5. **The rhythm is mixed.** Measured across 14 reels: shot median 1.33 s, with fast hits down to 0.5 s and
+   holds up to 2.6 s. 10–12 shots in a 17 s reel. Hard cuts on beats, never a cross-dissolve; 2–3 white
+   flash frames on the biggest hit. A uniform shot length is the tell of a slideshow.
 6. **Text is the design.** Lyric words are set in a high-contrast serif (Playfair Display Bold,
    Cormorant Garamond SemiBold, Marcellus), dark brown-black, 40–170 px on a 720p canvas, placed where the
    drawing leaves room — bottom-left, top-right, beside a face, inside a bubble. Two sizes per line

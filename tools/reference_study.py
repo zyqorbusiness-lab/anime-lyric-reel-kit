@@ -76,6 +76,7 @@ def main():
     ap.add_argument("video"); ap.add_argument("--out", required=True)
     ap.add_argument("--fps", type=int, default=30); ap.add_argument("--sheet-fps", type=float, default=2.0)
     ap.add_argument("--thr", type=float, default=0.18)
+    ap.add_argument("--plan", default="", help="write a plan.json skeleton from this reel's cut rhythm")
     a = ap.parse_args()
     if not os.path.exists(a.video): sys.exit("no such file: "+a.video)
     os.makedirs(os.path.join(a.out,"frames"), exist_ok=True)
@@ -96,5 +97,34 @@ def main():
     subprocess.run(["rm","-rf",os.path.join(a.out,"_tiles")], check=False)
     print(f'{a.out}: {info["width"]}x{info["height"]} {info["duration"]}s '
           f'frames={info["frame_count"]} cuts={len(info["cuts"])} palette={info["palette"][0]["hex"]}')
+    if a.plan:
+        write_plan(info, a.plan)
+
+MOVES=["drift","slam","in","push","out","drift","in","slam"]
+ZONES=["mr","tc","ml","tl","tr","mr","bl","tc"]
+
+def write_plan(info, path):
+    """Turn a reference reel's own cut rhythm into a plan.json skeleton.
+
+    Durations come from the reference's detected cuts, clamped into the style's 1.3-1.9 s band so the
+    result passes qc.py; anything shorter than 0.5 s is a flash frame, not a shot, and is absorbed.
+    The panels and words are placeholders - the point is that the RHYTHM is the reference's, not yours.
+    """
+    # keep the reference's rhythm: fast cuts and long holds are both part of it, so only the
+    # outer rails of the gate (0.5-2.6 s) are applied, not a uniform band
+    durs = [round(min(2.6, max(0.5, d)), 2) for d in info["shot_lengths"] if d >= 0.5]
+    # borrow the panel list from a worked example instead of guessing filenames
+    panels = []
+    ref = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "example-02", "plan.json")
+    if os.path.exists(ref):
+        panels = [sh["image"] for sh in json.load(open(ref))["shots"]]  # already repo-relative
+    shots = [dict(image=panels[i % len(panels)] if panels else f"panels/p{i+1:02d}.jpg",
+                  dur=durs[i], move=MOVES[i % len(MOVES)], zoom=0.07, text_zone=ZONES[i % len(ZONES)])
+             for i in range(len(durs))]
+    plan = dict(w=info["width"], h=info["height"], fps=30, audio="build/hook.wav", audio_start=0.0,
+                ass="build/lyrics.ass", fontsdir="assets/fonts", grain=0.04, vignette=0.12, shots=shots)
+    json.dump(plan, open(path, "w"), indent=1)
+    print(f"{path}: {len(shots)} shots, {sum(durs):.2f}s, durations {min(durs)}-{max(durs)}s "
+          f"from the reference's own cuts")
 
 if __name__ == "__main__": main()

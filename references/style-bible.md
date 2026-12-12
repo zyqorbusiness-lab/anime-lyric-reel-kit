@@ -13,9 +13,19 @@ review of every reel at 2 fps → full-res frame inspection of key frames.
 | Resolution | 1280x720 (16:9) on all 14; one at 1252x720 |
 | Frame rate | 24, 25, 29.97, 30 — mixed; the motion is drawn, not shot |
 | Duration | 10.0 – 19.7 s, median 17.5 s |
-| Shots | 4 – 19 detected hard changes, median 8; effective shot length 1.4 – 1.8 s |
+| Shots | 4 – 19 detected hard changes, median 8; shot length median **1.33 s** across 120 intervals |
 | Lyric lines | 10 – 14 per reel → one line per 1.2 – 1.6 s |
 | Text on screen | 90 – 100% of the runtime has words up |
+
+### The rhythm is mixed, not uniform
+
+Re-measured across all 14 matching reels (120 cut intervals): median **1.33 s**, p10 **0.52 s**,
+p90 **4.10 s**, longest hold **6.7 s**. 47% of intervals are under 1.3 s. The reels are not cut on a
+metronome - they alternate fast hits with long holds on the emotional beat. A uniform 1.4-1.8 s grid reads
+as a slideshow on one end and as a stutter on the other.
+
+So `qc.py` gates the shape, not each shot: every shot inside 0.5-2.6 s and the **median** inside 1.1-1.9 s.
+A faithful copy of the anchor reel (DghPs1vuSZl: 9 shots, 0.80-2.60 s) passes; a uniform 3 s slideshow fails.
 
 **Canvas for a 9:16 render:** keep the 16:9 composition as a "panel" and fill the top and bottom with the
 same paper + a soft vignette; or recompose to a tall frame with the character in the lower 2/3 and the text
