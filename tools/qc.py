@@ -12,7 +12,11 @@ def phrase_boundaries(path, n_lines):
     spec=importlib.util.spec_from_file_location("vocal_align", os.path.join(here,"vocal_align.py"))
     va=importlib.util.module_from_spec(spec); spec.loader.exec_module(va)
     a,sr=va.load(path)
-    return va.boundaries(a, sr)   # no forced count: the count is what we are checking
+    cuts=va.boundaries(a, sr)     # no forced count: the count is what we are checking
+    edges=[0.0]+cuts+[len(a)/sr]
+    voc=[va.vocal_onset(a, sr, edges[i], edges[i+1]) for i in range(len(edges)-1)]
+    offs=[va.vocal_offset(a, sr, edges[i], edges[i+1]) for i in range(len(edges)-1)]
+    return cuts, voc, offs
 
 def voiced_onsets(path):
     """Start times of sung phrases, from the audio itself."""
@@ -75,18 +79,43 @@ def main():
                 if lyr.get("audio_sha256") and h!=lyr["audio_sha256"]:
                     fails.append("lyrics were timed for a DIFFERENT track (audio hash mismatch) - retime them")
                 rows=[l.split("|") for l in open(lyr["file"],encoding="utf-8") if l.strip() and not l.startswith("#")]
-                onsets=phrase_boundaries(plan["audio"], len(rows))
+                gaps=[]; egaps=[]
+                onsets, voc, offs = phrase_boundaries(plan["audio"], len(rows))
+                a0=float(plan.get("audio_start",0) or 0)
+                if a0:
+                    voc=[round(v-a0,3) for v in voc]; offs=[round(o-a0,3) for o in offs]
+                    notes.append(f"vocal times shifted by audio_start={a0}s into reel time")
                 prev_end=-1
                 for i,r in enumerate(rows):
                     st,en=float(r[0]),float(r[1])
                     if st<prev_end-0.01: fails.append(f"lyric line {i} overlaps the one before it")
                     prev_end=en
-                    if onsets and i>0 and min(abs(st-o) for o in onsets)>0.20:
-                        fails.append(f"lyric line {i} starts {st:.2f}s, not on a vocal phrase boundary "
-                                     f"(nearest {min(onsets,key=lambda o:abs(st-o)):.2f}s)")
+                    if offs and i < len(offs):
+                        egap=en-offs[i]
+                        egaps.append(egap)
+                        if egap < -0.03:
+                            fails.append(f"lyric line {i} disappears {abs(egap)*1000:.0f} ms BEFORE the voice "
+                                         f"stops (text out {en:.2f}s, voice ends {offs[i]:.2f}s)")
+                        elif egap > 0.30:
+                            fails.append(f"lyric line {i} lingers {egap*1000:.0f} ms after the voice stops")
+                    if voc and i < len(voc):
+                        gap=st-voc[i]
+                        gaps.append(gap)
+                        if gap < -0.03:
+                            fails.append(f"lyric line {i} appears {abs(gap)*1000:.0f} ms BEFORE the vocal "
+                                         f"(text {st:.2f}s, voice {voc[i]:.2f}s)")
+                        elif gap > 0.10:
+                            fails.append(f"lyric line {i} appears {gap*1000:.0f} ms AFTER the vocal "
+                                         f"(text {st:.2f}s, voice {voc[i]:.2f}s)")
                 if len(onsets)+1 != len(rows):
                     fails.append(f"{len(rows)} lyric lines but {len(onsets)+1} sung phrases - a line is "
                                  f"missing, doubled or not tied to the vocal")
+                if gaps:
+                    notes.append(f"entry gap: min {min(gaps)*1000:.0f} ms, max {max(gaps)*1000:.0f} ms "
+                                 f"(tolerance -30..+100 ms)")
+                if egaps:
+                    notes.append(f"exit gap:  min {min(egaps)*1000:.0f} ms, max {max(egaps)*1000:.0f} ms "
+                                 f"(tolerance -30..+300 ms)")
                 span=(float(rows[-1][1])-float(rows[0][0])) if rows else 0
                 notes.append(f"lyric gate: {len(rows)} lines, {len(onsets)+1} phrases, covers {span:.1f}s "
                              f"of the track, hash ok")

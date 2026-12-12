@@ -129,6 +129,7 @@ def main():
     ap.add_argument("--out",default="lyrics.ass"); ap.add_argument("--style",default="paper")
     ap.add_argument("--w",type=int,default=1280); ap.add_argument("--h",type=int,default=720)
     ap.add_argument("--seed",type=int,default=7)
+    ap.add_argument("--fade-in",type=int,default=0,help="ms of fade-in on each line; 0 puts the word up with the voice")
     ap.add_argument("--zones-from",default="",help="plan.json: place each line in the emptiest region of its shot")
     a=ap.parse_args()
     st=STYLES[a.style]; random.seed(a.seed)
@@ -188,9 +189,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             ry=y-hsize-8
         else:
             ry=y+hsize+8
-        ev.append(f"Dialogue: 1,{ts(l['start'])},{ts(l['end'])},{style},,0,0,0,,{{\\an{an[2:]}\\pos({hx},{hy})\\fad(40,20)\\frz{rot}{halo}\\t(0,80,\\fscx100\\fscy100)\\t(0,0,\\fscx94\\fscy94)}}{hero}")
+        ev.append(f"Dialogue: 1,{ts(l['start'])},{ts(l['end'])},{style},,0,0,0,,{{\\an{an[2:]}\\pos({hx},{hy})\\fad({a.fade_in},20)\\frz{rot}{halo}\\t(0,80,\\fscx100\\fscy100)\\t(0,0,\\fscx94\\fscy94)}}{hero}")
         if rest:
-            ev.append(f"Dialogue: 1,{ts(l['start']+0.06)},{ts(l['end'])},Rest,,0,0,0,,{{\\an{an[2:]}\\pos({rx},{ry})\\fad(60,20)\\frz{rot}{halo}}}{rest}")
+            ev.append(f"Dialogue: 1,{ts(l['start']+0.06)},{ts(l['end'])},Rest,,0,0,0,,{{\\an{an[2:]}\\pos({rx},{ry})\\fad({a.fade_in},20)\\frz{rot}{halo}}}{rest}")
     open(a.out,"w").write(head+"\n".join(ev)+"\n")
     print(f"{a.out}: {len(lines)} lines")
 if __name__=="__main__": main()

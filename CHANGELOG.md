@@ -312,3 +312,29 @@ lead with it; the stage-by-stage commands stay for iterating.
 **What still fails.**
 - Motion is camera-only; the smear fixed transitions, not character animation.
 - The gate cannot read words.
+
+## Cycle 16 — 2026-12-12
+
+**The defect.** Text came in before the word and left before the last syllable. Both edges were being cut on
+phrase boundaries, and a boundary is an energy valley that sits in the gap around the line, not on the voice.
+
+**Changed.**
+- `vocal_align.py` now locks each line's entry to the phrase's vocal ONSET and its exit to the vocal OFFSET,
+  with two named offsets and nothing else: `--lead` (default 0.0 s) and `--tail` (default 0.06 s). Entry gaps
+  on example-04 are 0 ms for all 13 lines; exit gaps run -10 to +60 ms.
+- `captions_ass.py` no longer fades a line in: `--fade-in` defaults to 0, so the word is up on the frame the
+  voice starts. Previously a 40 ms fade meant the text was half-visible before the syllable.
+- `qc.py` measures BOTH edges per line against the audio and fails outside -30..+100 ms at entry and
+  -30..+300 ms at exit, printing the min/max of each.
+- Same class of error found elsewhere: lyric times are in reel time but the detector works in file time, so a
+  non-zero `audio_start` shifted every comparison. The gate now shifts the detected times by `audio_start`.
+
+**Test 16 (out/test-35.mp4).** 16.63 s, 13 shots, GATE: PASS - "entry gap: min 0 ms, max 0 ms", "exit gap:
+min -10 ms, max 60 ms", lyric gate 13/13 lines on 13 phrases, hash ok. Frame check at 1.20 / 1.30 / 2.45 /
+2.60 s: the line appears on the onset frame, holds to the offset, and the next line takes over without a gap.
+Negative tests: a lyrics file shifted 120 ms early FAILS on entry; one ending 250 ms early FAILS on exit.
+
+**What the check can and cannot prove.** It proves the lyric file's edges match this audio's own measured
+onsets and offsets, so a hand edit, a swapped track or a trim offset cannot slip through. It cannot prove the
+onset detector found the true syllable - music under the voice can move its estimate by tens of milliseconds,
+and only listening or an ASR pass settles that.

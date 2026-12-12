@@ -68,6 +68,12 @@ sung phrases in the audio (energy-valley boundaries: a song has music under ever
 not phrase breaks - the dip where the line ends is) and puts one line on each phrase, in order. It writes
 the timed `lyrics.txt` plus `lyrics.json`, which records the song and the audio's sha256.
 
+Both edges are locked to the voice, not to the phrase window: the text comes in at the vocal ONSET of its
+phrase and goes out at the vocal OFFSET plus a small tail. Phrase boundaries are energy valleys, and a valley
+sits in the gap before or after the line, so using the boundary as the edge is what puts the word on screen
+early and takes it away before the last syllable. `--lead` (default 0.0 s) and `--tail` (default 0.06 s) are
+the only deliberate offsets; keep both small.
+
 Three rules, and the gate enforces them:
 1. The lines come from the song that is actually in the audio, in order. Never reuse another example's lines.
 2. One line per sung phrase. The tool detects the phrases first and refuses when the count does not match
@@ -75,6 +81,10 @@ Three rules, and the gate enforces them:
    gets split in the source list, not stretched on screen.
 3. The plan declares where the words came from:
    `"lyrics": {"file": "...", "audio_sha256": "...", "title": "..."}`.
+
+`qc.py` measures both edges per line and FAILS when the text appears more than 30 ms before the voice, more
+than 100 ms after it, disappears more than 30 ms before the voice stops, or lingers more than 300 ms. It
+prints the min/max entry and exit gaps.
 
 What this cannot do: it cannot read the words. If the line list is wrong or belongs to another song, the
 timing will still look self-consistent. The gate catches a swapped track and lines that are not tied to the

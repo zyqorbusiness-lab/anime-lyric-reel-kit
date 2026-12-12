@@ -94,6 +94,50 @@ def boundaries(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4):
         keep.append(t)
     return sorted(keep)
 
+def vocal_onset(a, sr, t0, t1, hop=0.01):
+    """Where the voice actually starts inside a phrase window.
+
+    Phrase boundaries come from energy valleys, and a valley sits in the GAP before the line, so using the
+    boundary as the line start puts the text on screen before the word is sung. This walks into the window
+    and returns the attack: the last quiet frame before the envelope climbs to 30% of the phrase peak.
+    """
+    h, w = int(sr * hop), int(sr * 0.04)
+    i0, i1 = int(t0 / hop), min(int(t1 / hop), int(len(a) / sr / hop))
+    seg = a[i0 * h:i1 * h]
+    if seg.size < w * 2:
+        return t0
+    e = np.array([np.sqrt(np.mean(seg[i:i + w] ** 2) + 1e-12) for i in range(0, len(seg) - w, h)])
+    k = max(1, int(0.03 / hop))
+    sm = np.convolve(e, np.ones(k) / k, mode="same")
+    peak = float(np.percentile(sm, 95)) or 1.0
+    loud = np.where(sm >= 0.30 * peak)[0]
+    if loud.size == 0:
+        return t0
+    i = int(loud[0])
+    while i > 0 and sm[i] > 0.15 * peak:
+        i -= 1
+    return round(t0 + i * hop, 3)
+
+def vocal_offset(a, sr, t0, t1, hop=0.01):
+    """Where the voice stops inside a phrase window.
+
+    The next valley is not the end of the sung word - it is the gap after it, and cutting the text there
+    makes the last word vanish early. This returns the last frame of the phrase that is still voiced.
+    """
+    h, w = int(sr * hop), int(sr * 0.04)
+    i0, i1 = int(t0 / hop), min(int(t1 / hop), int(len(a) / sr / hop))
+    seg = a[i0 * h:i1 * h]
+    if seg.size < w * 2:
+        return t1
+    e = np.array([np.sqrt(np.mean(seg[i:i + w] ** 2) + 1e-12) for i in range(0, len(seg) - w, h)])
+    k = max(1, int(0.03 / hop))
+    sm = np.convolve(e, np.ones(k) / k, mode="same")
+    peak = float(np.percentile(sm, 95)) or 1.0
+    voiced = np.where(sm >= 0.20 * peak)[0]
+    if voiced.size == 0:
+        return t1
+    return round(t0 + int(voiced[-1]) * hop + 0.04, 3)
+
 def fit_phrases(ph, n):
     """Make exactly n phrases: merge the closest neighbours, or split the longest."""
     ph = list(ph)
@@ -112,8 +156,10 @@ def main():
     ap.add_argument("song"); ap.add_argument("lines")
     ap.add_argument("--out", required=True); ap.add_argument("--meta", default="")
     ap.add_argument("--song", default="")
-    ap.add_argument("--pad-in", type=float, default=0.05)
-    ap.add_argument("--pad-out", type=float, default=0.12)
+    ap.add_argument("--lead", type=float, default=0.0,
+                    help="seconds of deliberate lead before the vocal onset (default 0 - word and text together)")
+    ap.add_argument("--tail", type=float, default=0.06,
+                    help="seconds the text stays after the voice stops, so the last word does not vanish on the frame")
     a = ap.parse_args()
 
     raw = open(a.lines, encoding="utf-8").read()
@@ -130,15 +176,19 @@ def main():
         msg.append("Fix the source list to match the song's own phrasing, then rerun.")
         sys.exit("\n".join(msg))
 
-    out = []
+    out = []; onsets = []; offsets = []
     for i, (ln, (s, t)) in enumerate(zip(lines, ph)):
         words = ln.split()
         hero = " ".join(words[:2]) if len(words) > 2 else " ".join(words[:1])
         rest = " ".join(words[len(hero.split()):])
-        start = max(0.0, s + a.pad_in)
-        end = t - a.pad_out
+        on = vocal_onset(x, sr, s, t)
+        off = vocal_offset(x, sr, s, t)
+        onsets.append(on); offsets.append(off)
+        start = max(0.0, on + a.lead)
+        end = off + a.tail
         if i + 1 < len(ph):
-            end = min(end, ph[i + 1][0] - 0.06)
+            nxt = vocal_onset(x, sr, ph[i + 1][0], ph[i + 1][1])
+            end = min(end, nxt - 0.02)
         out.append(f"{start:.2f}|{end:.2f}|{hero}|{rest}")
     open(a.out, "w", encoding="utf-8").write("\n".join(out) + "\n")
 
@@ -146,7 +196,9 @@ def main():
     meta = dict(song=a.song, title=a.song_title if hasattr(a, "song_title") else a.song,
                 audio_sha256=h, phrases=len(ph), lines=len(lines),
                 method="energy-valley phrase boundaries, one line per phrase, in order",
-                boundaries=[round(c, 2) for c in cuts])
+                boundaries=[round(c, 2) for c in cuts],
+                onsets=[round(o, 2) for o in onsets],
+                offsets=[round(o, 2) for o in offsets], lead=a.lead, tail=a.tail)
     if a.meta:
         json.dump(meta, open(a.meta, "w"), indent=1)
     print(f"{a.out}: {len(out)} lines on {len(ph)} sung phrases "

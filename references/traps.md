@@ -61,3 +61,10 @@
     the words land on a head. Fix: `check_zones.py` before the render; it scores the declared zone with the
     real text box and fails when it is busy. Matching the zone to the panel took three shots in example-05
     from "TOO BUSY" to clean without redrawing anything.
+28. **Text early, or text gone early.** The line appears before the word and vanishes before the last
+    syllable. Cause: the phrase boundary (an energy valley, sitting in the gap around the line) was used as
+    the line edge. Fix: lock the entry to the vocal onset and the exit to the vocal offset plus a small
+    named tail (`--lead 0`, `--tail 0.06`), and let qc measure both edges per line.
+29. **A timing bug that only shows when the audio is trimmed.** Lyric times are in reel time, the detector
+    works in file time. If `audio_start` is not zero, every comparison is off by that amount. `qc.py` shifts
+    the detected vocal times by `audio_start` before comparing.
