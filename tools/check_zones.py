@@ -78,6 +78,8 @@ def main():
             rows.append(dict(shot=i, zone=None, score=None, verdict="no zone declared"))
         else:
             li = s.get("line", i)          # a held take covers several lines; its first one is what plays
+            if not isinstance(li, int):
+                li = i                     # a shot with no line (lead-in, trailing) falls back to its index
             ln = lines[li] if 0 <= li < len(lines) else None
             hero = ln[2] if ln else "Mai tere"
             rest = ln[3] if ln else "deewane"
