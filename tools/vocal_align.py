@@ -144,6 +144,24 @@ def boundary_variants(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4):
     return out
 
 
+def _mean_energy(a, sr, t0, t1):
+    i0, i1 = max(0, int(t0 * sr)), min(len(a), int(t1 * sr))
+    if i1 <= i0:
+        return 0.0
+    return float(np.sqrt(np.mean(np.square(a[i0:i1])) + 1e-12))
+
+
+def _phrase_threshold(a, sr, win=0.04):
+    """The same bar phrases() uses: 12% of the 95th percentile of the smoothed envelope."""
+    hop = 0.01
+    h, w = int(sr * hop), int(sr * win)
+    idx = np.arange(0, max(1, len(a) - w), h)
+    e = np.array([np.sqrt(np.mean(a[i:i + w] ** 2) + 1e-12) for i in idx], dtype=np.float32)
+    k = max(1, int(0.08 / hop))
+    sm = np.convolve(e, np.ones(k) / k, mode="same")
+    return max(0.12 * float(np.percentile(sm, 95)), 0.004)
+
+
 def boundaries(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4, n_hint=None):
     """Every phrase boundary the audio supports - no forced count.
 
@@ -156,7 +174,24 @@ def boundaries(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4, n_hint=None):
     lets the caller pick which of the four readings to believe. Without a hint the original full-band
     reading is returned, which is the behaviour every existing caller already had.
     """
-    variants = boundary_variants(a, sr, hop, min_phrase, max_phrase)
+    def voiced_only(cuts):
+        # A boundary between two silent stretches is not a phrase break: silence padded at the head or the
+        # tail of a cut hook made this tool report 7 phrases for 3 tone bursts. Keep a boundary only when
+        # the audio either side of it actually carries voice.
+        edges = [0.0] + list(cuts) + [len(a) / float(sr)]
+        keep = []
+        for c in cuts:
+            before = [e for e in edges if e < c]
+            after = [e for e in edges if e > c]
+            if not before or not after:
+                continue
+            b0, a1 = before[-1], after[0]
+            if _mean_energy(a, sr, b0, c) > _phrase_threshold(a, sr) and \
+               _mean_energy(a, sr, c, a1) > _phrase_threshold(a, sr):
+                keep.append(c)
+        return keep
+
+    variants = [(n, voiced_only(c)) for n, c in boundary_variants(a, sr, hop, min_phrase, max_phrase)]
     if not n_hint:
         return variants[0][1]
     want = max(1, int(n_hint) - 1)

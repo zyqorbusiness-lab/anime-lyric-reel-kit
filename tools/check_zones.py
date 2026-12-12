@@ -71,10 +71,18 @@ def main():
     lf = a.lyrics or (plan.get("lyrics") or {}).get("file", "")
     if lf and os.path.exists(lf):
         lines = [l.strip().split("|") for l in open(lf, encoding="utf-8") if l.strip() and not l.startswith("#")]
-    t, rows, bad = 0.0, [], 0; fails_tiny = []
+    t, rows, bad = 0.0, [], 0; fails_tiny = []; fails_zone = []
     for i, s in enumerate(plan["shots"]):
         zone = s.get("text_zone")
-        if not zone or zone not in ZONES:
+        if zone and zone not in ZONES:
+            # A declared zone that is not a known name is a typo, not "no zone": skipping it would
+            # silently disable the check on that shot.
+            rows.append(dict(shot=i, zone=zone, score=None, verdict=f"unknown zone {zone!r}"))
+            fails_zone.append(f"shot {i} declares text_zone {zone!r}, which is not one of "
+                              f"{', '.join(sorted(ZONES))}")
+            bad += 1
+            continue
+        if not zone:
             rows.append(dict(shot=i, zone=None, score=None, verdict="no zone declared"))
         else:
             li = s.get("line", i)          # a held take covers several lines; its first one is what plays
@@ -119,17 +127,19 @@ def main():
                              face=round(hit_share, 3), verdict=verdict))
         t += s["dur"]
     if a.json:
-        print(json.dumps(dict(rows=rows, busy=bad, limit=a.max)))
+        print(json.dumps(dict(rows=rows, busy=bad, limit=a.max, fails_zone=fails_zone)))
     else:
         for r in rows:
             sc = "" if r["score"] is None else f"{r['score']:.2f}"
             fc = "" if r.get("face") is None else f"{r['face']*100:.0f}%"
             print(f"shot {r['shot']:2d}  zone {str(r['zone']):4s}  ink {sc:5s}  face {fc:5s}  {r['verdict']}")
+        for f in fails_zone:
+            print(f" - {f}")
         if fails_tiny:
             print(f"\nface labels implausible on shots {fails_tiny}: a head box under 1% of the frame is a "
                   f"mislabel, not a small head")
         print(f"\n{bad} of {len(rows)} zones over the {a.max} limit (worst-cell scoring)")
-    sys.exit(1 if (bad or fails_tiny) else 0)
+    sys.exit(1 if (bad or fails_tiny or fails_zone) else 0)
 
 if __name__ == "__main__":
     main()

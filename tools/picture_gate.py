@@ -21,7 +21,7 @@ import argparse, json, os, re, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image, ImageFilter
 
-W, H = 160, 90
+W, H = 320, 180
 
 def duration(video):
     o = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","json",video],
