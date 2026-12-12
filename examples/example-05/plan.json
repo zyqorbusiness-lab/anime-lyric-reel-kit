@@ -126,7 +126,7 @@
   },
   {
    "image": "examples/example-05/p7_reach.jpg",
-   "dur": 1.13,
+   "dur": 1.11,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "bl",
@@ -144,7 +144,7 @@
   },
   {
    "image": "examples/example-05/p8_wall.jpg",
-   "dur": 1.03,
+   "dur": 1.58,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "tl",
@@ -162,7 +162,7 @@
   },
   {
    "image": "examples/example-05/p9_charm.jpg",
-   "dur": 1.47,
+   "dur": 1.61,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "ml",
@@ -180,7 +180,7 @@
   },
   {
    "image": "examples/example-05/p10_walk.jpg",
-   "dur": 1.24,
+   "dur": 1.61,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "tr",
@@ -198,7 +198,7 @@
   },
   {
    "image": "examples/example-05/p11_walk.jpg",
-   "dur": 1.04,
+   "dur": 1.35,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "tr",
@@ -218,7 +218,7 @@
   },
   {
    "image": "examples/example-05/p12_eye.jpg",
-   "dur": 1.35,
+   "dur": 1.33,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "tl",
@@ -236,7 +236,7 @@
   },
   {
    "image": "examples/example-05/p13_wide.jpg",
-   "dur": 1.33,
+   "dur": 1.37,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "tc",
@@ -250,56 +250,38 @@
    ],
    "line": 12,
    "part": 1,
-   "of": 1
-  },
-  {
-   "image": "examples/example-05/p1_twoshot.jpg",
-   "dur": 1.37,
-   "move": "in",
-   "zoom": 0.07,
-   "text_zone": "mr",
-   "faces": [
-    [
-     0.02,
-     0.02,
-     0.26,
-     0.28
-    ]
-   ],
-   "line": 13,
-   "part": 1,
    "of": 2
   },
   {
-   "image": "examples/example-05/p1_twoshot.jpg",
+   "image": "examples/example-05/p13_wide.jpg",
    "dur": 1.36,
-   "move": "in",
+   "move": "drift",
    "zoom": 0.07,
-   "text_zone": "mr",
+   "text_zone": "tc",
    "faces": [
     [
-     0.02,
-     0.02,
-     0.26,
-     0.28
+     0.06,
+     0.76,
+     0.22,
+     0.12
     ]
    ],
-   "line": 13,
+   "line": 12,
    "part": 2,
    "of": 2
   },
   {
-   "image": "examples/example-05/p1_twoshot.jpg",
+   "image": "examples/example-05/p13_wide.jpg",
    "dur": 0.95,
-   "move": "in",
+   "move": "drift",
    "zoom": 0.07,
-   "text_zone": "mr",
+   "text_zone": "tc",
    "faces": [
     [
-     0.02,
-     0.02,
-     0.26,
-     0.28
+     0.06,
+     0.76,
+     0.22,
+     0.12
     ]
    ],
    "line": null,
