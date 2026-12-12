@@ -165,6 +165,12 @@ Per-reel overrides live in the plan, so `make_reel.py` needs no new arguments:
                "accent_every": 0, "halo_over": 0.30}
 ```
 
+Display modes: `serif` (default), `roman`, `condensed`, `heavy`, `outline`, and Devanagari by
+script detection. `"support_display"` sets the support tier from another mode, which is how one
+reel carries two voices (serif hero, condensed support). The outline is a 5 px border in the ink
+colour with a transparent fill: at 3 px the hollow disappeared when the frame was shown at half
+size, which is how a feed shows it.
+
 `typo_check.py` fails on: ink outside the 8% safe area (tilt included), more than 2% of a text
 box on a labelled face, a tier outside its band, tracking outside its band, a lyric line with
 no text, an entry edge outside -30..+100 ms, and a stack gap under 1 px or over 0.45 hero em.
