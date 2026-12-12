@@ -41,8 +41,10 @@ def load_bands(path):
             # Fast hits: the references run 35% of shots under 0.7 s. The floor is HALF that, because the
             # cut detector over-splits long smears (a documented bias, see reference-deep-dive.md 3), so a
             # plan should not be asked to match a number the detector inflated.
-            if s.get("share_under_0_7") is not None:
-                b["shot_short_share"] = round(s["share_under_0_7"] * 0.5, 3)
+            if s.get("fast_hit_floor") is not None:
+                b["shot_short_share"] = float(s["fast_hit_floor"])
+            elif s.get("share_under_0_7") is not None:
+                b["shot_short_share"] = float(s["share_under_0_7"])
             if s.get("max"):
                 b["shot_max"] = max(3.0, min(8.0, s["max"]))
             t = r.get("transitions", {})

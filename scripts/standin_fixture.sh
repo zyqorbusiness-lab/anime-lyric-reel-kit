@@ -15,7 +15,12 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build out
-python3 tools/standin_hook.py examples/example-04/lyrics.txt --out build/hook04.wav
+# The stand-in track must be exactly as long as the plan it will be rendered against: a fixture and a plan
+# that disagree about length fail the timeline gate before anything renders, which is what happened on a
+# clean clone. Derive the duration from the plan rather than hard-coding it.
+PLAN_DUR=$(python3 -c "import json;print(round(sum(s.get('dur') or 0 for s in json.load(open('examples/example-05/plan.json'))['shots']),2))")
+echo "stand-in track: ${PLAN_DUR}s, matching examples/example-05/plan.json"
+python3 tools/standin_hook.py examples/example-04/lyrics.txt --dur "$PLAN_DUR" --out build/hook04.wav
 python3 tools/vocal_align.py build/hook04.wav examples/example-04/lyrics_source.txt \
   --out build/lyrics-05.txt --meta build/lyrics-05.json
 python3 - <<'PY'
