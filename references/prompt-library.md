@@ -1,10 +1,22 @@
 # Prompt library
 
-All prompts assume you already have the character sheet (Step 0). Paste the **style block** into every
-prompt, unchanged, and only vary the scene sentence. Consistency comes from repetition of the block plus
-using the sheet as an image reference.
+Prompts for the panels. Two things changed in this pass: the character is a **lock** rather than a
+style block, and the negative space is **computed from the line** rather than described in vague
+percentages.
 
-## Step 0 — character sheet (generate once, keep forever)
+Do not hand-write a panel prompt any more. The card, the pose and the hole clause are data:
+
+```
+python3 tools/panel_lock.py card                      # the lock card, for a one-off paste
+python3 tools/panel_lock.py brief examples/example-05/plan.json \
+    --panels examples/example-05/panels.json --out build/briefs.md    # one full prompt per shot
+```
+
+`brief` emits, per shot: style block + character card + the pose's framing + the expression clause +
+the hole rectangle this line needs. Paste it whole. The reference for all of it is
+`references/character-lock.md`.
+
+## Step 0 - character sheet (generate once, keep forever)
 
 ```
 Style block:
@@ -20,64 +32,77 @@ black tie, black trousers; (2) a young woman with very long straight white hair,
 shirt, black pleated skirt. Same art style, same line weight, same paper background, no text.
 ```
 
-Lock it: every later panel is generated as **edit of this sheet** ("same two characters, same style, now
-they stand facing each other on a ground line, chest-up") or with the sheet attached as a reference image.
-Never re-describe the characters from scratch — that is where drift comes from.
+Lock it: every later panel is an **edit of this sheet** ("same two characters, same style, now they
+stand facing each other on a ground line, chest-up") or has the sheet attached as a reference image.
+Never re-describe the characters from scratch - that is where drift comes from. The full card, with
+costume invariants and the drift each one has produced, is in `character-lock.md`.
 
-## Leave a hole for the words (do this on EVERY panel)
+## The hole: computed, not described
 
-The lyric has to sit on empty paper, and this style fills the frame with the character. Do not try to fix
-that after the fact: **compose the empty area into the panel** and record which side it is on.
-
-Append one clause to every shot prompt:
-
-```
-character(s) placed in the <LEFT THIRD / RIGHT THIRD / BOTTOM HALF> of the frame, the <RIGHT 45 PERCENT /
-TOP 40 PERCENT / LEFT 45 PERCENT> of the frame completely empty flat amber paper with only faint grain,
-deliberate negative space for a lyric caption, no text, no letters, no watermark
-```
-
-and record it in the plan:
+The old clause said "the right 45 percent completely empty". That is a guess. What a line needs is the
+rectangle its glyphs will occupy, plus air - and `panel_lock.py hole_clause` writes it as numbers:
 
 ```
-{"image": "examples/example-02/p2_faces_low.jpg", "dur": 1.42, "move": "in", "zoom": 0.07, "text_zone": "tc"}
+composed negative space: keep the right side of the frame bare flat amber paper - no figure, no hair,
+no prop inside x 62-96%, y 41-67% of the frame (a 434 x 190 px hole for the lyric), faint grain only,
+no text, no letters, no watermark
 ```
 
-`captions_ass.py --zones-from plan.json` uses `text_zone` first and only falls back to automatic scoring
-when a shot does not declare one. This is the single biggest quality lever in the whole kit: a panel drawn
-with a hole always beats a panel that has to be searched for a hole.
+Why it matters: a hole that is empty somewhere else is not a hole (traps.md #27), and a hole too small
+for the line forces the caption engine to shrink the type or park the words on a head. Record the same
+side as `text_zone` in the plan, and `panel_lock.py check` will fail the plan if the zone is not one of
+the sides the pose leaves empty.
 
-## Shot prompts (one per panel)
+| `text_zone` | Words sit | The clause asks the drawing to keep clear |
+|---|---|---|
+| `tl` / `ml` / `bl` | left | left third, at the line's own height band |
+| `tc` | top centre | top band, full width of the box |
+| `tr` / `mr` / `br` | right | right third, at the line's own height band |
+| `bc` | bottom centre | bottom band |
 
-**1. two-shot facing**
-`same two characters, same style block, chest-up two shot, facing each other in profile, three-quarter view, plain amber paper background with a single drawn ground line, one small cloud, eye level, no text`
+## Shot prompts
 
-**2. close-up eyes**
-`same two characters, same style block, extreme close-up of both pairs of eyes at the same height, eyelashes drawn as ink strokes, paper background, no text`
+One per panel, each mapped to a pose in `character-lock.md`. Prefix every one with the style block and
+the character card, then append the hole clause for the zone the shot declares.
 
-**3. hands / tie detail**
-`same characters, same style block, close-up of a hand pulling a black necktie, other hand holding a necklace with a small heart charm, paper background, screentone shadow, no text`
+**`two_shot_profile`** - `same two characters, chest-up two shot, facing each other in profile, three-quarter view, plain amber paper background with a single drawn ground line, one small cloud, eye level, no text`
 
-**4. walking away**
-`same two characters, same style block, full body back view walking away down a long empty road, long ink shadows, ground line, paper sky, no text`
+**`two_shot_close`** - `same two characters, close two shot, both heads in the upper right, one hand up at the other's glasses, faces near the top edge, paper background, no text`
 
-**5. running**
-`same characters, same style block, one character running toward camera in three-quarter view, legs mid-stride, hair blown back, radial speed lines behind, paper background, no text`
+**`look_up`** - `same two characters, one seen from behind in three-quarter, the other facing camera, heads tilted up, paper background, no text`
 
-**6. car interior**
-`same characters, same style block, inside a car, driver seen from the passenger side, hands on the steering wheel, rear-view mirror in frame, window with paper sky, no text`
+**`eyes_close`** - `same two characters, extreme close-up of both pairs of eyes at the same height across the top third, eyelashes drawn as single ink strokes, the lower two thirds bare paper, no text`
 
-**7. crowd / stadium**
-`same characters, same style block, two characters chest-up in the foreground, a crowd of tiny repeated ink figures filling the background behind a railing, paper background, no text`
+**`apart_standing`** - `same two characters, full body, standing apart in the lower left, arms down, long ink shadows, ground line, one cloud, paper background, no text`
 
-**8. falling / tilted**
-`same characters, same style block, the pair falling backwards through paper sky, tilted horizon 12 degrees, hair and tie lifted upward, speed lines at the frame edges, no text`
+**`laugh_hand`** - `same two characters, medium two shot at the left, the near one laughing with a hand over the mouth, the other behind in a lighter ink weight, paper background, no text`
 
-**9. half out of frame**
-`same character, same style block, half the face outside the left frame edge, one eye visible, paper background, no text`
+**`reach_face`** - `same two characters, medium two shot at the right, one reaching a hand to the other's cheek, profiles nearly touching, paper background, no text`
 
-**10. hand reaching in**
-`same characters, same style block, one character reaching a hand into frame from the left, fingers open, the other character's face at the right edge, paper background, no text`
+**`sit_wall`** - `same two characters, full body seated side by side on a low drawn wall, centre frame, feet down, wall in ink hatch, ground line, paper background, no text`
+
+**`detail_charm`** - `same two characters, detail insert at the right, a hand holding a small heart-charm necklace against a shirt and tie, no full face in frame, screentone shadow, paper background, no text`
+
+**`walk_toward`** - `same two characters, full body walking toward camera at the right of frame, mid stride, road under their feet, long shadows to the left, paper background, no text`
+
+**`walk_toward_wide`** - `same two characters, full body walking toward camera at the left of frame, low horizon, road running out to the right, two poles, paper sky, no text`
+
+**`single_eye`** - `same two characters, extreme close-up of one eye behind a round wire lens filling the right half, hair strands crossing the lens, bare paper on the left, no text`
+
+**`road_apart`** - `same two characters, very wide, the pair far apart and small on a long road, one walking away, poles, field line, paper sky, no text`
+
+## Three clauses that fix the drift this kit has actually produced
+
+- **Line weight holds in close-up.** `p4_eyes` and `p12_eye` came back at 0.40x the sheet's line weight:
+  a close-up drawn with finer lashes reads as a different artist on the cut. Add to every close-up:
+  `same 2-4 px line weight as the character sheet even at this scale - do not thin the lashes or the
+  lens outline`.
+- **The tie is the tell.** It has come back wide (`p6_laugh`), dotted (`p9_charm`) and missing on her
+  (`p1_twoshot`). The card says `thin long solid black necktie` for both; keep it in the prompt even
+  when the chest is only half in frame.
+- **One paper hue, no grey.** `grey concrete fill` is in the negative prompt for a reason: a grey wall
+  or a pastel wash is the fastest way out of the palette (`panel_audit.py` fails a panel over 8%
+  neutral grey).
 
 ## Image-to-video (Veo / any i2v model)
 
@@ -85,18 +110,21 @@ Pattern: **one action + one camera move, nothing else.**
 
 ```
 Animate this panel: the character's hair drifts slightly to the right and their eyes blink once. Camera
-pushes in 5%. Keep the drawing identical — same lines, same paper, no morphing, no new characters, no
-colour shift, no added detail. 3 seconds, 24fps, 1280x720.
+pushes in 5%. Keep the drawing identical - same lines, same line weight, same paper, no morphing, no new
+characters, no colour shift, no added detail. The composed negative space on the right stays still and
+empty. 3 seconds, 24fps, 1280x720.
 ```
 
-Do **not** write "cinematic", "photorealistic", "smooth motion", "8k". They pull the model off the line art.
+Do **not** write "cinematic", "photorealistic", "smooth motion", "8k". They pull the model off the line
+art.
 
 ## Negative prompt (always)
 
 ```
 photo, 3d render, cgi, gradient background, airbrush shading, lens flare, bokeh, depth of field,
-text, watermark, signature, extra fingers, deformed hands, asymmetric eyes, melted face, garbled letters,
-devanagari, logo, frame border
+text, letters, watermark, signature, extra fingers, deformed hands, asymmetric eyes, melted face,
+garbled letters, devanagari, logo, frame border, extra person, duplicate character, a second pair of
+characters, patterned tie, wide tie, coloured iris, grey concrete fill, pastel palette
 ```
 
 ## Text: generate with code, not with the image model

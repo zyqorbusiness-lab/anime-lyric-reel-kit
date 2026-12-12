@@ -1,0 +1,97 @@
+{
+ "lock": "character-lock-v1",
+ "note": "Panel metadata for examples/example-05: the pose and the expression each panel was drawn for. panel_lock.py check reads this; panel_lock.py brief turns it back into the prompt that produced the panel.",
+ "shots": [
+  {
+   "shot": 0,
+   "pose": "two_shot_profile",
+   "expression": "neutral_soft",
+   "line": "Maine tujhko dekha",
+   "internal_change": true
+  },
+  {
+   "shot": 1,
+   "pose": "two_shot_close",
+   "expression": "soft_smile",
+   "line": "Teri ore dil pheka",
+   "internal_change": true
+  },
+  {
+   "shot": 2,
+   "pose": "look_up",
+   "expression": "longing",
+   "line": "Pari tu heaven ki",
+   "internal_change": true
+  },
+  {
+   "shot": 3,
+   "pose": "eyes_close",
+   "expression": "wide_eyed",
+   "line": "Kehna hai nazron ka",
+   "internal_change": true
+  },
+  {
+   "shot": 4,
+   "pose": "apart_standing",
+   "expression": "averted_sad",
+   "line": "Maine tujhko dekha",
+   "internal_change": true
+  },
+  {
+   "shot": 5,
+   "pose": "laugh_hand",
+   "expression": "laughing",
+   "line": "Teri ore dil pheka",
+   "internal_change": true
+  },
+  {
+   "shot": 6,
+   "pose": "reach_face",
+   "expression": "tender_close",
+   "line": "Pari tu heaven ki",
+   "internal_change": true
+  },
+  {
+   "shot": 7,
+   "pose": "sit_wall",
+   "expression": "quiet_hurt",
+   "line": "Kehna hai nazron ka",
+   "internal_change": true
+  },
+  {
+   "shot": 8,
+   "pose": "detail_charm",
+   "expression": "bashful",
+   "line": "Chand ko complex diya hai",
+   "internal_change": true
+  },
+  {
+   "shot": 9,
+   "pose": "walk_toward",
+   "expression": "wistful",
+   "line": "Tere chehre ne",
+   "internal_change": true
+  },
+  {
+   "shot": 10,
+   "pose": "walk_toward_wide",
+   "expression": "soft_smile",
+   "line": "Teri beauty ka nasha hai",
+   "internal_change": true
+  },
+  {
+   "shot": 11,
+   "pose": "single_eye",
+   "expression": "startled",
+   "line": "dil ko laga hai chhune",
+   "internal_change": true
+  },
+  {
+   "shot": 12,
+   "pose": "road_apart",
+   "expression": "resigned",
+   "line": "Neend churayi teri kisne o sanam",
+   "internal_change": true
+  }
+ ]
+}

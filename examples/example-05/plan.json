@@ -83,7 +83,7 @@
    "dur": 0.9,
    "move": "slam",
    "zoom": 0.07,
-   "text_zone": "tl",
+   "text_zone": "br",
    "entry": "smear",
    "whip_side": "right",
    "faces": [
