@@ -82,13 +82,14 @@ Rules the planner and the gate share (`vertical_format.plan_zones`):
 
 ## What a landscape panel does in a tall frame
 
-`layout: band` (default for 16:9 art) places the panel as a full-bleed band across the middle and
-continues its own paper above and below. The panel keeps **every pixel** — nothing is cropped, nothing is
+`layout: native` is the format's intended layout: art drawn for the frame, filling it. **`layout: band` is
+the fallback**, and it is the default only because every panel in this repo is 16:9. It places the panel as
+a full-bleed band across the middle and continues its own paper above and below. The panel keeps **every pixel** — nothing is cropped, nothing is
 stretched — and the two shelves that result are a second type area 1080 px wide, which is more room than
 the panel's leftover corner ever had.
 
-`layout: native` is for a panel drawn tall. It fills the frame, the words go in the composed hole, and it
-is the only way to match the reference look, where the art fills 88–99 % of the frame. `tools/vertical_panels.py`
+`layout: native` takes a panel drawn tall. It fills the frame, the words go in the composed hole, and it is
+the only way to match the reference look, where the art fills 88–99 % of the frame. `tools/vertical_panels.py`
 turns a 16:9 panel into a 1080x1920 canvas with its paper continued, to hand to the image model as the
 brief for that repaint.
 
@@ -128,9 +129,10 @@ Measured on the example: 13 shots, 1080x1920, 17.00 s, shot median 1.29 s, entry
   a current Instagram build**, and the numbers move between app versions. Treat phone-UI fit as unverified.
 - The band placement, the shelf heights and the 0.12 in-band limit were tuned on one example (13 panels,
   one paper hue). A night-variant reel has not been rendered.
-- No genuinely drawn 9:16 panel exists in this repo, so `layout: native` has been exercised with a tall
-  frame built from three existing panels stacked at full width (no crop, no distortion, art edge to edge,
-  a 96 px paper strip inside the caption zone) — not with art drawn for the frame. A real tall panel has
-  never been through this path.
+- No genuinely drawn 9:16 panel exists in this repo, so `layout: native` has been exercised only with a
+  **test fixture**: three existing example-05 panels stacked at full width on a 1080x1920 canvas (no crop,
+  no distortion, art edge to edge, a 96 px paper strip inside the caption zone). That fixture is a test
+  input, not artwork drawn for the frame, and it proves the code path only. No real tall panel has ever
+  been through this path, so native is unproven as a look.
 - Type rise (`--rise 2.35` over 170 ms) follows the deep dive's median peak/start ratio. It is visible in
   motion, not in a still, and has not been judged frame by frame.
