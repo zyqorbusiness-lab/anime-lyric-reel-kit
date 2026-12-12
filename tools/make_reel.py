@@ -94,7 +94,7 @@ def main():
     plan["audio_master_file"] = mix_out
     json.dump(plan, open(a.plan, "w"), indent=1)
     run("picture_gate", [a.py, f"{here}/picture_gate.py", a.out, "--plan", a.plan, "--ass", ass])
-    run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", a.plan, "--beatmap", a.beatmap])
+    run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", a.plan])
     lc = [a.py, f"{here}/lyric_check.py", "--plan", a.plan, "--report", "build/lyric-check.json"]
     try:
         run("lyric_check", lc)

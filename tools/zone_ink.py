@@ -77,6 +77,15 @@ def main():
     a = ap.parse_args()
 
     plan = json.load(open(a.plan))
+    # Loading the plan is where a misspelled zone or a missing ASS belongs: fail here, once, before any
+    # measurement, so no gate can turn a typo into "nothing to score".
+    try:
+        import plan_guard as _pg
+        _bad = _pg.validate(plan, getattr(a, "lyrics", ""), os.path.dirname(os.path.abspath(a.plan)))
+        if _bad:
+            sys.exit("plan will not load:\n  " + "\n  ".join(_bad))
+    except ImportError:
+        pass
     w, h = int(plan.get("w", 1280)), int(plan.get("h", 720))
     fps = int(plan.get("fps", 30))
     here = os.path.dirname(os.path.abspath(__file__))

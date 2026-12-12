@@ -103,13 +103,13 @@ def main():
         short = float(np.mean(np.array(durs) < 0.7))
         notes.append(f"shots {len(durs)}, median {med:.2f}s, under 0.7s {short*100:.0f}%, max {max(durs):.2f}s")
         if not (b["shot_median"][0] <= med <= b["shot_median"][1]):
-            diag.append(f"shot median {med:.2f}s outside the measured band "
+            fails.append(f"shot median {med:.2f}s outside the measured band "
                          f"{b['shot_median'][0]}-{b['shot_median'][1]}s")
         if short < b["shot_short_share"]:
-            diag.append(f"only {short*100:.0f}% of shots are under 0.7s; the references run "
+            fails.append(f"only {short*100:.0f}% of shots are under 0.7s; the references run "
                          f">= {b['shot_short_share']*100:.0f}% fast hits")
         if max(durs) > b["shot_max"]:
-            diag.append(f"longest shot {max(durs):.2f}s is longer than the {b['shot_max']:.1f}s this format holds")
+            fails.append(f"longest shot {max(durs):.2f}s is longer than the {b['shot_max']:.1f}s this format holds")
         if min(durs) < b["shot_min"]:
             fails.append(f"shortest shot {min(durs):.2f}s is below {b['shot_min']}s - that is a flash frame, "
                          f"not a shot")
