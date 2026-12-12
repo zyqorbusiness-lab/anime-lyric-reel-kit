@@ -143,3 +143,24 @@ in and settling inside 4 frames with the lyric already parked in the composed pa
 - The whip's 6% zoom is a visible framing pop between whip shots and the rest. It works, but a real whip
   needs a smear, not just a slide, and ffmpeg's boxblur has no timeline support for a 4-frame smear.
 - Motion is still camera only. That is the last structural gap between this and the references.
+
+## Cycle 8 — 2026-12-12
+
+**Dogfooded the skill as a fresh agent would.** Followed SKILL.md literally, built a plan only from the
+schema printed in it, and ran the documented commands. Two real defects fell out.
+
+1. **No file formats in the skill.** SKILL.md told you to run `assemble.py build/plan.json` but never showed
+   the plan schema, the `lyrics.txt` shape or what `beatmap.json` is. A model following it could not build a
+   plan. Added a `## File formats` section with the full plan object, the lyric line format, the note that
+   beatmap is generated not hand-written, and the ffmpeg hook-cut command.
+2. **The loudness gate was dead.** `qc.py` ran loudnorm with `-v error`, so its JSON never appeared, the
+   parse failed, and every reel passed the audio check with "loudness unreadable". Now measured properly
+   (with an ebur128 fallback), and an unmeasurable track fails the gate instead of passing it. Shot-length
+   gate tightened from 1.0-2.6 s to 1.3-1.9 s against the measured 1.4-1.8 s.
+
+Also: worked example now points at example-02, Step 6's command uses example-02, Step 4's paragraph was
+repaired, README status was three cycles stale.
+
+**Test 8 (dogfood run).** beatmap -> captions -> assemble -> qc, every command exactly as written in
+SKILL.md, plan built from the documented schema: 15.77 s, GATE: PASS, lufs -13.4, tp -0.9. Both existing
+example reels still pass the tightened gate.

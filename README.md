@@ -53,5 +53,7 @@ All are under the SIL Open Font License 1.1; the upstream licence texts are in `
 
 ## Status
 
-Cycle 1 — style study done, kit built, first self-made test reel rendered and gated.
+Cycle 7 — style study, kit, seven self-made test reels, all gated. Text placement is solved by composing
+the negative space into every panel (example-02: 11 of 11 lyric lines on clean paper). Motion is camera-only
+by design: every image-to-video model is paid, so that route stays documented, not wired in.
 See `CHANGELOG.md` for each cycle: what changed, what the test reel showed, what still fails.

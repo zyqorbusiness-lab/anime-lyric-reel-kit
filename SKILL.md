@@ -65,13 +65,14 @@ face half out of frame · falling/tilted horizon · hand reaching into frame.
 
 ### Step 4 — Draw the panels
 
+Generate every panel from the **same character lock** (see `references/prompt-library.md`), same paper,
+same ink weight, same palette. 16:9 or 9:16 at 1K+, then upscale to at least 1.5× your output size.
+Reject and regenerate on rule 10.
+
 Every panel prompt ends with the negative-space clause from `references/prompt-library.md`, and every shot
 in the plan carries `text_zone` naming the side that was left empty (`tl tc tr ml mr bl bc br`). The words
 then have somewhere to go by construction. Fixing placement after the fact cannot work in this style: the
 skin is bare paper, so a face and an empty background are the same colour.
-Generate every panel from the **same character lock** (see `references/prompt-library.md`), same paper,
-same ink weight, same palette. 16:9 or 9:16 at 1K+, then upscale to at least 1.5× your output size.
-Reject and regenerate on rule 10.
 
 ### Step 5 — Move them
 
@@ -117,7 +118,7 @@ subject under the real text rectangle wins.
 
 ```
 python3 tools/captions_ass.py build/beatmap.json lyrics.txt --style paper \
-  --zones-from examples/example-01/plan.json --out build/lyrics.ass
+  --zones-from examples/example-02/plan.json --out build/lyrics.ass
 ```
 
 ### Step 7 — Assemble and gate
@@ -127,6 +128,51 @@ python3 tools/qc.py out/reel.mp4 --plan build/plan.json
 ```
 `qc.py` fails the build on: wrong duration, shot length out of range, cuts off-beat, text outside safe
 area, palette drift, audio clipping, black frames, missing text in a shot.
+
+## File formats
+
+Everything the tools read is plain text. These are the exact shapes; the examples in `examples/example-02/`
+follow them.
+
+**`plan.json`** — one object, top-level keys:
+
+```json
+{
+ "w": 1280, "h": 720, "fps": 30,
+ "audio": "build/hook.wav", "audio_start": 0.6,
+ "ass": "build/lyrics.ass", "fontsdir": "assets/fonts",
+ "grain": 0.04, "vignette": 0.12,
+ "shots": [
+  {"image": "examples/example-02/p1_twoshot_left.jpg", "dur": 1.42,
+   "move": "drift", "zoom": 0.07, "text_zone": "mr",
+   "entry": "whip", "whip_side": "right", "fx": "flash", "shake": false}
+ ]
+}
+```
+
+`dur` is seconds and must stay in 1.4–1.8. `zoom` is how far the move travels (0.05–0.10). `text_zone`,
+`entry`, `whip_side`, `fx` and `shake` are optional; `fx` takes `flash`, `halftone` or `whip`.
+
+**`lyrics.txt`** — one line per lyric, pipe separated, seconds:
+
+```
+start|end|hero word|rest of the line|zone
+0.10|1.34|Mai tere|deewane|mr
+```
+
+The zone field is optional; leave it off and the placement rules in Step 6 decide. Keep every line inside
+one shot, and keep the hero to three words or fewer.
+
+**`beatmap.json`** — written by `beatmap.py`, read by `captions_ass.py` for the beat grid and by nothing
+else. Do not hand-write it.
+
+**Cutting the hook** (free, ffmpeg only):
+
+```bash
+ffmpeg -y -ss 0:47 -t 17 -i song.mp3 -af "afade=t=in:st=0:d=0.02,afade=t=out:st=16.9:d=0.1" build/hook.wav
+```
+
+Start on a downbeat. 15–18 s is the target, and the reel ends on the same beat it started on.
 
 ## Traps that kill this format
 
@@ -141,8 +187,11 @@ Read `references/traps.md` before your second attempt. The three that ruin most 
 
 ## Worked example
 
-`examples/example-01/` — "Dil Dooba" hook, 15 s, 16:9: plan.json, the exact prompts used, the render, and
-the QC output. Compare your first attempt against it.
+`examples/example-02/` is the reference implementation: 11 panels each drawn with a negative-space hole,
+`plan.json` with a `text_zone` per shot, `lyrics.txt` with 11 lines, and the moves that produced
+`out/test-24.mp4`. Copy that folder, replace the panels and the words, keep the structure.
+`examples/example-01/` is the older, weaker version — 12 panels with no composed space — kept only to show
+what the problem looks like.
 
 ## What this skill does not do
 
