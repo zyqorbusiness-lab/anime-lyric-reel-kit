@@ -17,6 +17,9 @@ def main():
     ap.add_argument("plan"); ap.add_argument("--lyrics", required=True)
     ap.add_argument("--min", type=float, default=0.9)
     ap.add_argument("--max", type=float, default=2.6)
+    ap.add_argument("--split-long", action="store_true",
+                    help="cut a line longer than --max into several shots; off by default, because a cut "
+                         "inside a sung phrase puts the caption across two panels")
     a = ap.parse_args()
     plan = json.load(open(a.plan))
     lines = [l.strip().split("|") for l in open(a.lyrics, encoding="utf-8") if l.strip() and not l.startswith("#")]
@@ -47,12 +50,19 @@ def main():
         nxt = float(lines[i + 1][0]) if i + 1 < len(lines) else max(audio_end, float(ln[1]) + 0.10)
         span = max(0.4, nxt - start)   # exact: clamping here shifts every later boundary
         src = old[i % len(old)]
-        parts = max(1, int(math.ceil(span / a.max - 1e-9)))
+        # One line, one shot: a cut inside a sung phrase draws the caption across two panels, and the
+        # panel it crosses into was never composed for that line. A shot longer than --max is reported
+        # (shot length is a diagnostic band now), not split.
+        parts = max(1, int(math.ceil(span / a.max - 1e-9))) if a.split_long else 1
         step = round(span / parts, 2)
         for k in range(parts):
             dur = step if k + 1 < parts else round(span - step * (parts - 1), 2)
             new.append(dict(src, dur=round(max(0.4, min(a.max, dur)), 2),
                             line=i, part=k + 1, of=parts))
+    long_shots = [i for i, s in enumerate(new) if s["dur"] > a.max + 1e-9]
+    if long_shots:
+        print(f"note: {len(long_shots)} shot(s) longer than {a.max}s kept whole rather than split "
+              f"(line(s) {[new[i]['line'] for i in long_shots]}) - a split would put the caption across a cut")
     if len(new) > len(old):
         print(f"note: {len(new)} shots from {len(lines)} lines but {len(old)} panels - panels are reused in order")
     end = float(lines[-1][1]) if lines else 0.0

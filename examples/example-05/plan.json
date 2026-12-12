@@ -190,7 +190,7 @@
    "of": 1
   },
   {
-   "image": "examples/example-05/p7_reach.jpg",
+   "image": "examples/example-05/p13_wide.jpg",
    "dur": 1.35,
    "move": "in",
    "zoom": 0.07,
@@ -229,7 +229,7 @@
   },
   {
    "image": "examples/example-05/p2_glasses.jpg",
-   "dur": 1.37,
+   "dur": 2.08,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "tc",
@@ -243,25 +243,7 @@
    ],
    "line": 12,
    "part": 1,
-   "of": 2
-  },
-  {
-   "image": "examples/example-05/p13_wide.jpg",
-   "dur": 0.71,
-   "move": "drift",
-   "zoom": 0.07,
-   "text_zone": "tl",
-   "faces": [
-    [
-     0.04,
-     0.78,
-     0.24,
-     0.14
-    ]
-   ],
-   "line": 12,
-   "part": 2,
-   "of": 2
+   "of": 1
   }
  ],
  "audio_master_file": "out/mix.wav"
