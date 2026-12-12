@@ -49,6 +49,11 @@ def main():
                     help="the fast part's length band, from the study's fast-hit band")
     ap.add_argument("--energy", type=float, default=0.55, help="a beat at or above this is percussive")
     ap.add_argument("--per-line", type=int, default=1, help="most cuts to make inside one line")
+    ap.add_argument("--prefer", choices=("clean", "paper"), default="clean",
+                    help="how to choose the fast part's panel among those that host the caption: 'clean' takes "
+                         "the least ink under the caption box (the default), 'paper' takes the LEAST "
+                         "paper-heavy panel. 'paper' exists to measure how much of the reel's paper share is "
+                         "the planner's choice rather than the art's; it is not a look setting")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
 
@@ -96,7 +101,7 @@ def main():
     shots = plan["shots"]
     used = [s["image"] for s in shots]
     free = [p for p in dict.fromkeys(used)]
-    made, refused = [], []
+    made, refused, _pcache = [], [], {}
 
     out = []
     for i, s in enumerate(shots):
@@ -127,7 +132,18 @@ def main():
             continue
         # A panel for the fast part: any panel but this line's own, and only if the caption is clean on it.
         cand = [(ink_on(p, box), p) for p in free if p != s["image"]]
-        cand.sort()
+        if a.prefer == "paper":
+            # Least paper-heavy first, then by ink: the same candidates, ranked by composition instead of by
+            # emptiness. Used to separate the gate's contribution to paper share from the art's.
+            gr = load("gr", os.path.join(here, "grade.py"))
+            def _paper(p):
+                if p not in _pcache:
+                    _pcache[p] = gr.panel_stats(p, float(s.get("zoom", 0.08)),
+                                                s.get("move", "drift"))["paper_share"]
+                return _pcache[p]
+            cand.sort(key=lambda ip: (_paper(ip[1]), ip[0]))
+        else:
+            cand.sort()
         if not cand or cand[0][0] > a.bar:
             best = cand[0] if cand else (9.0, "")
             refused.append(dict(line=k, text=text, cut=round(cut, 2), best=os.path.basename(best[1]),
@@ -168,7 +184,7 @@ def main():
     plan["shots"] = out
     plan.setdefault("rhythm", {})
     plan["rhythm"]["under_vocal"] = dict(planner="cut_under_vocal.py", cuts=len(made),
-                                         refused=len(refused), bar=a.bar)
+                                         refused=len(refused), bar=a.bar, prefer=a.prefer)
     target = a.out or (os.path.splitext(a.plan)[0] + ".uv.json")
     if os.path.abspath(target) == os.path.abspath(a.plan):
         sys.exit("refusing to rewrite the plan in place: pass --out")

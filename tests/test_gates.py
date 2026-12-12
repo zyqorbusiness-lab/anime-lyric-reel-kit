@@ -85,3 +85,35 @@ if __name__ == "__main__":
     test_c29_black_frame_fails_qc()
     test_c30_unknown_zone_fails()
     print("\nall three gate regressions hold")
+
+
+def test_zone_ink_fails_a_caption_that_lands_on_a_declared_face(tmp_path, media):
+    """The face branch has to be able to fail, or it is not a gate.
+
+    Ink cannot see a face in this style - the skin is bare paper, so a smooth cheek scores clean - which is
+    why the plan declares face boxes at all. This case fails if the face term is dropped from zone_ink's
+    verdict, and its control passes only because the face box moved off the caption.
+    """
+    import importlib.util, json, os
+    from kit import ROOT, run_tool, write_lyrics, write_plan
+    shots = [dict(image=media.panel, dur=1.6, text_zone="tl", zoom=0.07, move="in",
+                  faces=[[0.0, 0.0, 0.55, 0.45]])]
+    plan = write_plan(tmp_path / "on_face.json", shots, audio=media.song_take,
+                      ass=str(tmp_path / "l.ass"),
+                      lyrics=dict(file=str(tmp_path / "l.txt"), audio_sha256="PENDING", title="t"),
+                      fixture=True)
+    lyrics = write_lyrics(tmp_path / "l.txt", [(0.1, 1.4, "Aa bb", "cc dd")])
+    from test_check_zones import _ass
+    ass = _ass(tmp_path / "l.ass", [(0.1, 1.4)])
+    p = run_tool("zone_ink.py", plan, "--ass", ass)
+    assert p.returncode == 1, p.stdout
+    assert "ON A FACE" in p.stdout, p.stdout
+
+    # control: the same caption, the face box moved to the far corner
+    shots2 = [dict(shots[0], faces=[[0.85, 0.85, 0.12, 0.12]])]
+    plan2 = write_plan(tmp_path / "off_face.json", shots2, audio=media.song_take,
+                       ass=str(tmp_path / "l.ass"),
+                       lyrics=dict(file=str(tmp_path / "l.txt"), audio_sha256="PENDING", title="t"),
+                       fixture=True)
+    p2 = run_tool("zone_ink.py", plan2, "--ass", ass)
+    assert "ON A FACE" not in p2.stdout, p2.stdout

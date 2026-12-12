@@ -44,6 +44,50 @@ def shot_spans(plan):
     return out, t
 
 
+def face_overlap(box, faces, zoom, move, _cz=None, mask=None, instant=0.0, fps=30):
+    """Share of the DRAWN GLYPH PIXELS that land inside a declared face box.
+
+    Glyphs, not the box's rectangle: a caption whose bounding box clips a head by a corner has not put a
+    word on the face, and scoring the rectangle would fail it for arithmetic. Ink cannot see a face in this
+    style - the skin is bare paper - so the plan's declared faces are the only way to know, and this uses
+    the same transform the renderer applies (check_zones.map_face).
+    """
+    """Share of the caption's drawn box that lands inside a declared face box.
+
+    Ink cannot see a face in this style: the skin is bare paper, so a smooth cheek has almost no edges and
+    scores clean. The plan declares where the faces are, and this is the only gate that uses it - the same
+    transform the renderer applies (check_zones.map_face), so the box and the face are in one frame.
+    """
+    if not faces:
+        return 0.0
+    eff = max(float(zoom), 1.12 if move == "drift" else 1.0)
+    bx0, bx1, by0, by1 = box
+    glyphs = None
+    if mask is not None:
+        im = int(min(mask.shape[0] - 1, max(0, round(instant * fps))))
+        m = mask[im] < 0.75
+        H, W = m.shape
+        sub = np.zeros_like(m)
+        sub[int(by0 * H):int(by1 * H), int(bx0 * W):int(bx1 * W)] = m[int(by0 * H):int(by1 * H),
+                                                                       int(bx0 * W):int(bx1 * W)]
+        glyphs = sub
+        area = max(1.0, float(sub.sum()))
+    else:
+        area = max(1e-9, (bx1 - bx0) * (by1 - by0))
+    best = 0.0
+    for rect in faces:
+        x0, y0, x1, y1 = _cz.map_face(rect, eff)
+        if glyphs is not None:
+            H, W = glyphs.shape
+            reg = glyphs[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)]
+            best = max(best, float(reg.sum()) / area)
+        else:
+            ix = max(0.0, min(bx1, x1) - max(bx0, x0))
+            iy = max(0.0, min(by1, y1) - max(by0, y0))
+            best = max(best, (ix * iy) / area)
+    return best
+
+
 def worst_cell(reg):
     h, w = reg.shape
     if h < 3 or w < 3:
@@ -70,6 +114,8 @@ def main():
     ap.add_argument("--ass", default="")
     ap.add_argument("--max", "--bar", dest="max", type=float, default=0.28,
                     help="placement bar: busiest a drawn caption box may be")
+    ap.add_argument("--face", type=float, default=0.02,
+                    help="share of the caption's drawn box allowed inside a declared face box")
     ap.add_argument("--override-bar", dest="override_bar", type=float, default=0.12,
                     help="the override safety bar, reported beside the placement bar, not used to pass/fail")
     ap.add_argument("--lyrics", default="", help="accepted for CLI symmetry with check_zones; boxes come from the ASS")
@@ -119,14 +165,20 @@ def main():
             if not reg.size:
                 continue
             ink = max(float(reg.mean()), worst_cell(reg))
+            fsh = face_overlap(box, shot.get("faces") or [], float(shot.get("zoom", 0.08)),
+                               shot.get("move", "drift"), cz, mask, (st + en) / 2, fps)
             row = dict(text=text, start=round(st, 2), end=round(en, 2), shot=i,
                        panel=os.path.basename(shot["image"]), over=round(over, 2),
-                       box=[round(v, 3) for v in box], ink=round(ink, 3),
-                       ok=ink <= a.max)
+                       box=[round(v, 3) for v in box], ink=round(ink, 3), face=round(fsh, 3),
+                       ok=(ink <= a.max and fsh <= a.face))
             rows.append(row)
             if not row["ok"]:
-                fails.append(f"{text!r} at {st:.2f}s sits on {row['panel']} with ink {ink:.2f} "
-                             f"under its drawn box (x {box[0]:.2f}-{box[1]:.2f} y {box[2]:.2f}-{box[3]:.2f})")
+                if fsh > a.face:
+                    fails.append(f"{text!r} at {st:.2f}s is ON A FACE on {row['panel']} - "
+                                 f"{fsh * 100:.0f}% of its drawn box is inside a declared face box")
+                else:
+                    fails.append(f"{text!r} at {st:.2f}s sits on {row['panel']} with ink {ink:.2f} "
+                                 f"under its drawn box (x {box[0]:.2f}-{box[1]:.2f} y {box[2]:.2f}-{box[3]:.2f})")
 
     if a.json:
         print(json.dumps(dict(pass_=not fails, rows=rows, fails=fails), indent=1))
