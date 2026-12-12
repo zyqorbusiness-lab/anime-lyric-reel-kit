@@ -184,6 +184,15 @@ def main():
     # a plan or --typography file may name its own faces; keep the style's other fields
     st = dict(st, hero_font=cfg.get("hero_font") or st["hero_font"],
                   rest_font=cfg.get("rest_font") or st["rest_font"])
+    # A real Bold / SemiBold cut beats libass's synthetic embolden, which thickens the strokes
+    # but keeps the Regular letterforms. Use the cut when tools/make_weight_cuts.py has been
+    # run, otherwise stay on the variable file and let the bold flag do what it can.
+    if not cfg.get("hero_font") and st["hero_font"] == "Playfair Display":
+        if tm.has_face("Playfair Display Bold"):
+            st["hero_font"], st["hero_bold"] = "Playfair Display Bold", 0
+    if not cfg.get("rest_font") and st["rest_font"] == "Cormorant Garamond Light":
+        if tm.has_face("Cormorant Garamond SemiBold"):
+            st["rest_font"], st["rest_bold"] = "Cormorant Garamond SemiBold", 0
     for fam in (st["hero_font"], st["rest_font"]):
         if not tm.face(fam)["resolved"]:
             print(f"WARN font family {fam!r} is not in the kit - falling back to "
