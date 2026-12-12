@@ -442,7 +442,21 @@ def cmd_measure(a):
     per_frame.sort(key=lambda r: r["dE"], reverse=True)
     vig = float(np.median([vignette_drop(f) for f in fr]))
     dur = len(fr)
-    g = grain_std(read_frames(a.video, n=16, ss=max(0.2, dur * 0.3)))
+    # Grain is a temporal statistic, so the frames must come from inside ONE shot. Sampling at a fixed
+    # offset landed across cuts on some plans and inflated the number badly: the same art measured 2.75
+    # inside a shot and 15.61 across three, which read as a grain failure and was really a cut. Take the
+    # longest shot and sample its middle.
+    g_ss = max(0.2, dur * 0.3)
+    if plan and plan.get("shots"):
+        t0, best = 0.0, (0.0, 0.0)
+        for sh in plan["shots"]:
+            d = sh.get("dur") or (sh.get("end", 0) - sh.get("start", 0))
+            if d > best[0]:
+                best = (d, t0)
+            t0 += d
+        if best[0] > 0.4:
+            g_ss = best[1] + max(0.1, best[0] * 0.4)
+    g = grain_std(read_frames(a.video, n=16, ss=g_ss))
     grain_decl = None
     if plan:
         stg = grade_settings(plan)
