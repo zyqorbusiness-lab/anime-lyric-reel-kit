@@ -15,7 +15,7 @@ anchors got 8 px).
 The beatmap argument is accepted for CLI compatibility with make_reel.py; the beat grid is not
 used here - the words are already timed to the vocal by vocal_align.py.
 """
-import sys, json, argparse, random, os
+import sys, json, argparse, random, os, re
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import typo_metrics as tm          # noqa: E402
@@ -50,7 +50,15 @@ DISPLAY = {
     "heavy":     dict(hero_font="Anton",                  rest_font="Inter"),
     "condensed": dict(hero_font="Teko Light",             rest_font="Inter"),
     "roman":     dict(hero_font="Marcellus",              rest_font="Cormorant Garamond Light"),
+    # hollow letters: the fill goes transparent and the border is drawn in the ink colour. The
+    # references use outlined type as an accent, and this is the honest ASS way to do it - no
+    # extra file, and the letterforms stay Playfair's.
+    "outline":   dict(hero_font="Playfair Display",       rest_font="Cormorant Garamond Light",
+                      hero_extra="\\1a&HFF&\\bord3\\3c{ink}"),
+    "devanagari": dict(hero_font="Tiro Devanagari Hindi",  rest_font="Tiro Devanagari Hindi",
+                       tracking_zero=True),
 }
+DEVANAGARI = re.compile(r"[\u0900-\u097F]")
 
 DEFAULTS = dict(display="serif", min_gap_ms=0, hold_cap_ms=0, max_early_exit_ms=30,
 hero_em=None, rest_em=None, tracking_hero=None, tracking_rest=None,
@@ -271,6 +279,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
         rot_choices = cfg.get("rot_choices") or [0]
         cfg_line = dict(cfg, rot=random.choice(rot_choices))
+        # Devanagari: its own face, and no tracking - letter-spacing is applied between shaped
+        # glyphs and pulls matras off their consonants. Detected per line, so a reel can mix.
+        deva = bool(DEVANAGARI.search(hero) or DEVANAGARI.search(rest))
+        if deva:
+            st = dict(st, hero_font="Tiro Devanagari Hindi", rest_font="Tiro Devanagari Hindi")
+            cfg_line.update(tracking_hero=0, tracking_rest=0)
         geo = tm.layout(zone, hero, rest, w, h, cfg_line, st["hero_font"], st["rest_font"],
                         faces=faces, subj=subj)
         warns.extend(f"line {i} ({zone}): {m}" for m in geo["warn"])
@@ -284,6 +298,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             bord = max(2, int(round(0.04 * geo["hero"]["em"])))
             halo = f"\\bord{bord}\\3c{st['halo']}"
 
+        hero_extra = disp.get("hero_extra")
         style = "Accent" if (accent_every and i % accent_every == 2) else "Hero"
         # C22: the gap to the next line is a property of the track, but the type layer can leave
         # one where the track has room. `min_gap_ms` holds the line short of the next line's
@@ -292,6 +307,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         end = l["end"]
         nxt = lines[i + 1]["start"] if i + 1 < len(lines) else None
         early = float(cfg.get("max_early_exit_ms", 30)) / 1000.0
+        if early > 0.030:
+            print(f"WARN max_early_exit_ms={early*1000:.0f} is past qc.py's 30 ms voice-lock "
+                  f"tolerance - clamped to 30", file=sys.stderr)
+            early = 0.030
         floor_end = l["end"] - early
         if nxt is not None:
             end = min(end, nxt - float(cfg.get("min_gap_ms", 0) or 0) / 1000.0)
@@ -302,7 +321,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         events = kt.line_events(geo, l["start"], end, style, "Rest", cfg_line)
         for e in events:
             p = geo["hero"] if e["style"] in ("Hero", "Accent") else geo["rest"]
-            tags = e["tags"] + f"\\fs{p['size']}\\fsp{p['tracking']:g}" + (halo if halo else "")
+            extra = ""
+            if hero_extra and e["style"] in ("Hero", "Accent"):
+                extra = hero_extra.replace("{ink}", st["ink"])
+            tags = e["tags"] + f"\\fs{p['size']}\\fsp{p['tracking']:g}" + (halo if halo else "") + extra
             ev.append(f"Dialogue: 1,{ts(e['start'])},{ts(e['end'])},{e['style']},,0,0,0,,{{{tags}}}{e['text']}")
         rows.append(dict(line=i, zone=zone, rot=geo["rot"], ink=round(frac, 3),
                          hero_em=round(geo["hero"]["em"], 1), rest_em=round(geo.get("rest", {}).get("em", 0), 1),
