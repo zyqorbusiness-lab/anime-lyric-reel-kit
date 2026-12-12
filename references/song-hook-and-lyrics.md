@@ -15,6 +15,20 @@ Search patterns that work (free sources):
 - Free/cleared audio if the reel will be monetized: YouTube Audio Library (filter "Romantic"), Pixabay
   Music, Free Music Archive. Same tempo range, same softness.
 
+## Finding the window in the file (free, offline)
+
+```bash
+python3 tools/hook_finder.py song.wav --len 16
+```
+It scores every 15–18 s window on three things this format needs — sustained energy (the hook is the fullest
+part of the song), lift inside the window (that lift is where the big visual hit goes) and dead air (a window
+with a long gap is disqualified) — snaps the start to the nearest beat, and prints a 60-column energy map
+with the chosen window marked plus the exact ffmpeg cut. Read the map: the window should cover the densest
+stretch, not a quiet verse.
+
+The bpm it prints is an estimate from the onset envelope and can land an octave off; `beatmap.py` on the cut
+is the number that matters. Trust your ears on the window, the tool is there to save the first ten minutes.
+
 ## Choosing the hook (the 20-second test)
 
 Take the song, listen once, and mark the phrase you could hum with no context. It must pass all four:

@@ -19,6 +19,7 @@ model you already have (Gemini/Veo, Imagen, local).
 | `references/traps.md` | The 25 ways this format breaks, and the fix for each. |
 | `references/qc-checklist.md` | Ship gate: every box or it does not go out. |
 | `tools/reference_study.py` | Re-run the frame study on any new reference reel. |
+| `tools/hook_finder.py` | Finds the best 15–18 s hook window in a full song, offline: energy, lift, dead air, beat-snapped. |
 | `tools/beatmap.py` | Song → bpm, beat grid, section energy, suggested cut plan. |
 | `tools/texture.py` | Procedural manga speed lines, halftone, paper grain, flash frames. |
 | `tools/captions_ass.py` | The typography engine: lyric lines → styled ASS subtitles. |

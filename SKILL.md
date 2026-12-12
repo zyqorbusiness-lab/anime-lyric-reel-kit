@@ -41,7 +41,8 @@ Deviating from a rule is allowed only if you say which rule and why in the run l
 ## Pipeline
 
 ### Step 1 — Song
-Pick the hook first, then design. `references/song-hook-and-lyrics.md` has the search patterns and the
+Pick the hook first, then design. `tools/hook_finder.py song.wav` scores every 15–18 s window for energy,
+lift and dead air and prints the ffmpeg cut; use it to find the window, then judge it by ear. `references/song-hook-and-lyrics.md` has the search patterns and the
 selection test (is the phrase short, is it singable, does it name a feeling the drawing can act out).
 Write down: song, artist, timestamp range, bpm, and the exact lyric lines.
 

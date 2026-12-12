@@ -164,3 +164,23 @@ repaired, README status was three cycles stale.
 **Test 8 (dogfood run).** beatmap -> captions -> assemble -> qc, every command exactly as written in
 SKILL.md, plan built from the documented schema: 15.77 s, GATE: PASS, lufs -13.4, tp -0.9. Both existing
 example reels still pass the tightened gate.
+
+## Cycle 9 — 2026-12-12
+
+**Changed.** New `tools/hook_finder.py`: the first half of the workflow ("find a viral or cute song, then turn
+it into a video") had no tool, only advice. It reads a wav, scores every 15–18 s window on sustained energy,
+lift inside the window and dead air, snaps the start to the nearest beat, and prints an energy map with the
+window marked plus the exact ffmpeg cut. Step 1 of SKILL.md, `references/song-hook-and-lyrics.md` and the
+README table now use it.
+
+**Test 9.** Ran it on three 35–51 s audio files: it picked the densest stretch each time and the printed
+ffmpeg command produced a clean 16.00 s hook that `beatmap.py` then read normally (16.0 s, 25 beats, 9 cuts).
+First version reported 181 bpm on one file - a classic octave error - so the tempo estimate is now folded
+down into the 70–150 range.
+
+**What still fails.**
+- The bpm estimate disagrees with `beatmap.py` on the same audio (117.6 vs 93.75), so it is a hint, not a
+  number to build on. Documented that way.
+- The finder is only validated on short extracts, because the study set is 15–50 s reel audio. On a full
+  three-minute song it has not been tried.
+- Motion is still camera-only; the whip is still a slide, not a smear.
