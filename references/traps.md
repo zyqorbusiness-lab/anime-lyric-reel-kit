@@ -33,3 +33,8 @@
     (`captions_ass.py`), and score the cropped framing, not the panel.
 20. **Words under the crop.** A zone is empty in the panel but the zoom/drift crop pulls a head into it. Fix:
     apply the shot's effective zoom before scoring, or override the zone for that line.
+21. **Right-aligned text at the edge.** A "top right" zone built on a centred ASS alignment (`\an8` at x=92%)
+    renders half the line off frame, and any width-fitting then shrinks the glyphs to a fraction of hero
+    size. Fix: right zones are `\an9`/`\an3`/`\an6`; left zones `\an7`/`\an1`/`\an4`.
+22. **Cell scored, glyphs not.** Clearing a line into an "empty" 24%x22% grid cell while the actual text box
+    is wider than the cell puts the words back on a head. Fix: score the text rectangle, not the cell.

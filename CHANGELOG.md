@@ -71,3 +71,25 @@ No line runs off the frame any more.
   readable but it still sits on hair. Real fix: a subject mask (segment the line art, then score the
   remaining paper) instead of a 12-cell grid.
 - Camera-only motion still. The image-to-video route in the prompt library is not wired into `assemble.py`.
+
+## Cycle 4 — 2026-12-12
+
+**Changed.** Placement now scores the real text rectangle against a subject mask instead of a 4x3 grid of
+cells. `captions_ass.py` builds `1 - paper` per shot (cropped to the framing assemble shows), then for each
+line tries all eight anchors, sizes the glyphs for that anchor, and keeps the anchor whose actual text box
+covers the least subject. Two real bugs fixed on the way: right-side zones were built on centred ASS
+alignments (`\an8` at x=92%), which pushed half the line off frame and made the size fitter shrink hero words
+to ~24 px - they are now `\an9`/`\an3`/`\an6`; and the "rest" line of a bottom-anchored zone was placed below
+the frame. Traps 21-22, SKILL.md Step 6 updated.
+
+**Test 4 (out/test-18.mp4).** 15.66 s, 11 shots at 1.42 s, GATE: PASS. No line clips the frame any more, the
+hero word holds its size, and placement reads correctly on 8 of 11 shots. "Dil ye mera", "Mai tera" (closing
+wide), "Mai tere" and the flash shot are in clean paper.
+
+**What still fails (cycle 5).**
+- Three shots still put words on the subject: the opening two-shot (top-right touches the girl's hair), the
+  shirt close-up ("aisi / vaisi baatein" sits on the collar) and the long-hair close-up. On those panels the
+  character covers most of the frame, so the least-subject box is still art. A subject mask narrows the
+  choice; it cannot create empty paper. The honest fixes are: pick a different panel for that beat, or add a
+  paper panel in the edit, or accept the halo.
+- Motion is still camera-only. Image-to-video per panel remains the next real upgrade.

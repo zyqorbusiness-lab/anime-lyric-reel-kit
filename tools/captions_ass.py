@@ -9,12 +9,15 @@ STYLES={
               ink="&H00F0F0F0&",accent="&H002A34B5&",shadow="&H80000000&"),
 }
 # safe-area zones: name -> (x%, y%, alignment). Never within 6% of an edge.
+# ASS numpad alignment: 1/2/3 bottom-left/centre/right, 4/5/6 middle, 7/8/9 top.
+# Right-side zones MUST be 3/6/9 - centring them at x=92% pushes half the line off frame.
 ZONES={
  "tc":(50,9,"an8"), "bc":(50,91,"an2"),
- "tl":(8,11,"an7"), "tr":(92,11,"an8"),
- "bl":(8,89,"an1"), "br":(92,89,"an2"),
+ "tl":(8,11,"an7"), "tr":(92,11,"an9"),
+ "bl":(8,89,"an1"), "br":(92,89,"an3"),
  "ml":(8,47,"an4"), "mr":(92,47,"an6"),
 }
+RIGHT=("an9","an3","an6"); LEFT=("an7","an1","an4")
 POS=list(ZONES.values())  # fallback cycle when a line names no zone
 GRID_X=[0.05,0.27,0.49,0.71]; GRID_Y=[0.05,0.36,0.67]; GW,GH=0.24,0.22
 
@@ -32,66 +35,83 @@ def _grid_boxes():
             boxes.append(((round(ax*100,1), round(gy*100,1), an), (gx,gy,GW,GH)))
     return boxes
 
-def auto_zones(plan_path):
-    """Pick the calmest PAPER region per shot, and report how calm it is.
+def shot_masks(plan_path):
+    """Per shot: (start, end, subject_mask).
 
-    Two masks on a 320x180 downscale:
-      paper - orange paper fill (r high, r-b large) that lyric ink can sit on legibly;
-      ink   - dark line art (hair, tie, clothing) that ink text disappears into.
-    Score = paper share minus ink share. A white eye sclera is neither, so close-ups
-    stop scoring as "empty" the way a pure luminance check made them.
+    subject_mask is 1 - paper, where paper is the saturated orange fill. Pale hair, white
+    shirts, skin highlights and eye whites are all near-neutral, so they count as SUBJECT
+    (something the words must not cover) even though they are as bright as paper.
+    The panel is cropped to the framing assemble.py will show before scoring.
     """
+    import numpy as np
     plan=json.load(open(plan_path)); base=os.path.dirname(os.path.abspath(plan_path))
-    t=0.0; out=[]; prev=None
+    t=0.0; out=[]
     for s in plan["shots"]:
         img=s["image"]
         for cand in (img, os.path.join(base,img), os.path.join(base,"..",s["image"])):
             if os.path.exists(cand): img=cand; break
-        best=((50,9,"an8"),-1e9); scored=[]
+        subj=None
         if os.path.exists(img):
             im=Image.open(img).convert("RGB")
-            # score the FRAMING the video actually shows: assemble zooms/pushes in, so a
-            # zone that is empty paper in the panel can be under a head after the crop.
             eff=max(1.0+float(s.get("zoom",0.08)), 1.12 if s.get("move")=="drift" else 1.0)
             if eff>1.001:
                 W0,H0=im.size; cw,ch=int(W0/eff),int(H0/eff)
                 im=im.crop(((W0-cw)//2,(H0-ch)//2,(W0+cw)//2,(H0+ch)//2))
             im=im.resize((320,180))
-            import numpy as np
             a=np.asarray(im, dtype=np.float32)
             r,g,b=a[...,0],a[...,1],a[...,2]
-            lum=(0.299*r+0.587*g+0.114*b)/255.0
-            mx=a.max(axis=2); mn=a.min(axis=2); sat=np.where(mx>0,(mx-mn)/np.maximum(mx,1),0)
-            # paper is the only SATURATED orange in this style; pale hair, white shirts and
-            # skin highlights are near-neutral, so saturation separates them where value cannot.
-            paper=((sat>0.35)&(mx>110)&((r-b)>40)).astype(np.float32)
-            ink=(lum<0.45).astype(np.float32)
-            score=paper-1.1*ink
-            H,W=score.shape
-            for pos,(fx,fy,fw,fh) in _grid_boxes():
-                box=score[int(fy*H):int((fy+fh)*H), int(fx*W):int((fx+fw)*W)]
-                if box.size==0: continue
-                d=float(box.mean())
-                scored.append((pos,d))
-                if d>best[1]: best=(pos,d)
-        # variety: back-to-back shots in the same corner read as a template, so a
-        # near-tie goes to a different vertical band than the previous shot used
-        if scored and prev is not None:
-            alt=[(p_,d_-0.10*(p_[1]==prev)) for p_,d_ in scored]
-            alt.sort(key=lambda r:-r[1])
-            if alt[0][1]>best[1]: best=(alt[0][0],alt[0][1])
-            prev=best[0][1]
-        out.append((t, t+s["dur"], best[0], best[1]))
+            mx=a.max(axis=2); mn=a.min(axis=2)
+            sat=np.where(mx>0,(mx-mn)/np.maximum(mx,1),0)
+            paper=((sat>0.35)&(mx>110)&((r-b)>40))
+            subj=1.0-paper.astype(np.float32)
+        out.append((t, t+s["dur"], subj))
         t+=s["dur"]
     return out
 
-def zone_at(zones, t):
-    """-> (pos, calm) for the shot covering t, or (None, None)."""
-    for row in zones:
-        a,b,z = row[0], row[1], row[2]
-        calm = row[3] if len(row)>3 else 1.0
-        if a<=t<b: return z, calm
-    return None, None
+def _est(text,size):
+    return len(text)*size*0.52
+
+def _fit(text,size,avail):
+    """Shrink until the estimated width fits between the anchor and the frame edge."""
+    e=_est(text,size)
+    return max(18,int(size*(avail/e))) if e>avail else size
+
+def _rect(px,py,an,w,h,bw,bh):
+    """Normalised box the words will actually occupy, for a given anchor."""
+    x=px/100.0; y=py/100.0
+    if an in RIGHT:    x0,x1=x-bw/w,x          # right-aligned: glyphs grow leftwards
+    elif an in LEFT:   x0,x1=x,x+bw/w
+    else:              x0,x1=x-bw/w/2,x+bw/w/2  # centred
+    if an in ("an1","an2","an3"): y0,y1=y-bh/h,y
+    else:                         y0,y1=y,y+bh/h
+    return max(0.0,x0),min(1.0,x1),max(0.0,y0),min(1.0,y1)
+
+def choose_anchor(subj,hero,rest,st,w,h):
+    """Pick the anchor whose REAL text box covers the least subject.
+
+    Scoring the text rectangle rather than a fixed grid cell is what stops a line being
+    cleared into an empty cell while its glyphs still reach across a head.
+    """
+    best=None
+    for name,(px,py,an) in ZONES.items():
+        x=px/100.0*w
+        avail=(x-16) if an in RIGHT else ((w-x-16) if an in LEFT else 2*min(x,w-x)-16)
+        if avail<70: continue
+        hs=_fit(hero,int(st["hero_size"]*min(1.0,10.0/max(4,len(hero)))),avail)
+        rs=_fit(rest,int(st["rest_size"]*min(1.0,22.0/max(6,len(rest)))),avail) if rest else 0
+        bw=max(_est(hero,hs), _est(rest,rs) if rest else 0.0)
+        bh=hs+(rs+18 if rest else 0)
+        x0,x1,y0,y1=_rect(px,py,an,w,h,bw,bh)
+        H,W=subj.shape
+        reg=subj[int(y0*H):max(int(y1*H),int(y0*H)+1), int(x0*W):max(int(x1*W),int(x0*W)+1)]
+        frac=float(reg.mean()) if reg.size else 1.0
+        if best is None or frac<best[5]: best=(px,py,an,hs,rs,frac)
+    return best
+
+def mask_at(masks,t):
+    for s0,s1,arr in masks:
+        if s0<=t<s1: return arr
+    return None
 
 def ts(t):
     h=int(t//3600); m=int(t%3600//60); s=t%60
@@ -104,7 +124,6 @@ def main():
     ap.add_argument("--zones-from",default="",help="plan.json: place each line in the emptiest region of its shot")
     a=ap.parse_args()
     st=STYLES[a.style]; random.seed(a.seed)
-    zones=auto_zones(a.zones_from) if a.zones_from else None
     lines=[]
     for ln in open(a.lyrics):
         ln=ln.strip()
@@ -130,34 +149,33 @@ Style: Accent,{st['hero_font']},{st['hero_size']},{st['accent']},&H000000FF&,{st
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     ev=[]
+    masks=shot_masks(a.zones_from) if a.zones_from else None
     for i,l in enumerate(lines):
-        auto,calm=(zone_at(zones,l["start"]) if zones else (None,None))
+        hero=l["hero"].strip(); rest=l["rest"].strip()
+        frac=0.0
         if l["zone"]:
             px,py,an=ZONES[l["zone"]]
-        elif auto:
-            px,py,an=auto
+        elif masks:
+            subj=mask_at(masks,l["start"])
+            got=choose_anchor(subj,hero,rest,st,a.w,a.h) if subj is not None else None
+            if got: px,py,an,_,_,frac=got
+            else:   px,py,an=POS[i%len(POS)]
         else:
             px,py,an=POS[i%len(POS)]
         x,y=int(a.w*px/100),int(a.h*py/100)
         rot=random.choice([0,0,0,-2,2,-3,3])
-        # hard shots (no calm paper anywhere): halo the glyphs in paper colour so ink stays readable
-        halo="\\bord6\\3c&H0060A8F0&" if (calm is not None and calm<0.22) else ""
-        accent = (i%3==2)
-        style="Accent" if accent else "Hero"
-        # hero word: pop in 80ms, hold
-        hero=l["hero"].strip()
-        rest=l["rest"].strip()
-        def fit(text, size, ax, an):
-            """Shrink until the estimated text width fits between the anchor and the frame edge."""
-            est = len(text)*size*0.52
-            avail = (ax-14) if an=="an8" else (a.w-ax-14)
-            return max(18, int(size*(avail/est))) if est>avail else size
-        hsize=fit(hero, int(st["hero_size"]*min(1.0, 10.0/max(4,len(hero)))), x, an)
-        rsize=fit(rest, int(st["rest_size"]*min(1.0, 22.0/max(6,len(rest)))), x, an) if rest else 0
-        hx,hy=x,y
-        rx,ry=x,y+ (st["rest_size"]+14 if an=="an1" else st["hero_size"]+6)
-        if an=="an1": hy=y+st["rest_size"]+14; ry=y
-        elif an=="an7": hy=y; ry=y+st["hero_size"]+6
+        # hard shots (words must cross art): halo the glyphs in paper colour so ink stays readable
+        halo="\\bord6\\3c&H0060A8F0&" if frac>0.30 else ""
+        style="Accent" if (i%3==2) else "Hero"
+        avail=(x-16) if an in RIGHT else ((a.w-x-16) if an in LEFT else 2*min(x,a.w-x)-16)
+        hsize=_fit(hero, int(st["hero_size"]*min(1.0, 10.0/max(4,len(hero)))), avail)
+        rsize=_fit(rest, int(st["rest_size"]*min(1.0, 22.0/max(6,len(rest)))), avail) if rest else 0
+        hx,hy=x,y; rx=x
+        if an in ("an1","an2"):
+            # bottom anchors: the hero baseline is the bottom edge, so the rest line goes ABOVE it
+            ry=y-(rsize+8)
+        else:
+            ry=y+hsize+8
         ev.append(f"Dialogue: 1,{ts(l['start'])},{ts(l['end'])},{style},,0,0,0,,{{\\an{an[2:]}\\pos({hx},{hy})\\fad(40,20)\\frz{rot}{halo}\\t(0,80,\\fscx100\\fscy100)\\t(0,0,\\fscx94\\fscy94)}}{hero}")
         if rest:
             ev.append(f"Dialogue: 1,{ts(l['start']+0.06)},{ts(l['end'])},Rest,,0,0,0,,{{\\an{an[2:]}\\pos({rx},{ry})\\fad(60,20)\\frz{rot}{halo}}}{rest}")

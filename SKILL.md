@@ -83,8 +83,9 @@ python3 tools/captions_ass.py build/beatmap.json lyrics.txt --style paper --out 
 Two tiers per line (`hero` + `rest`), jitter, 80 ms pop-in, safe margins. Then check every line against the
 frame it lands on: no word over a face, no word off the edge, no line longer than 3 words at hero size.
 
-**Automatic placement.** Add `--zones-from examples/example-01/plan.json` and each line goes to the calmest
-paper region of the shot it plays on: a 4x3 grid is scored per shot and the best cell wins.
+**Automatic placement.** Add `--zones-from examples/example-01/plan.json` and each line is placed by scoring
+the box its glyphs will actually occupy against a subject mask of the shot: the anchor with the least
+subject under the real text rectangle wins.
 
 - The mask is **saturation**, not brightness. Paper `#F0A860` is the only strongly saturated colour in the
   frame; pale hair, white shirts and eye whites are near-neutral. A brightness or "ink density" test treats
@@ -94,8 +95,11 @@ paper region of the shot it plays on: a 4x3 grid is scored per shot and the best
   applies the same crop before scoring.
 - Hard shots (close-ups where nothing scores calm) get a paper-coloured glyph halo so ink text stays legible
   on top of art instead of vanishing into a tie.
-- **Override per line** when a shot has no good cell: put a zone name in the 5th field of the lyric line
+- **Override per line** when a shot has no good spot: put a zone name in the 5th field of the lyric line
   (`start|end|hero|rest|tr`), zones `tl tc tr ml mr bl bc br`. Judge it on a rendered frame, not on the panel.
+- Zone anchors use ASS numpad alignment: right-side zones are 3/6/9, never 2/5/8. A right zone built on a
+  centred alignment puts half the line off frame, and the size-fitting code then shrinks the text to fit a
+  space it was never in.
 
 ```
 python3 tools/captions_ass.py build/beatmap.json lyrics.txt --style paper \
