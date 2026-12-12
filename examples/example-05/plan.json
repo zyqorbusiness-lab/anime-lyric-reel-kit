@@ -72,7 +72,7 @@
      0.0,
      0.0,
      0.51,
-     0.6
+     0.62
     ]
    ],
    "line": 3,
@@ -190,7 +190,7 @@
    "of": 1
   },
   {
-   "image": "examples/example-05/p7_reach_gutter.jpg",
+   "image": "examples/example-05/p7_reach.jpg",
    "dur": 1.35,
    "move": "in",
    "zoom": 0.07,
@@ -199,10 +199,10 @@
    "whip_side": "left",
    "faces": [
     [
-     0.44,
-     0.44,
-     0.56,
-     0.56
+     0.35,
+     0.3,
+     0.45,
+     0.5
     ]
    ],
    "line": 10,
@@ -228,12 +228,19 @@
    "of": 1
   },
   {
-   "image": "examples/example-05/p2_glasses_gutter.jpg",
+   "image": "examples/example-05/p2_glasses.jpg",
    "dur": 1.37,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "tc",
-   "faces": [],
+   "faces": [
+    [
+     0.25,
+     0.1,
+     0.5,
+     0.5
+    ]
+   ],
    "line": 12,
    "part": 1,
    "of": 2

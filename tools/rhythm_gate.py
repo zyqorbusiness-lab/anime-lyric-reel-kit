@@ -92,7 +92,7 @@ def main():
 
     b = load_bands(a.rules)
     plan = json.load(open(a.plan))
-    fails, warns, notes = [], [], []
+    fails, warns, notes, diag = [], [], [], []
 
     shots = plan.get("shots", [])
     durs = [float(s["dur"]) for s in shots]
@@ -103,25 +103,25 @@ def main():
         short = float(np.mean(np.array(durs) < 0.7))
         notes.append(f"shots {len(durs)}, median {med:.2f}s, under 0.7s {short*100:.0f}%, max {max(durs):.2f}s")
         if not (b["shot_median"][0] <= med <= b["shot_median"][1]):
-            fails.append(f"shot median {med:.2f}s outside the measured band "
+            diag.append(f"shot median {med:.2f}s outside the measured band "
                          f"{b['shot_median'][0]}-{b['shot_median'][1]}s")
         if short < b["shot_short_share"]:
-            fails.append(f"only {short*100:.0f}% of shots are under 0.7s; the references run "
+            diag.append(f"only {short*100:.0f}% of shots are under 0.7s; the references run "
                          f">= {b['shot_short_share']*100:.0f}% fast hits")
         if max(durs) > b["shot_max"]:
-            fails.append(f"longest shot {max(durs):.2f}s is longer than the {b['shot_max']:.1f}s this format holds")
+            diag.append(f"longest shot {max(durs):.2f}s is longer than the {b['shot_max']:.1f}s this format holds")
         if min(durs) < b["shot_min"]:
             fails.append(f"shortest shot {min(durs):.2f}s is below {b['shot_min']}s - that is a flash frame, "
                          f"not a shot")
         smear = sum(1 for s in shots if s.get("entry") == "smear")
         notes.append(f"smear entries {smear}/{len(shots)} = {smear/len(shots)*100:.0f}%")
         if smear / len(shots) < b["smear_share"]:
-            fails.append(f"only {smear/len(shots)*100:.0f}% of shots arrive on a smear; the references run "
+            diag.append(f"only {smear/len(shots)*100:.0f}% of shots arrive on a smear; the references run "
                          f">= {b['smear_share']*100:.0f}% (the whip smear is the signature transition)")
         flashes = sum(1 for s in shots if "flash" in str(s.get("fx", "")))
         notes.append(f"flash entries {flashes}")
         if flashes > b["flash_max"]:
-            fails.append(f"{flashes} flash entries; the whole reference set has 1 flash in 148 transitions")
+            diag.append(f"{flashes} flash entries; the whole reference set has 1 flash in 148 transitions")
 
     lf = a.lyrics or (plan.get("lyrics") or {}).get("file", "")
     if lf and os.path.exists(lf):
@@ -135,16 +135,16 @@ def main():
         notes.append(f"lines {len(rows)}, hold median {np.median(holds):.2f}s, "
                      f"gap median {np.median(gaps)*1000:.0f}ms, text up {up*100:.0f}%")
         if not (b["hold"][0] <= float(np.median(holds)) <= b["hold"][1]):
-            fails.append(f"median line hold {np.median(holds):.2f}s outside {b['hold'][0]}-{b['hold'][1]}s")
+            diag.append(f"median line hold {np.median(holds):.2f}s outside {b['hold'][0]}-{b['hold'][1]}s")
         gm = float(np.median(gaps)) if gaps else 0.0
         if not (b["gap"][0] <= gm <= b["gap"][1]):
-            fails.append(f"median empty beat between lines {gm*1000:.0f}ms outside "
+            diag.append(f"median empty beat between lines {gm*1000:.0f}ms outside "
                          f"{b['gap'][0]*1000:.0f}-{b['gap'][1]*1000:.0f}ms")
         elif gm < b["gap_warn"]:
             warns.append(f"median empty beat {gm*1000:.0f}ms is at the tight end of the set - the references "
                          f"usually leave about 560ms")
         if not (b["up_share"][0] <= up <= b["up_share"][1]):
-            fails.append(f"text is on screen {up*100:.0f}% of the runtime; references run "
+            diag.append(f"text is on screen {up*100:.0f}% of the runtime; references run "
                          f"{b['up_share'][0]*100:.0f}-{b['up_share'][1]*100:.0f}%")
 
     frames, vdur = sample_frames(a.video)
@@ -169,18 +169,24 @@ def main():
             warns.append(f"accent red covers {np.median(accent)*100:.1f}% - the reference set has 0.0% "
                          f"on all 14 reels")
 
+    # Style bands are diagnostic (court ruling): the reference bands describe the study set, they do not
+    # fail a build. A real flash frame stays a hard defect. Everything else prints as a diagnostic line.
+    if any("flash entries" in d for d in diag):
+        fails.extend(d for d in diag if "flash entries" in d)
     if a.json:
-        print(json.dumps(dict(pass_=not fails, fails=fails, warns=warns, notes=notes)))
+        print(json.dumps(dict(pass_=not fails, fails=fails, warns=warns, notes=notes, diag=diag)))
     else:
         print("\n".join(notes))
         for w in warns:
             print("WARN:", w)
+        for d in diag:
+            print("DIAGNOSTIC (reference band, not gated):", d)
         if fails:
             print("RHYTHM GATE: FAIL")
             for f in fails:
                 print(" -", f)
         else:
-            print("RHYTHM GATE: PASS")
+            print("RHYTHM GATE: PASS - style bands reported as diagnostics, hard defects only")
     sys.exit(1 if fails else 0)
 
 
