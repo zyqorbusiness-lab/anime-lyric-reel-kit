@@ -256,9 +256,39 @@ first two agree with each other but not with a band: the reference range depends
 sample, from 13% (a night reel, whole-reel sampling) to 94% (a still passage on a paper reel). Our render
 at 73% (RGB) sits inside that range once reference still passages are included.
 
-**Decision: the paper-share check is dropped from the rhythm gate.** It cannot separate an honest edit from
-a bad one, and a band taken from whole-reel sampling fails panels that look exactly like a real reference
-still. The colour table above keeps the per-reel shares as description, not as a target.
+**Then it was re-done properly, at 1 fps on every frame of every reel, using the frame's own modal colour
+rather than a fixed hex.** That removes both errors in the first pass: no 8-frame sampling, and no fixed
+reference hex to be biased against a graded paper. Mean paper share per reel, with the every-frame range:
+
+| reel | frames @1fps | mean paper share | range (min-max) | modal paper |
+|---|---|---|---|---|
+| DghPs1vuSZl | 19 | 51% | 28-70% | #f8a858 |
+| DgjY2NNBLHS | 19 | 48% | 13-78% | #f8a858 |
+| Dgm7p75ppue | 17 | 46% | 15-64% | #f8a858 |
+| DgmDNkuPcLN | 15 | 35% | 22-42% | #f8b858 |
+| DgonspWg0Wa | 14 | 61% | 40-72% | #f8a858 |
+| DgooGlXz1XM | 18 | 52% | 20-94% | #f8a858 |
+| DgpgBrVBKI9 | 16 | 40% | 17-55% | #f8a858 |
+| DgpgU7Kyajn | 15 | 37% | 16-66% | #f8a858 |
+| Dgr2jUjhzmR | 16 | 42% | 9-71% | #f8a860 |
+| Dgt5LuNtg7Q | 20 | 29% | 13-61% | #f8a858 |
+| Dgt6ZK1gU2D | 10 | 42% | 22-71% | #f8a858 |
+| Dguf5l2BldC | 18 | 53% | 21-89% | #f8a858 |
+| DgwVMuiSYMa | 19 | 43% | 2-97% | #f8a858 |
+| Dgy_j0qJ4vo | 18 | 56% | 15-88% | #f8a858 |
+| **across 14 reels** | | **mean 45%**, median 44% | per-reel means 29-61%; every-frame range 2-97% | |
+
+Our own render (`out/reel-lane5.mp4`, example-05) on the same measurement: mean **75%**, range 52-90%, and
+its modal paper is **#e89848** against the references' typical **#f8a858**.
+
+What this settles: the reference set averages **45% paper (per-reel means 29-61%)**, and any single frame can
+run from 2% to 97%. Our render at 75% is above every reference reel's mean, so the panels really are
+emptier - the original observation was right, the first band was not. It also shows a second thing for the
+colour lane: our paper's modal colour is darker than the references' by about 16 code values per channel.
+
+**Decision: the paper-share check stays out of the rhythm gate.** A per-reel mean of 29-61% with a 2-97%
+frame range cannot be a pass/fail band, and the gate is about rhythm. The number above is a description for
+lane 4 (panels are too empty) and lane 10 (paper is too dark), not a threshold.
 
 **Two night-variant reels.** DgpgU7Kyajn and Dgt5LuNtg7Q are black-background reels with paper-coloured
 figures (paper is the 2nd cluster at 7-20%, black is the first at 10-38%, saturation 0.26 and 0.58). A
@@ -322,17 +352,20 @@ an edit sounds.
 | captions | pop curve 0.426 -> 1.0 over 167 ms (taken from this study, was 0.94 -> 1.0 over 80 ms) |
 | assemble | out/reel-lane5.mp4, 1280x720, 30 fps, 17.00 s |
 | qc | PASS - entry gap 0 ms, exit gap 60 ms, 13/13 lines on 13 phrases, -13.9 LUFS |
-| rhythm_gate (new) | **FAIL**, 2 findings |
+| rhythm_gate (new) | PASS after `tools/plan_rhythm.py` (was FAIL on the uniform grid) |
 
-The rhythm gate's two findings are the useful part, because they are exactly the ways the kit's own worked
-example departs from the references:
+Before the planner, the gate failed the kit's own worked example twice, and both findings were real:
 
-- **`only 0% of shots are under 0.7 s`** - example-05 is a uniform 13-shot grid, median 1.29 s, longest
-  1.85 s. The references run 29%+ of shots under 0.7 s. The example is a slideshow by this study's numbers.
-- **`paper covers 73% of the frame`** - the references run 11-59%. The panels are emptier than the
-  references' art, which is why they read as flat next to a real reel.
+- **`only 0% of shots are under 0.7 s`** - example-05 was a uniform 13-shot grid, median 1.29 s. The
+  references run 35% of shots under 0.7 s. The example was a slideshow by this study's numbers.
+- **`paper covers 73% of the frame`** - a real difference (references average 45% at 1 fps), but not
+  something a pass/fail band can express; see section 7.
 
-Both are real, and neither is caught by `qc.py`. That is the argument for the gate.
+After `tools/plan_rhythm.py` the same example runs 5.41, 1.03, 0.33, 1.35, 1.03, 0.32, 1.36, 1.02, 0.33,
+1.35, 1.36, 1.35, 1.30 s - one held take of 5.41 s with four lines changing inside it, three wordless fast
+hits of 0.32-0.33 s on percussive gaps, median 1.30 s - and both gates pass. On this fixture 23% of shots
+under 0.7 s is the honest ceiling: the stand-in has 13 uniform phrases and only 5 percussive gaps, and going
+higher would mean cutting a line across two panels, which trap 24 forbids.
 
 ## 11. Open, estimated or not measurable in this pass
 
