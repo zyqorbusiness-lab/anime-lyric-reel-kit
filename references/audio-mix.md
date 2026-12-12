@@ -88,8 +88,23 @@ last frames are full-contrast art. It says nothing about the sound, and an audio
 video stream. A hard start clicks and a hard stop sounds like a mistake, so both ends get a short ramp.
 
 A reel that loops needs the opposite of a fade: the tail has to still be there when the head comes round.
-`"loop": true` cuts the tail fade to a 5 ms declick and makes the gate check the seam instead: level step
-under 1.5 LU and sample step under 0.02 of full scale between the last sample and the first.
+`"loop": true` reads 120 ms past the out point and morphs the last 120 ms of the reel into the material
+that follows (equal power), then applies a 5 ms declick at both ends. The gate then checks the seam instead
+of the fade: level step under 1.5 LU over 200 ms and sample step under 0.02 of full scale.
+
+Measured across the loop point (last 200 ms played into the first 200 ms), on the delivered files:
+
+| render | level, 200 ms | level, 50 ms | sample step | click (peak diff vs body) | 4 ms at the junction |
+|---|---|---|---|---|---|
+| example-05, loop on | **14.8 dB** | 0.8 dB | 0.00056 | 0.01x | -14.1 dB |
+| example-05, loop off | 19.0 dB | - | 0.00049 | 0.01x | -22.8 dB |
+| song fixture, out point in music, loop on | **-1.2 dB** | - | 0.00000 | 0.18x | -7.3 dB |
+
+There is no click in any of them (sample step at the junction under 0.001 of full scale, no high-frequency
+burst). The example-05 number is not a mixer fault: its hook's last 220 ms is air (the last phrase ends at
+16.74 s and the reel is 16.96 s), so the loop restarts after a 220 ms hole and the 200 ms window reads a
+14.8 dB step while the 50 ms window reads 0.8 dB. **The gate fails that reel on purpose** - a loop point
+has to land in music. The song-fixture row is the same code with an out point in music: 1.2 dB, no step.
 
 ## The gate: `tools/audio_qc.py`
 

@@ -135,7 +135,9 @@ def boundary_variants(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4):
     out = []
     sm_full = _envelope(a, sr, hop)
     sm_band = _envelope(_band(a, sr), sr, hop)
-    out.append(("full band", _valleys(sm_full, hop, min_phrase, dur)))
+    # reading 1 is the original detector, absolute depth and all: it must stay identical to what every
+    # existing caller already gets.
+    out.append(("full band", _valleys(sm_full, hop, min_phrase, dur, rel=False)))
     out.append(("vocal band 200-4000", _valleys(sm_band, hop, min_phrase, dur)))
     out.append(("vocal contrast", _valleys(_contrast(sm_band, hop), hop, min_phrase, dur)))
     out.append(("full contrast", _valleys(_contrast(sm_full, hop), hop, min_phrase, dur)))
@@ -161,8 +163,10 @@ def boundaries(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4, n_hint=None):
     for name, cuts in variants:
         if len(cuts) == want:
             return cuts
-    best = min(variants, key=lambda v: (abs(len(v[1]) - want), -len(v[1])))
-    return best[1]
+    # Nothing matches: fall back to the plain reading, never to a "closer" one. Picking the nearest count
+    # looked helpful and was not - on the lyrics lane's fixture it chose a reading with 13 boundaries for a
+    # 13-line song and refused a run the plain reading had already got right.
+    return variants[0][1]
 
 
 def vocal_onset(a, sr, t0, t1, hop=0.01):

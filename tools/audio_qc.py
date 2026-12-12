@@ -159,7 +159,7 @@ def main():
     if loop:
         if not line("loop seam", f"{seam['level_delta_db']}", abs(seam["level_delta_db"]) <= TARGET["seam_level"],
                     f"<= {TARGET['seam_level']} LU", " dB"):
-            fails.append(f"loop seam: jumps {seam['level_delta_db']} dB between the tail and the head")
+            fails.append(f"loop seam: jumps {seam['level_delta_db']} dB between the last 200 ms and the first 200 ms - the loop point lands in a gap or on a different level; end the cut in music, or set loop false")
         if not line("loop step", f"{seam['step']}", seam["step"] <= TARGET["seam_step"], f"<= {TARGET['seam_step']}"):
             fails.append(f"loop step: steps {seam['step']:.3f} of full scale - that is an audible tick")
     else:

@@ -198,7 +198,7 @@ def main():
     a = ap.parse_args()
     plan = json.load(open(a.plan))
     cfg = json.loads(json.dumps(DEFAULTS))
-    for k in ("fade_in", "fade_out", "loop"):
+    for k in ("fade_in", "fade_out", "loop", "loop_xfade"):
         if k in plan:
             cfg[k] = plan[k]
     for k in ("duck", "master"):
@@ -214,7 +214,22 @@ def main():
 
     src_meas = measure(src)
     x = decode(src)
+    loop_x = float(cfg.get("loop_xfade", 0.12)) if cfg["loop"] else 0.0
     reel, padded = slice_reel(x, start, dur)
+    loop_blend = None
+    if loop_x > 0:
+        # A loop is not a fade. Read on past the out point and morph the last 120 ms of the reel into the
+        # material that follows, so end -> start carries the song's own continuation instead of a hole where
+        # both ends were faded to nothing. Without the extra material, fall back to a declick.
+        longer, _ = slice_reel(x, start, dur + loop_x)
+        n_x = int(round(loop_x * SR))
+        if len(longer) >= len(reel) + n_x and n_x < len(reel) // 2:
+            w = np.linspace(0.0, 1.0, n_x)
+            tail = longer[len(reel) - n_x:len(reel)]
+            head = reel[:n_x]
+            blend = tail * np.cos(w * math.pi / 2)[:, None] + head * np.sin(w * math.pi / 2)[:, None]
+            reel = np.concatenate([reel[:len(reel) - n_x], blend])
+            loop_blend = round(loop_x, 3)
     music = reel.copy()          # the music as cut, kept for the ducking measurement
     pre = reel.copy()
 
@@ -254,12 +269,15 @@ def main():
 
     out = dict(out=a.out, source=src, audio_start=start, duration=round(dur, 3),
                padded_seconds=round(padded / SR, 3), fade_in=round(fi, 4), fade_out=round(fo, 4),
-               loop=bool(cfg["loop"]), source_measurements=src_meas, pre_master=pre_meas,
+               loop=bool(cfg["loop"]), loop_xfade=loop_blend, source_measurements=src_meas,
+               pre_master=pre_meas,
                master_target=cfg["master"], master_measure=master, final=post, duck=duck_info,
                music_stem=stem_path)
     if duck_info:
         out["duck_measure"] = voice_stats(a.out, stem_path, vpath)
     side = a.out.rsplit(".", 1)[0] + ".json"
+    if os.path.abspath(side) == os.path.abspath(a.plan):      # never overwrite the plan with our sidecar
+        side = a.out + ".mix.json"
     json.dump(out, open(side, "w"), indent=1)
     os.remove(tmp)
 

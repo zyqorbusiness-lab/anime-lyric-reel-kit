@@ -219,7 +219,7 @@ def edge_stats(x, sr=SR, edge=0.003):
     )
 
 
-def loop_seam(x, sr=SR, win=0.1):
+def loop_seam(x, sr=SR, win=0.2):
     """How continuous is end -> start if the reel loops? Level step and sample step at the seam."""
     n = max(1, int(win * sr))
     head = float(np.sqrt(np.mean(x[:n] ** 2))); tail = float(np.sqrt(np.mean(x[-n:] ** 2)))

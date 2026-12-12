@@ -232,7 +232,14 @@ def score_windows(x, sr=SR, lengths=(15.0, 16.0, 17.0, 18.0), step=0.0):
             covered = float(sum(b - a for a, b in regions)) / L
 
             # fit: start just before a sung phrase, close the window soon after the last one starts
-            fit = 1.0 if any(-0.35 <= a <= 0.35 for a, b in regions) else 0.0
+            # start in AIR just before a sung phrase. A region that begins at the window edge is a
+            # continuation, not a phrase start: cutting there eats the front of a word.
+            pre = smooth[max(0, s0 - int(0.10 / hop)):s0]
+            win_peak = float(np.percentile(seg, 95)) or 1e-9
+            win_floor = float(np.percentile(seg, 10))
+            quiet_before = (pre.size == 0 or
+                            float(np.sqrt(np.mean(pre ** 2))) < win_floor + 0.20 * (win_peak - win_floor))
+            fit = 1.0 if (quiet_before and any(0.02 <= a <= 0.40 for a, b in regions)) else 0.0
             if regions:
                 gap_end = L - regions[-1][0]
                 fit *= float(np.clip(1.0 - max(0.0, gap_end - 1.6) / 2.0, 0.0, 1.0))
@@ -244,7 +251,8 @@ def score_windows(x, sr=SR, lengths=(15.0, 16.0, 17.0, 18.0), step=0.0):
             cands.append(dict(start=round(float(st), 2), length=L, score=round(score, 3),
                               energy=round(energy, 3), lift=round(lift, 3), vocal=round(vocal, 3),
                               phrases=phrases, covered=round(covered, 2), repeat=round(rep, 3),
-                              fit=round(fit, 2), dead=round(dead, 3), thin=round(thin, 2)))
+                              fit=round(fit, 2), dead=round(dead, 3), thin=round(thin, 2),
+                              entry_in_air=bool(quiet_before)))
     if not cands:
         return None, None
     cands.sort(key=lambda c: -c["score"])
