@@ -14,10 +14,20 @@ def test_one_command_runs_the_whole_chain(pipeline_take):
     assert "DONE" in p["stdout"]
 
 
-def test_it_writes_the_track_hash_back_into_the_plan(pipeline_take):
-    plan = json.loads(open(pipeline_take["plan"]).read())
+def test_it_writes_the_track_hash_into_the_staged_copy_and_not_the_plan_it_was_given(pipeline_take):
+    """The hash goes into build/staged-<name>.json, and the plan passed in is left exactly as it was.
+
+    This test used to assert the opposite - that make_reel wrote the track hash back into the plan it was
+    given - which is the in-place write that made the same command pass and then fail, because the second
+    run measured the first run's edits. Rewritten to the staged path, not fixed.
+    """
+    given = json.loads(open(pipeline_take["plan"]).read())
+    staged = os.path.join("build", "staged-" + os.path.basename(pipeline_take["plan"]))
+    plan = json.loads(open(staged).read())
     assert plan["lyrics"]["audio_sha256"] == sha256(plan["audio"])
     assert os.path.exists(plan["lyrics"]["file"])
+    assert given["lyrics"]["audio_sha256"] != sha256(given["audio"]), (
+        "make_reel wrote the plan it was given: the track hash belongs in the staged copy")
 
 
 def test_a_busy_zone_stops_the_run_before_anything_is_rendered(tmp_path, media):

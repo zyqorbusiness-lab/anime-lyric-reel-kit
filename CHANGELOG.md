@@ -413,3 +413,14 @@ run until something fit and report success.
 gap. A track with silent gaps cannot show the study's fast-hit share however good the planner is, and a
 track with a hit in every gap has no quiet run, so it cannot show a held take either. The fixture accents
 every second gap: 18 shots, median 1.26 s, 6 fast hits (33%), a 2.77 s held take, 0 captions across a cut.
+
+### Why the fixture carries accents, stated where a reader meets it
+
+The gappy fixture's stand-in track puts a percussive hit in every second gap. That is not the statistic being
+tuned until it passes: a fast hit is a shot of 0.12-0.5 s placed on a percussive moment, so a track with
+silent gaps has no moment to place one and cannot show the share however good the planner is. A track with a
+hit in every gap fails the other way - every gap becomes a hit and there is no quiet run left for the held
+take, which is the other half of the study's shape. Accenting every second gap is the smallest change that
+leaves both halves reachable, and the two fixtures then divide the work: the dense one proves the pipeline
+survives a song where the shape is impossible without cutting a phrase (it stays red on rhythm_gate, by
+design), and the gappy one shows the shape itself.

@@ -58,6 +58,22 @@ If you are trying the kit before you have a song, build the stand-in fixture ins
 lyrics against it, and leaves `build/example-05-plan.json` ready for `make_reel`. It proves the machinery,
 not the song: never ship a reel cut to that track.
 
+There are two fixtures because the study's shape has two halves, and no single track shows both:
+
+- `scripts/standin_fixture.sh` is a DENSE song: 13 phrases with about 20 ms between them. It cannot show
+  the fast-hit share, and it is not supposed to. A fast hit is a shot of 0.12–0.5 s dropped on a percussive
+  moment between phrases; with no room between phrases, the only way to place one is to cut a sung phrase
+  and draw its caption across two panels. So this fixture stays red on `rhythm_gate` (0% under 0.7 s) and
+  its job is to prove the pipeline handles a song where the study's shape is impossible without doing that.
+  Do not accent it to make the number green.
+- `scripts/gappy_fixture.sh` is a track with room between phrases, and with a percussive hit in every second
+  gap (`standin_hook.py --accent`). That accent is the whole point, and it is not the statistic being
+  tuned: a fast hit needs a percussive moment to land on, so a track with silent gaps cannot show the share
+  however good the planner is, and a track with a hit in EVERY gap has no quiet run, so it cannot show a
+  held take either. Accenting every second gap is the smallest change that leaves both halves reachable:
+  18 shots, median 1.26 s, 6 fast hits (33%), one 2.77 s held take, 0 captions across a cut. The hold is a
+  gate, so if no panel can host every line of the run the run stops and names the run and the panel.
+
 Pick the hook first, then design. `tools/hook_finder.py song.wav` scores every 15–18 s window for energy,
 lift and dead air and prints the ffmpeg cut; use it to find the window, then judge it by ear. `references/song-hook-and-lyrics.md` has the search patterns and the
 selection test (is the phrase short, is it singable, does it name a feeling the drawing can act out).
