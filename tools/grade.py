@@ -346,6 +346,53 @@ def grain_std(frames):
     return float(np.median(sd[paper])) if paper.any() else float("nan")
 
 
+def grain_report(video, n=24, ss=None):
+    """Grain three ways, so a number from another study can be compared instead of assumed.
+
+    temporal_std      code values (0-255) of frame-to-frame noise on the stillest 64x64 patches. Grain.
+    spatial_px        how far the noise correlates with itself, from the 2D autocorrelation of the noise
+                      field (frame minus the temporal mean): the lag where correlation falls to 0.5. A grain
+                      finer than one pixel reads as ~1 px, a coarse one reads as 2-3.
+    frame_mad         mean absolute luma difference between CONSECUTIVE frames over the whole frame, in
+                      0-1 units. This is what a "frame-to-frame luma change" figure measures, and it is
+                      mostly motion and cuts, not grain. Reported so the two are never confused again.
+    """
+    import subprocess as sp
+    fr = read_frames(video, n=n, ss=ss)
+    a = fr.astype(np.float32)
+    lab = to_lab(a[0] / 255.0)
+    y = rel_y(a.reshape(a.shape[0], -1, 3) / 255.0).reshape(a.shape[0], *a.shape[1:3])
+    # stillest patches: grid of 64x64, ranked by temporal std
+    P = 64
+    h, w = y.shape[1], y.shape[2]
+    cands = []
+    for yy in range(0, h - P, P):
+        for xx in range(0, w - P, P):
+            cands.append((float(y[:, yy:yy + P, xx:xx + P].std()), yy, xx))
+    cands.sort()
+    best = cands[:8]
+    tstd = float(np.mean([c[0] for c in best])) * 255.0   # code values, like every other grain number here
+    # noise field from the stillest patch, autocorrelated
+    _, yy, xx = best[0]
+    patch = y[:, yy:yy + P, xx:xx + P]
+    noise = patch - patch.mean(axis=0)
+    F = np.fft.rfft2(noise, s=(2 * P, 2 * P))
+    ac = np.fft.irfft2(F * np.conj(F), s=(2 * P, 2 * P)).mean(axis=0)
+    ac = ac / ac[0, 0]
+    lags = np.arange(P // 2)
+    prof = 0.5 * (ac[0, :P // 2] + ac[:P // 2, 0])
+    spatial = None
+    for i in range(1, len(prof)):
+        if prof[i] <= 0.5:
+            spatial = float(i - 1 + (prof[i - 1] - 0.5) / max(prof[i - 1] - prof[i], 1e-9))
+            break
+    mad = float(np.abs(np.diff(y, axis=0)).mean())
+    mad_static = float(np.abs(np.diff(patch, axis=0)).mean())
+    return dict(frames=int(a.shape[0]), temporal_std=round(tstd, 2), spatial_px=round(spatial, 2)
+                if spatial else None, frame_mad=round(mad, 4), frame_mad_static=round(mad_static, 4),
+                patch_xy=[int(best[0][1]), int(best[0][2])])
+
+
 # ---------------------------------------------------------------- commands
 def cmd_chain(a):
     plan = json.load(open(a.plan))
@@ -574,6 +621,9 @@ def main():
     p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_measure)
     p = sub.add_parser("probe"); p.add_argument("--out", default="build/grade-probe")
     p.set_defaults(fn=cmd_probe)
+    p = sub.add_parser("grain"); p.add_argument("video"); p.add_argument("--n", type=int, default=24)
+    p.add_argument("--ss", type=float, default=None); p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=lambda a: print(json.dumps(grain_report(a.video, a.n, a.ss), indent=1)))
     a = ap.parse_args()
     a.fn(a)
 

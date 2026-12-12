@@ -112,7 +112,17 @@ distance from the highlight edge: +4.6 at 4 px, +2.2 at 8 px, 0 at 24 px. Over p
   L* 72.6 against the reference's 74.4. Paper red is already 240/255, so a gain large enough to close that
   gap clips red and shifts the hue. The residual 1.8 L* is the vignette the reference itself has.
 - **Grain strength is measured on a flat patch, not perceived.** 4.85 code values of temporal std is where
-  4% opacity lands on this build; whether that reads as film grain or as noise is an eye question the probe
-  cannot answer.
+  4% opacity lands on this build; whether that reads as film grain or as noise is an eye question.
+- **Our grain is finer than film.** `grade.py grain` measures the noise three ways: temporal std 5.21 code
+  values on the stillest patches, a spatial correlation length of 0.71 px, and a whole-frame
+  frame-to-frame luma change of 0.031. 0.71 px means ffmpeg's noise is per-pixel white noise with no spatial
+  structure; film grain at 720p would correlate over 1-3 px. The old chain's all-plane noise measured 1.1 px
+  because its chroma planes were subsampled, not because it was coarser film.
+- **The study's grain figure is not comparable.** Its 0.062-0.279 is a frame-to-frame luma change, which on
+  a reel that "redraws its art continuously" is dominated by motion and cuts. This reel, cut-heavy but
+  camera-moved only, measures 0.031 on the same metric - half the study's minimum - and its grain alone
+  accounts for 0.018 of that. A grain figure 2-9x larger than a whole cut-heavy frame cannot be grain at
+  3-6% opacity, so the two numbers should not be put side by side. Measuring the reference side needs the
+  reel pixels, which this lane does not have.
 - The song is private, so the numbers above come from a stand-in track (`tools/standin_hook.py`, one voiced
   phrase per lyric line). Every number here is a picture measurement and does not depend on the audio.
