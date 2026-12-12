@@ -1,0 +1,16 @@
+{
+ "w":1280,"h":720,"fps":30,
+ "audio":"build/hook.wav","audio_start":0.6,
+ "ass":"build/lyrics.ass","fontsdir":"assets/fonts",
+ "grain":0.04,"vignette":0.12,
+ "shots":[
+  {"image":"examples/example-01/p1_twoshot.jpg","dur":1.9,"move":"in","zoom":0.07},
+  {"image":"examples/example-01/p2_eyes.jpg","dur":1.9,"move":"in","zoom":0.10,"shake":1},
+  {"image":"examples/example-01/p3_hands.jpg","dur":1.9,"move":"out","zoom":0.07},
+  {"image":"examples/example-01/p4_running.jpg","dur":1.9,"move":"in","zoom":0.12,"shake":1},
+  {"image":"examples/example-01/p2_eyes.jpg","dur":1.9,"move":"pan_l","zoom":0.06},
+  {"image":"examples/example-01/p3_hands.jpg","dur":1.9,"move":"in","zoom":0.09},
+  {"image":"assets/character-sheet.jpg","dur":1.9,"move":"pan_l","zoom":0.06},
+  {"image":"examples/example-01/p1_twoshot.jpg","dur":1.9,"move":"out","zoom":0.08}
+ ]
+}

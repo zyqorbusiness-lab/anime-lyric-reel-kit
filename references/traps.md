@@ -1,0 +1,30 @@
+# Traps
+
+1. **Character drift.** Re-prompting the couple each panel changes the face. Fix: one character sheet, every
+   panel is an edit of it.
+2. **Captions instead of typography.** Same font, same size, bottom-centre every line. Fix: hero/support
+   tiers, varied placement, one accent word.
+3. **Slideshow motion.** Slow zoom on a still + crossfade = slideshow. Fix: hard cuts, an internal action in
+   every shot, whip-pan between two of them.
+4. **Text baked into the art.** Image models misspell. Fix: render text in code.
+5. **Devanagari garbling.** If the model draws Hindi letters they will be wrong. Roman Hinglish only unless
+   you set the Devanagari yourself in code.
+6. **Too long.** A 45 s version of this format dies at 12 s. Fix: 15–20 s, one hook.
+7. **Colour creep.** One panel comes back in full colour or with a purple/teal grade. Fix: palette gate in
+   `qc.py`; regenerate the panel.
+8. **Bloom soup.** Adding glow, particles, lens flares to look "premium". The references have none. Fix:
+   delete the effect layer.
+9. **Wrong beat.** Cutting on every 4th beat regardless of the song. Fix: cut on the energy column from
+   `beatmap.py`, not on the grid.
+10. **Silent first frame.** Reel opens on black or on an empty frame. Fix: character on screen at frame 0.
+11. **Fade in / fade out.** The references start and stop hard. Fix: no fades except a 2-frame white flash.
+12. **Line too long on screen.** A 7-word line at hero size runs off the frame. Fix: max 3 words at hero
+    size, wrap the rest.
+13. **Audio clipped or too quiet.** Fix: loudnorm to −14 LUFS / −1 dBTP in `assemble.py`.
+14. **Aspect crime.** Cropping 16:9 into 9:16 cuts heads. Fix: recompose, or pad with paper.
+15. **Same shot twice.** Two near-identical panels in a row read as a stutter. Fix: no two shots from the
+    same composition back to back.
+16. **Effect stack.** Speed lines + halftone + flash + shake all on one frame = mush. One effect per beat.
+17. **Fake "hand-drawn" texture.** A grain overlay on a 3D render does not make it line art. Fix: the art
+    itself must be ink on paper.
+18. **Skipping the gate.** Every failure above is caught by `qc.py` before upload. Run it.

@@ -1,0 +1,113 @@
+---
+name: anime-lyric-reel
+description: Make a 15-20 second 2D anime line-art couple lyric reel — a hand-drawn couple acting out a Hindi/Hinglish song hook with the lyric words set on screen in display type. Use when the task is a "song edit", "animated song video", "lyric reel", or a reel in the kishan_ku_2k / @i.iz.jae look.
+---
+
+# Anime lyric reel
+
+You are making one thing: a short music edit where **drawn characters act, and the song's words appear on
+screen as part of the design**. Not a slideshow with subtitles. Not a lyric video with a static picture.
+The picture moves because the characters move.
+
+Every rule below comes from measuring 14 real reels of this format (30 fps frame extraction, 9,000+ frames).
+Deviating from a rule is allowed only if you say which rule and why in the run log.
+
+## The ten hard rules
+
+1. **One song, one hook, 15–20 s.** Not the whole song. The hook is 4–6 lyric lines repeated, or the
+   chorus's first 8 bars. Cut on a downbeat, end on a downbeat. References: 10–20 s, median 17.5 s.
+2. **16:9 or 9:16, chosen once.** The reference set is 1280x720 (16:9). If you want a native reel, render
+   1080x1920 and recompose (see `style-bible.md` §Canvas) — do not just crop the 16:9.
+3. **Paper, not white.** Background is warm amber paper (#F0A860 core, #F0D8C0 highlight), never pure
+   white and never a gradient mesh. 25–45% of every frame is that paper.
+4. **Ink line art, monochrome characters.** Characters are drawn in black-brown ink on the paper: white or
+   silver hair, white shirt, black tie, black skirt/trousers. Skin is paper. Colour is reserved for
+   background washes, one accent (red #B5342A) and the text.
+5. **A shot lasts 1.4–1.8 s.** 10–12 shots in a 17 s reel. Hard cuts on beats. Whip-pan blur between
+   shots instead of a cross-dissolve; 2–3 white flash frames on the biggest hit.
+6. **Text is the design.** Lyric words are set in a high-contrast serif (Playfair Display Bold,
+   Cormorant Garamond SemiBold, Marcellus), dark brown-black, 40–170 px on a 720p canvas, placed where the
+   drawing leaves room — bottom-left, top-right, beside a face, inside a bubble. Two sizes per line
+   (hero word large, rest small) beats one even size.
+7. **Words land with the voice, not with the cut.** A lyric line appears on the syllable, holds through the
+   phrase, and is replaced 60–120 ms *before* the next line starts. Never leave a line up for the whole shot.
+8. **The characters act.** Every shot has a change inside it: hair drift, blink, a hand move, a step, a head
+   turn, the camera pushing in 3–8%. A shot that is a still image is a failure.
+9. **Manga grammar, not filters.** Speed lines radiate from the subject, screentone dots shade, comic burst
+   shapes frame a hit, sweat drops and impact stars accent. Never a generic bloom/glitch/particle preset.
+10. **No AI mush.** No extra fingers, no melted faces, no garbled Devanagari, no watermark, no soft-focus
+    "cinematic" haze. If a frame has any of those, regenerate it — do not ship it and hope.
+
+## Pipeline
+
+### Step 1 — Song
+Pick the hook first, then design. `references/song-hook-and-lyrics.md` has the search patterns and the
+selection test (is the phrase short, is it singable, does it name a feeling the drawing can act out).
+Write down: song, artist, timestamp range, bpm, and the exact lyric lines.
+
+### Step 2 — Beat map
+```
+python3 tools/beatmap.py hook.wav --out build/beatmap.json
+```
+Gives bpm, beat grid, per-beat energy, and a proposed cut plan. Trust the energy column over the bpm:
+the cut goes where the song lifts, not on a mathematical grid.
+
+### Step 3 — Shot list
+10–12 shots. Each shot is one drawn panel with one action. Write it as a table:
+
+| # | in | out | shot | character action | text |
+|---|----|-----|------|------------------|------|
+
+Shot vocabulary that the references actually use (pick from these, don't invent):
+two-shot facing each other · close-up eyes · close-up hands/tie · walking away · running · car interior ·
+crowd/stadium behind · sky with one cloud · ground line with long shadow · back view over shoulder ·
+face half out of frame · falling/tilted horizon · hand reaching into frame.
+
+### Step 4 — Draw the panels
+Generate every panel from the **same character lock** (see `references/prompt-library.md`), same paper,
+same ink weight, same palette. 16:9 or 9:16 at 1K+, then upscale to at least 1.5× your output size.
+Reject and regenerate on rule 10.
+
+### Step 5 — Move them
+Two routes, both valid:
+- **Model route (best):** image → image-to-video, 2–4 s per panel, camera move + one character action,
+  no morphing, no new characters. Prompt pattern in the prompt library.
+- **Code route (free, always works):** `tools/assemble.py` animates the stills itself — push-in, parallax
+  between a cut-out subject and background, 1–3 px handheld drift, speed-line overlay, flash frames. Less
+  alive than the model route, but deterministic and never melts a face.
+
+### Step 6 — Set the words
+```
+python3 tools/captions_ass.py build/beatmap.json lyrics.txt --style paper --out build/lyrics.ass
+```
+Two tiers per line (`hero` + `rest`), jitter, 80 ms pop-in, safe margins. Then check every line against the
+frame it lands on: no word over a face, no word off the edge, no line longer than 3 words at hero size.
+
+### Step 7 — Assemble and gate
+```
+python3 tools/assemble.py build/plan.json --out out/reel.mp4
+python3 tools/qc.py out/reel.mp4 --plan build/plan.json
+```
+`qc.py` fails the build on: wrong duration, shot length out of range, cuts off-beat, text outside safe
+area, palette drift, audio clipping, black frames, missing text in a shot.
+
+## Traps that kill this format
+
+Read `references/traps.md` before your second attempt. The three that ruin most runs:
+
+1. **Character drift.** Each panel generated fresh drifts the face, the hair length, the tie. Fix: one
+   character sheet image, then every panel is an *edit* of that sheet, not a new prompt.
+2. **Text as subtitles.** Bottom-centred, one size, same font, every line — that reads as captions, not as
+   design. Vary placement and size per line; let one word be huge.
+3. **Animation that isn't.** Slow zoom on a still, over a whole shot, with a fade between shots. It looks
+   like a slideshow because it is one. Every shot needs an internal change and a hard entry.
+
+## Worked example
+
+`examples/example-01/` — "Dil Dooba" hook, 15 s, 16:9: plan.json, the exact prompts used, the render, and
+the QC output. Compare your first attempt against it.
+
+## What this skill does not do
+
+It does not write the song, does not clear rights (the references use film songs as fan edits — that is the
+user's call, not yours), and does not post anything.

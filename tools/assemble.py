@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Beat-synced assembly. usage: assemble.py plan.json --out out/reel.mp4"""
+import json, subprocess, argparse, os, tempfile
+
+def run(cmd):
+    p=subprocess.run(cmd,capture_output=True,text=True)
+    if p.returncode!=0: raise SystemExit("FAILED: "+" ".join(cmd[:8])+"\n"+p.stderr[-1500:])
+    return p
+
+MOVES={"in":"z='min({zmax},1+{amt}*on/{frames})'",
+       "out":"z='max(1.0,{zmax}-{amt}*on/{frames})'",
+       "pan_l":"z='1.06'",
+       "none":"z='1.0'"}
+
+def shot_clip(s,i,td):
+    w,h,fps=td["w"],td["h"],td["fps"]; frames=max(1,int(round(s["dur"]*fps)))
+    zmax=1.0+float(s.get("zoom",0.08)); amt=zmax-1.0
+    mv=s.get("move","in")
+    if mv=="pan_l":
+        z="1.06"; x="(iw-iw/zoom)*(1-on/{f})".format(f=frames); y="ih/2-(ih/zoom/2)"
+    else:
+        z=MOVES.get(mv,MOVES["in"]).format(zmax=zmax,amt=amt,frames=frames)
+        x="iw/2-(iw/zoom/2)"; y="ih/2-(ih/zoom/2)"
+    vf=(f"scale={w*2}:{h*2}:force_original_aspect_ratio=increase,crop={w*2}:{h*2},"
+        f"zoompan={z}:x='{x}':y='{y}':d=1:s={w}x{h}:fps={fps},setsar=1")
+    if s.get("shake"): vf+=f",crop={w-8}:{h-8}:8+3*sin(n*1.7):8+3*cos(n*2.3),scale={w}:{h}"
+    out=os.path.join(td["tmp"],f"c{i:02d}.mp4")
+    run(["ffmpeg","-v","error","-y","-loop","1","-framerate",str(fps),"-i",s["image"],
+         "-t",f"{s['dur']:.3f}","-vf",vf,"-c:v","libx264","-preset","veryfast","-crf","17",
+         "-pix_fmt","yuv420p","-r",str(fps),out])
+    return out
+
+def main():
+    ap=argparse.ArgumentParser(); ap.add_argument("plan"); ap.add_argument("--out",default="out/reel.mp4")
+    a=ap.parse_args(); plan=json.load(open(a.plan))
+    td=dict(w=plan.get("w",1280),h=plan.get("h",720),fps=plan.get("fps",30),tmp=tempfile.mkdtemp())
+    clips=[shot_clip(s,i,td) for i,s in enumerate(plan["shots"])]
+    lst=os.path.join(td["tmp"],"list.txt")
+    open(lst,"w").write("".join(f"file '{c}'\n" for c in clips))
+    joined=os.path.join(td["tmp"],"joined.mp4")
+    run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-c","copy",joined])
+    os.makedirs(os.path.dirname(a.out) or ".",exist_ok=True)
+    grain=float(plan.get("grain",0.05)); vig=float(plan.get("vignette",0.12))
+    vf=[]
+    if plan.get("ass"): vf.append(f"ass={plan['ass']}:fontsdir={plan.get('fontsdir','assets/fonts')}")
+    if grain>0: vf.append(f"noise=alls={int(grain*100)}:allf=t")
+    if vig>0: vf.append(f"vignette=angle={vig}")
+    vf.append("format=yuv420p")
+    cmd=["ffmpeg","-v","error","-y","-i",joined]
+    if plan.get("audio"): cmd+=["-ss",str(plan.get("audio_start",0)),"-i",plan["audio"]]
+    cmd+=["-vf",",".join(vf)]
+    if plan.get("audio"):
+        cmd+=["-af","loudnorm=I=-14:TP=-1:LRA=11","-c:a","aac","-b:a","192k","-shortest"]
+    cmd+=["-c:v","libx264","-preset","medium","-crf","18","-movflags","+faststart",a.out]
+    run(cmd)
+    print("wrote",a.out)
+
+if __name__=="__main__": main()

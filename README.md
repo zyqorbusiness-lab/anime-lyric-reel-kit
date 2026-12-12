@@ -1,0 +1,50 @@
+# anime-lyric-reel-kit
+
+A working kit for one format: the **2D anime line-art couple lyric reel** — a 15–20 s vertical/horizontal
+music edit where a hand-drawn couple acts out a Hindi/Hinglish song hook while the lyric words appear on
+screen in hand-set display type.
+
+Built from a frame-level study of @kishan_ku_2k's animated song reels (14 reels, 30 fps extraction,
+~9,000 frames measured). Everything here is free to run: ffmpeg + Python + free fonts + any image/video
+model you already have (Gemini/Veo, Imagen, local).
+
+## What is in the box
+
+| Path | What it does |
+|---|---|
+| `SKILL.md` | The skill itself. Drop this into Gemini Task mode. Rules, pipeline, prompts, traps. |
+| `references/style-bible.md` | The measured look: palette hex, type sizes, shot lengths, effect list. |
+| `references/prompt-library.md` | Copy-paste image and image-to-video prompts per shot type + character lock. |
+| `references/song-hook-and-lyrics.md` | How to find the song, cut the hook, time the lyric lines. |
+| `references/traps.md` | The 18 ways this format breaks, and the fix for each. |
+| `references/qc-checklist.md` | Ship gate: every box or it does not go out. |
+| `tools/reference_study.py` | Re-run the frame study on any new reference reel. |
+| `tools/beatmap.py` | Song → bpm, beat grid, section energy, suggested cut plan. |
+| `tools/texture.py` | Procedural manga speed lines, halftone, paper grain, flash frames. |
+| `tools/captions_ass.py` | The typography engine: lyric lines → styled ASS subtitles. |
+| `tools/assemble.py` | Beat-synced assembly: panels + motion + overlays + text + grade. |
+| `tools/qc.py` | Automated checks on the finished file. |
+
+## Quick start
+
+```bash
+# 1. study a new reference
+python3 tools/reference_study.py ref.mp4 --out study/ref
+
+# 2. map the song
+python3 tools/beatmap.py song.mp3 --out build/beatmap.json
+
+# 3. build the lyric track from your lines
+python3 tools/captions_ass.py build/beatmap.json lyrics.txt --out build/lyrics.ass
+
+# 4. assemble
+python3 tools/assemble.py build/plan.json --out out/reel.mp4
+
+# 5. gate it
+python3 tools/qc.py out/reel.mp4 --plan build/plan.json
+```
+
+## Status
+
+Cycle 1 — style study done, kit built, first self-made test reel rendered and gated.
+See `CHANGELOG.md` for each cycle: what changed, what the test reel showed, what still fails.
