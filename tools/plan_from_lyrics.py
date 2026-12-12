@@ -57,17 +57,24 @@ def main():
         print(f"note: {len(new)} shots from {len(lines)} lines but {len(old)} panels - panels are reused in order")
     end = float(lines[-1][1]) if lines else 0.0
     audio = plan.get("audio") or ""
-    total = 0.0
+    track = 0.0
     if audio and os.path.exists(audio):
         try:
             with wave.open(audio) as w:
-                total = w.getnframes() / w.getframerate()
+                track = w.getnframes() / w.getframerate()
         except Exception:
-            total = 0.0
-    if total - end > 0.05 and new:
-        tail = round(total - end, 2)
-        new.append(dict(new[-1], dur=tail, line=None))
-        print(f"note: audio runs {total:.2f}s and the last line ends {end:.2f}s - added a {tail:.2f}s shot")
+            track = 0.0
+    # The reel must be exactly as long as the audio it carries, and must cover the last caption.
+    # Reconciliation, not a blind trailing shot: the last shot absorbs the difference, so there is no
+    # dead air at the tail and no clipped closing line.
+    target = max(track, end + 0.10) if track else end + 0.10
+    if new:
+        delta = round(target - sum(x["dur"] for x in new), 2)
+        if abs(delta) >= 0.01:
+            last = new[-1]
+            last["dur"] = round(max(0.4, last["dur"] + delta), 2)
+            print(f"note: last shot adjusted by {delta:+.2f}s so the reel runs {target:.2f}s "
+                  f"(track {track:.2f}s, last caption ends {end:.2f}s)")
     plan["shots"] = new
     json.dump(plan, open(a.plan, "w"), indent=1)
     print(f"{a.plan}: {len(new)} shots, {sum(s['dur'] for s in new):.2f}s, audio {audio_end:.2f}s, "

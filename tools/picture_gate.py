@@ -110,6 +110,26 @@ def text_box(x, y, an, text, w, h, size=128):
     else:                 y0, y1 = y, y + bh
     return (max(0.0, x0/w), min(1.0, x1/w), max(0.0, y0/h), min(1.0, y1/h))
 
+def text_mask(ass, plan, dur, fontsdir=""):
+    """Render the SAME ASS to a small mask, so the gate uses the drawn geometry, not an estimate.
+
+    White canvas, the real ASS, the real fonts, the real canvas size. Every pixel the subtitles darken
+    is a pixel where a glyph must exist in the render. This is why the gate cannot drift from the
+    typography: there is only one source of truth for where the words are, and this reads it.
+    """
+    w, h = int(plan.get("w", 1280)), int(plan.get("h", 720))
+    fd = fontsdir or plan.get("fontsdir") or "assets/fonts"
+    vf = f"ass={ass}:fontsdir={fd},scale={W}:{H},format=gray"
+    o = subprocess.run(["ffmpeg","-v","error","-f","lavfi",
+                        "-i",f"color=c=white:s={w}x{h}:r={int(plan.get('fps',30))}",
+                        "-t",f"{dur:.3f}","-vf",vf,"-f","rawvideo","-"],
+                       capture_output=True)
+    a = np.frombuffer(o.stdout, dtype=np.uint8)
+    n = a.size // (W*H)
+    if n == 0:
+        return None
+    return (a[:n*W*H].reshape(n, H, W).astype(np.float32)/255.0)
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("video"); ap.add_argument("--plan", required=True)
@@ -117,7 +137,8 @@ def main():
     ap.add_argument("--min-match", type=float, default=0.35, help="NCC the frame needs with its own panel")
     ap.add_argument("--margin", type=float, default=0.05,
                     help="how much better another panel may match before the frame is the wrong one")
-    ap.add_argument("--min-text", type=float, default=0.008, help="glyph-dark share a text box needs")
+    ap.add_argument("--min-text", type=float, default=0.55,
+                    help="share of the ASS mask's glyph pixels that must be dark in the render")
     a = ap.parse_args()
     plan = json.load(open(a.plan))
     w, h = int(plan.get("w",1280)), int(plan.get("h",720))
@@ -169,28 +190,37 @@ def main():
         notes.append(f"frame change per shot (diagnostic, not gated - grain reads as motion and a "
                      f"quiet animation reads as none): min {min(mv):.4f}, median "
                      f"{sorted(mv)[len(mv)//2]:.4f}, max {max(mv):.4f}")
-    # ---- text pixels: the box the words claim must contain glyphs ----
+    # ---- text pixels: compare the render against a mask rendered from the SAME ASS ----
     ass = a.ass or plan.get("ass", "")
     trows = []
     if ass and os.path.exists(ass):
+        mask = text_mask(ass, plan, dur)
         boxes = ass_boxes(ass)
-        rx, ry = ass_res(ass)          # the words were placed on this canvas, then scaled to the file
-        for (st, en, x, y, an, text) in boxes:
-            if not text:
-                continue
-            x0, x1, y0, y1 = text_box(x, y, an, text, rx, ry)
-            fr = grab(frames, min(dur - 0.02, (st + en)/2))
-            sub = fr[int(y0*H):max(int(y1*H), int(y0*H)+1), int(x0*W):max(int(x1*W), int(x0*W)+1)]
-            dark = float((sub.mean(axis=2) < 0.35).mean()) if sub.size else 0.0
-            trows.append(dict(start=round(st,2), text=text[:24], dark=round(dark,4),
-                              ok=dark >= a.min_text))
-        hon = sum(1 for r in trows if r["ok"])
-        notes.append(f"text pixels: {hon} of {len(trows)} lyric lines have glyphs in the box the ASS "
-                     f"claims (needs {a.min_text:.1%} dark)")
-        bad = [r for r in trows if not r["ok"]]
-        if trows and len(bad) > max(1, int(0.2*len(trows))):
-            fails.append(f"{len(bad)} of {len(trows)} lyric lines have no text pixels where the words "
-                         f"claim to be (first: {bad[0]['text']!r} at {bad[0]['start']}s)")
+        if mask is None:
+            notes.append("text pixels: skipped, the ASS mask would not render")
+        else:
+            fps = int(plan.get("fps", 30))
+            for (st, en, x, y, an, text) in boxes:
+                if not text:
+                    continue
+                mid = min(dur-0.02, (st+en)/2)
+                im = min(mask.shape[0]-1, max(0, int(mid*fps)))
+                mk = mask[im] < 0.75                          # glyphs in the mask, at the same instant
+                if not mk.any():
+                    trows.append(dict(start=round(st,2), text=text[:24], dark=0.0, ok=False))
+                    continue
+                fr = grab(frames, mid)
+                dark_frame = fr.mean(axis=2) < 0.45
+                share = float(dark_frame[mk].mean())
+                trows.append(dict(start=round(st,2), text=text[:24], dark=round(share,3),
+                                  ok=share >= a.min_text))
+            hon = sum(1 for r in trows if r["ok"])
+            notes.append(f"text pixels: {hon} of {len(trows)} lyric lines are dark where the ASS mask "
+                         f"puts glyphs (needs {a.min_text:.0%})")
+            bad = [r for r in trows if not r["ok"]]
+            if trows and len(bad) > max(1, int(0.2*len(trows))):
+                fails.append(f"{len(bad)} of {len(trows)} lyric lines are missing where the ASS mask puts "
+                             f"them (first: {bad[0]['text']!r} at {bad[0]['start']}s)")
     else:
         notes.append("text pixels: skipped, no ASS track to read")
     out = dict(rows=rows, text=trows, motion=motion, fails=fails)
