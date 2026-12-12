@@ -461,3 +461,14 @@ box can be looked at:
 So the boxes are not applied to the tracked plan yet: one method verified on one panel and wrong on another
 is not a measurement to ship. What is needed is a head detector - the head is the top of a figure, not the
 densest cell of a frame - and then the same visual proof, panel by panel, before any box goes in.
+
+### The caption that collided with a cloud, and the zone that fixed it
+
+With the face boxes corrected, `zone_ink` failed line 10 on `p13_wide` for a different reason: ink 0.34
+against the 0.28 bar, the caption box (x 0.28-0.72, y 0.09-0.34) clipping the cloud's outline, and
+`plan_repair` could not move it ("no free panel hosts it, best free 0.685"). The panel has a clear left side
+and the cloud sits top right, so the fix was the plan's declared zone for that panel: `tc` -> `tl`. Both
+panels of the split pair now carry the line in the top left, clear of the cloud and clear of the figures,
+checked by eye on the rendered frames at 13.75 s and 14.20 s. zone_ink is 44 of 44 again.
+
+Nine panels still carry unverified declared face boxes; see BACKLOG.md.

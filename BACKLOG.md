@@ -43,3 +43,13 @@ Which means any future work on fast cuts under the vocal has to extend the DENSE
 one: the gappy fixture's fast hits are lyric-less gap fillers, so it cannot show a caption running across a
 cut at all. If the new capability is proven on the accented fixture instead, the only fixture that could
 demonstrate it is the one that is red by design, and the proof would not exist.
+
+## Nine panels still carry unverified declared face boxes
+
+Four panels were corrected by hand and each was drawn over the frame and looked at before it went in
+(p8_wall, p13_wide, p4_eyes, p12_eye). The other nine are as the redraw left them and nobody has checked them
+against the art. `tools/face_boxes.py` exists to derive them and is not shippable: it takes the figures' dark
+mass, which is right on close shots and wrong on wide ones - on p13_wide the road out-masses the hair, so the
+box starts at the knees and leaves the heads out. A head is the top of a figure, not the densest cell of a
+frame. What it needs is a head detector, then the same draw-and-look proof panel by panel. Until then the
+nine are unverified, and that is stated rather than assumed.
