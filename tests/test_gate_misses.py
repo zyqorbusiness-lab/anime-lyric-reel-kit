@@ -1,0 +1,77 @@
+"""Bad reels the court's mutation battery showed the gates still let through.
+
+Each test builds one bad reel (or the plan that describes it) and asserts the gate rejects it.
+Where the gate currently passes it, the test is marked xfail with the miss named, so the gap is
+recorded in the suite and flips to XPASS the moment a gate starts catching it. Nothing here is a
+new threshold: these are controls on behaviour that already claims to be gated.
+"""
+import json, os, subprocess, sys
+
+import pytest
+
+from kit import ROOT, run_tool, write_plan  # noqa: F401
+
+PY = sys.executable
+TOOLS = os.path.join(ROOT, "tools")
+
+
+def _plan_with(plan_path, tmp_path, **changes):
+    plan = json.load(open(plan_path))
+    plan.update(changes)
+    out = str(tmp_path / "bad_plan.json")
+    json.dump(plan, open(out, "w"), indent=1)
+    return out, plan
+
+
+@pytest.mark.xfail(reason="an unknown zone name records as 'no zone declared' and disables the "
+                          "zone check on that shot; integration is fixing the tool side",
+                   strict=False)
+def test_an_invalid_zone_name_is_not_silently_no_zone(plan_take, media, tmp_path):
+    plan, _ = _plan_with(plan_take, tmp_path)
+    p = json.load(open(plan))
+    p["shots"][3]["text_zone"] = "zz"
+    bad = str(tmp_path / "zz.json"); json.dump(p, open(bad, "w"), indent=1)
+    r = run_tool("check_zones.py", bad, "--lyrics", media.lines_take_path)
+    assert r.returncode != 0, "zone 'zz' was accepted as if no zone had been declared"
+    assert "zz" in (r.stdout + r.stderr)
+
+
+def test_a_lyric_line_running_past_its_shot_end_is_caught(plan_take, media, tmp_path):
+    """The committed example-05 plan did exactly this: 16.96 s of shots, a line ending at 17.44 s."""
+    rows = [(0.0, 0.6, "one"), (0.6, 1.2, "two")]
+    lyr = str(tmp_path / "short.txt")
+    open(lyr, "w").write("".join(f"{s}|{e}|{t}|\n" for s, e, t in rows))
+    p = json.load(open(plan_take))
+    plan = str(tmp_path / "short_plan.json")
+    json.dump(dict(p, shots=[dict(p["shots"][0], dur=0.9)], lyrics=dict(p["lyrics"], file=lyr)),
+              open(plan, "w"), indent=1)
+    r = subprocess.run([PY, os.path.join(TOOLS, "timeline_check.py"), plan],
+                       capture_output=True, text=True)
+    assert r.returncode != 0, r.stdout + r.stderr
+    assert "fall outside" in r.stdout
+
+
+def test_the_committed_plan_fails_the_timeline_gate(media):
+    """The real bug the court found by hand, pinned so it cannot come back."""
+    r = subprocess.run([PY, os.path.join(TOOLS, "timeline_check.py"),
+                        os.path.join(ROOT, "examples", "example-05", "plan.json")],
+                       capture_output=True, text=True)
+    assert r.returncode != 0, r.stdout
+    assert "1 of 13 lyric lines" in r.stdout
+    assert "16.96" in r.stdout and "17.44" in r.stdout
+
+
+@pytest.mark.xfail(reason="picture_gate treats text as one global track, so a reel with the ASS "
+                          "stripped entirely still passes; recorded as a known miss",
+                   strict=False)
+def test_a_reel_with_no_ass_at_all_does_not_pass(media, tmp_path):
+    from fixtures_media import make_flat_panel
+    img = str(tmp_path / "flat.jpg"); make_flat_panel(img, w=640, h=360)
+    plan = write_plan(str(tmp_path / "p.json"),
+                      [dict(image=img, dur=1.0, move="push", zoom=0.05, text_zone="ml")],
+                      audio=media.song_take, ass=str(tmp_path / "none.ass"))
+    out = str(tmp_path / "noass.mp4")
+    a = run_tool("assemble.py", plan, "--out", out)
+    assert a.returncode == 0, a.stdout + a.stderr
+    r = run_tool("picture_gate.py", out, "--plan", plan, "--ass", "")
+    assert r.returncode != 0, "a reel with no text track passed the picture gate"

@@ -73,7 +73,8 @@ def plan_take(tmp_path_factory, media):
         shots.append(dict(image=img, dur=media.durs_take[i], move="push", zoom=0.07, text_zone="ml"))
     plan = str(d / "plan.json")
     write_plan(plan, shots, audio=media.song_take, ass=str(d / "lyrics.ass"),
-               lyrics=dict(file=str(d / "lyrics.txt"), audio_sha256="PENDING", title="fixture"))
+               lyrics=dict(file=media.lines_take_path, audio_sha256="PENDING", title="fixture"),
+               fixture=True)
     return plan
 
 
