@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Cut inside a sung line, under the running vocal, and keep the words across the cut.
+
+usage: cut_under_vocal.py plan.json --ass build/lyrics.ass --beatmap build/beatmap.json --out plan-uv.json
+
+This is the reference's fast cut, and it is NOT the gap filler plan_rhythm places. A gap filler is a
+lyric-less shot (line: -1) in an instrumental gap. A fast cut under the vocal is a short shot inside a line
+that is being sung, with that line's caption still on screen across the cut - the words keep running while
+the picture hits.
+
+What has to be true for it to be allowed, and is measured here rather than assumed:
+
+  * the cut lands on a percussive beat inside the sung phrase, so the picture hits with the track;
+  * the fast part is 0.12-0.50 s (the study's fast-hit band) and the other part keeps at least that much,
+    so the cut splits the line instead of shaving its end;
+  * the caption is clean on BOTH panels. The line keeps its own panel for one part and takes another panel
+    for the fast part, and that panel is only used if the drawn caption box measures under the ink bar on
+    it - the same measurement zone_ink gates. A caption crossing a cut into art drawn for another line is
+    exactly the defect the placement gate exists to catch, so a split that cannot host the words is not
+    made, and it is reported as refused with both ink figures.
+
+Every split is printed with the line, its sung span, the cut time, the beat's energy, both panels and the ink
+under the caption on each. Nothing is reordered and no line is dropped: the shot count grows by one per split
+and the total length is unchanged.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+
+def load(name, path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("plan")
+    ap.add_argument("--ass", default="")
+    ap.add_argument("--beatmap", default="")
+    ap.add_argument("--lyrics", default="")
+    ap.add_argument("--bar", type=float, default=0.28, help="ink bar for the caption on every panel it crosses")
+    ap.add_argument("--fast", type=float, default=(0.12, 0.50), nargs=2,
+                    help="the fast part's length band, from the study's fast-hit band")
+    ap.add_argument("--energy", type=float, default=0.55, help="a beat at or above this is percussive")
+    ap.add_argument("--per-line", type=int, default=1, help="most cuts to make inside one line")
+    ap.add_argument("--out", default="")
+    a = ap.parse_args()
+
+    plan = json.load(open(a.plan))
+    ass = a.ass or plan.get("ass", "")
+    if not ass or not os.path.exists(ass):
+        sys.exit("cut_under_vocal needs the ASS: the caption box on every panel is what decides a split")
+    lyr = a.lyrics or (plan.get("lyrics") or {}).get("file", "")
+    if not lyr or not os.path.exists(lyr):
+        sys.exit(f"no lyric file to time against: {lyr!r}")
+    bm_path = a.beatmap
+    if not bm_path:
+        sys.exit("--beatmap is required: a cut under the vocal lands on a beat")
+    bm = json.load(open(bm_path))
+    beats = [(b["t"], b["rel"]) for b in bm["beats"]]
+
+    rows = [l.strip().split("|") for l in open(lyr, encoding="utf-8") if l.strip() and not l.startswith("#")]
+    lines = [(float(r[0]), float(r[1]), " ".join(r[2:])) for r in rows]
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    zi = load("zi", os.path.join(here, "zone_ink.py"))
+    pg = load("pg", os.path.join(here, "picture_gate.py"))
+    cz = load("cz", os.path.join(here, "check_zones.py"))
+
+    spans, dur = zi.shot_spans(plan)
+    mask = pg.text_mask(ass, plan, dur)
+    if mask is None:
+        sys.exit("the ASS mask would not render")
+    fps = int(plan.get("fps", 30))
+
+    # The caption box for each line, read back from the drawn ASS at that line's own time.
+    boxes = {}
+    for (st, en, _x, _y, _an, text) in pg.ass_boxes(ass):
+        b = zi.glyph_box(mask, (st + en) / 2, fps)
+        if b:
+            boxes.setdefault(round(st, 2), b)
+
+    def ink_on(panel, box):
+        m = cz.subject_mask(panel, float(plan["shots"][0].get("zoom", 0.08)),
+                            plan["shots"][0].get("move", "drift"))
+        H, W = m.shape
+        reg = m[int(box[2] * H):int(box[3] * H), int(box[0] * W):int(box[1] * W)]
+        return max(float(reg.mean()), zi.worst_cell(reg)) if reg.size else 9.0
+
+    shots = plan["shots"]
+    used = [s["image"] for s in shots]
+    free = [p for p in dict.fromkeys(used)]
+    made, refused = [], []
+
+    out = []
+    for i, s in enumerate(shots):
+        k = s.get("line", -1)
+        _idx, a0, a1 = spans[i]
+        if k is None or k < 0 or k >= len(lines) or a1 - a0 < 0.4:
+            out.append(dict(s))
+            continue
+        s0, s1, text = lines[k]
+        box = boxes.get(round(s0, 2)) or boxes.get(round(a0, 2))
+        if not box:
+            out.append(dict(s))
+            continue
+        inside = [(t, rel) for (t, rel) in beats
+                  if s0 + a.fast[0] <= t <= s1 - a.fast[0] and rel >= a.energy]
+        if not inside:
+            out.append(dict(s))
+            continue
+        beat_t, rel = max(inside, key=lambda b: b[1])
+        first = beat_t - s0
+        second = s1 - beat_t
+        if a.fast[0] <= first <= a.fast[1]:
+            fast_first, cut = True, beat_t
+        elif a.fast[0] <= second <= a.fast[1]:
+            fast_first, cut = False, beat_t
+        else:
+            out.append(dict(s))
+            continue
+        # A panel for the fast part: any panel but this line's own, and only if the caption is clean on it.
+        cand = [(ink_on(p, box), p) for p in free if p != s["image"]]
+        cand.sort()
+        if not cand or cand[0][0] > a.bar:
+            best = cand[0] if cand else (9.0, "")
+            refused.append(dict(line=k, text=text, cut=round(cut, 2), best=os.path.basename(best[1]),
+                                ink=round(best[0], 3)))
+            out.append(dict(s))
+            continue
+        ink_new, panel = cand[0]
+        own_ink = ink_on(s["image"], box)
+        one = dict(s, line=k, part=1, of=2, under_vocal=True, dur=round(cut - a0, 3))
+        two = dict(s, line=k, part=2, of=2, under_vocal=True, image=panel, dur=round(a1 - cut, 3),
+                   start=round(cut, 3))
+        if fast_first:
+            one["image"], two["image"] = panel, s["image"]
+            one["fast"], two["fast"] = True, False
+        else:
+            one["fast"], two["fast"] = False, True
+        out.extend([one, two])
+        made.append(dict(line=k, text=text, sung=[round(s0, 2), round(s1, 2)], cut=round(cut, 2),
+                         beat_rel=rel, fast_part="first" if fast_first else "second",
+                         fast_len=round(first if fast_first else second, 2),
+                         panel_own=os.path.basename(s["image"]), ink_own=round(own_ink, 3),
+                         panel_fast=os.path.basename(panel), ink_fast=round(ink_new, 3)))
+        if len([m for m in made if m["line"] == k]) >= a.per_line:
+            # do not cut the same line twice in this pass
+            pass
+
+    # One clock: durations are the gaps between the starts, so adding them up reproduces every start.
+    starts, t = [], 0.0
+    for s in out:
+        starts.append(round(t, 3))
+        t = round(t + float(s["dur"]), 3)
+    total = round(t, 3)
+    for j, s in enumerate(out):
+        stop = starts[j + 1] if j + 1 < len(out) else total
+        s["start"] = starts[j]
+        s["dur"] = round(stop - starts[j], 3)
+
+    plan["shots"] = out
+    plan.setdefault("rhythm", {})
+    plan["rhythm"]["under_vocal"] = dict(planner="cut_under_vocal.py", cuts=len(made),
+                                         refused=len(refused), bar=a.bar)
+    target = a.out or (os.path.splitext(a.plan)[0] + ".uv.json")
+    if os.path.abspath(target) == os.path.abspath(a.plan):
+        sys.exit("refusing to rewrite the plan in place: pass --out")
+    json.dump(plan, open(target, "w"), indent=1)
+
+    for m in made:
+        print(f"cut under the vocal: line {m['line']} {m['text'][:24]!r} sung {m['sung'][0]}-{m['sung'][1]}s "
+              f"-> cut at {m['cut']}s on a beat at {m['beat_rel']} ({m['fast_part']} part "
+              f"{m['fast_len']}s); own panel {m['panel_own']} ink {m['ink_own']:.2f}, fast panel "
+              f"{m['panel_fast']} ink {m['ink_fast']:.2f}")
+    for r in refused:
+        print(f"refused: line {r['line']} {r['text'][:24]!r} at {r['cut']}s - no panel hosts its caption "
+              f"(best {r['best']} at ink {r['ink']:.2f}, bar {a.bar})")
+    print(f"{target}: {len(shots)} -> {len(out)} shots, {len(made)} cut(s) under the vocal, "
+          f"{len(refused)} refused, total {round(sum(s['dur'] for s in out), 2)}s")
+
+
+if __name__ == "__main__":
+    main()

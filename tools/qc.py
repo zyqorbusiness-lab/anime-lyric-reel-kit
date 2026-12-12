@@ -52,12 +52,19 @@ def main():
         # up to 15.9 s, so when the study is present the gate uses ITS rails and the shape is checked by
         # rhythm_gate.py (median and fast-hit share) instead of a single band.
         lo_d, hi_d = 0.5, 2.6
+        med_lo, med_hi = 1.1, 1.9
         rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "references", "rhythm.json")
         if os.path.exists(rp):
             try:
                 _r = json.load(open(rp))["shot_len"]
                 lo_d = max(0.12, float(_r["min"]))
                 hi_d = min(16.0, max(2.6, float(_r["max"])))
+                # The median band comes from the same study as everything else: 0.8-1.6 around a measured
+                # median of 0.97. The 1.1-1.9 band here was from an older pass over 120 cut intervals and
+                # contradicted rhythm.json, which is the authority the rest of the gates read. A plan whose
+                # median is the study's own 0.97 was failing a gate for being right.
+                _mg = _r.get("median_gate") or [med_lo, med_hi]
+                med_lo, med_hi = float(_mg[0]), float(_mg[1])
             except Exception:
                 pass
         for i,s in enumerate(plan["shots"]):
@@ -70,7 +77,7 @@ def main():
         if durs:
             med=durs[len(durs)//2]
             notes.append(f"shot median {med}s over {len(durs)} shots")
-            if not (1.1<=med<=1.9): fails.append(f"median shot {med}s outside 1.1-1.9s")
+            if not (med_lo<=med<=med_hi): fails.append(f"median shot {med}s outside {med_lo}-{med_hi}s")
         if plan.get("ass") and not any("text" in s for s in plan["shots"]):
             notes.append("text is a global ASS track (ok)")
     # ---- lyric gate: the words must belong to this track and sit on the vocal ----
@@ -133,12 +140,23 @@ def main():
                 spans=[]; t0=0.0
                 for sh in plan["shots"]:
                     spans.append((t0, t0+sh["dur"])); t0+=sh["dur"]
+                # A line sits inside one shot, or - when the picture cuts inside the sung phrase - inside
+                # the consecutive run of shots that name it. Either way the caption must not outlast the
+                # panels drawn for it.
+                named={}
+                for k,sh in enumerate(plan["shots"]):
+                    li=sh.get("line",-1)
+                    if li is not None and li>=0: named.setdefault(li,[]).append(k)
                 for i,r in enumerate(rows):
                     s0_,s1_=float(r[0]),float(r[1])
-                    if not any(s0_>=a-0.001 and s1_<=b+0.001 for a,b in spans):
-                        near=min(spans,key=lambda ab: abs(ab[0]-s0_)) if spans else (0.0,0.0)
-                        fails.append(f"lyric line {i} ({s0_}-{s1_}s) does not sit inside one shot "
-                                     f"(nearest {near[0]:.2f}-{near[1]:.2f}s) - its caption runs over a cut")
+                    if any(s0_>=a-0.001 and s1_<=b+0.001 for a,b in spans): continue
+                    idx=named.get(i,[])
+                    if idx and all(idx[j+1]==idx[j]+1 for j in range(len(idx)-1)) \
+                       and s0_>=spans[idx[0]][0]-0.001 and s1_<=spans[idx[-1]][1]+0.001:
+                        continue
+                    near=min(spans,key=lambda ab: abs(ab[0]-s0_)) if spans else (0.0,0.0)
+                    fails.append(f"lyric line {i} ({s0_}-{s1_}s) does not sit inside the shot(s) drawn for it "
+                                 f"(nearest {near[0]:.2f}-{near[1]:.2f}s) - its caption runs over a cut")
                 # C2: nothing may print past the end of the video
                 vid_end=dur
                 last=max(float(r[1]) for r in rows) if rows else 0

@@ -49,6 +49,20 @@ class Frames:
 def grab(frames, t):
     return frames.at(t)
 
+
+def caption_box(mask, t, fps, pad=0.01):
+    """Normalized box of the drawn glyphs at time t, read from the ASS mask the renderer itself obeys."""
+    if mask is None:
+        return None
+    im = int(min(mask.shape[0] - 1, max(0, round(t * fps))))
+    m = mask[im] < 0.75
+    if not m.any():
+        return None
+    ys, xs = m.nonzero()
+    H, W = m.shape
+    return (max(0.0, xs.min() / W - pad), min(1.0, (xs.max() + 1) / W + pad),
+            max(0.0, ys.min() / H - pad), min(1.0, (ys.max() + 1) / H + pad))
+
 def edges(img):
     """Edge energy, blurred: the subject mask this style is made of. Flat fill -> nothing."""
     g = np.asarray(Image.fromarray((img*255).astype(np.uint8)).convert("L")
@@ -155,14 +169,44 @@ def main():
             fails.append(f"shot {i}: panel missing: {img}")
             feats.append(None); continue
         feats.append(edges(panel_frame(img, 1.0 + float(s.get("zoom", 0.08)))))
+    _mask = None
+    if a.ass and os.path.exists(a.ass):
+        try:
+            _mask = text_mask(a.ass, plan, dur)
+        except Exception:
+            _mask = None
+    _fps = int(plan.get("fps", 30))
     t = 0.0
     motion = []
     for i, s in enumerate(shots):
-        mid = t + float(s["dur"])/2
+        # Sample where the camera has settled, not at the midpoint. The reference crop is the panel at the
+        # shot's maximum zoom, and a ramp move reaches that zoom at the END of the shot - so on a 0.2s fast
+        # cut the midpoint frame is still mid-ramp and scores badly against it, which read as "this shot does
+        # not show its panel". 80% of the shot is past the ramp and still clear of the next cut.
+        mid = t + float(s["dur"]) * 0.8
         f = grab(frames, mid)
         ef = edges(f)
-        own = ncc(ef, feats[i]) if feats[i] is not None else 0.0
-        others = [(j, ncc(ef, feats[j])) for j in range(len(shots)) if j != i and feats[j] is not None]
+        ref = feats[i]
+        # The panel match is about the PICTURE. Mask the drawn glyphs out of both sides: on a panel whose top
+        # is bare paper a big hero line carries more edge energy than the art does, which dragged an honest
+        # frame to 0.14. Masking also stops the words from making a wrong panel look right.
+        cb = caption_box(_mask, mid, _fps) if _mask is not None else None
+        if cb is not None and ref is not None:
+            x0, x1, y0, y1 = cb
+            Hh, Ww = ef.shape
+            ef = ef.copy(); ref = ref.copy()
+            ef[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
+            ref[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
+        own = ncc(ef, ref) if ref is not None else 0.0
+        others = []
+        for j in range(len(shots)):
+            if j == i or feats[j] is None:
+                continue
+            rj = feats[j]
+            if cb is not None:
+                rj = rj.copy()
+                rj[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
+            others.append((j, ncc(ef, rj)))
         best_j, best = max(others, key=lambda x: x[1]) if others else (-1, -1.0)
         # Panels of the same two characters legitimately score alike, so the test is asymmetric:
         # the frame must match its own panel well enough, and no other panel may beat that by a

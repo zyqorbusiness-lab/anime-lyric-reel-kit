@@ -36,3 +36,10 @@ put a fast hit without cutting a sung phrase and drawing its caption across two 
 reaches the band's shape (33% of shots under 0.7 s) but its fast hits are 0.30 s lyric-less fillers in
 instrumental gaps, while a reference fast hit is a cut under a continuous vocal with the words running across
 it. Fast cuts under a running vocal are the next thing to build; neither fixture demonstrates them.
+
+## The dense fixture is the only place a caption sits under a running vocal
+
+Which means any future work on fast cuts under the vocal has to extend the DENSE fixture, not the accented
+one: the gappy fixture's fast hits are lyric-less gap fillers, so it cannot show a caption running across a
+cut at all. If the new capability is proven on the accented fixture instead, the only fixture that could
+demonstrate it is the one that is red by design, and the proof would not exist.

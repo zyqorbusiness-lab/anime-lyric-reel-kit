@@ -85,16 +85,27 @@ def validate(plan, lyrics_path="", base_dir=""):
         for s in shots:
             spans.append((t, t + float(s.get("dur") or 0.0)))
             t += float(s.get("dur") or 0.0)
+        # A line may be carried by more than one shot when the picture cuts INSIDE the sung phrase - the
+        # reference's fast cut under a running vocal. Then the caption crosses the cut on purpose, and what
+        # has to hold is that the shots carrying the line are consecutive and together cover its sung span.
+        # zone_ink is the gate that decides whether every panel it crosses can host the words.
+        by_line = {}
         for i, s in enumerate(shots):
             k = s.get("line", -1)
             if k is None or k < 0 or k >= len(lines):
                 continue
+            by_line.setdefault(k, []).append(i)
+        for k, idx in sorted(by_line.items()):
             s0, s1, text = lines[k]
-            a0, a1 = spans[i]
-            if s0 < a0 - 0.02 or s1 > a1 + 0.02:
-                fails.append(f"shot {i} carries line {k} ({text!r}, sung {s0:.2f}-{s1:.2f}s) but is on "
-                             f"screen {a0:.2f}-{a1:.2f}s: the caption would run over the cut into the "
-                             f"next panel, which was composed for another line")
+            a0, a1 = spans[idx[0]][0], spans[idx[-1]][1]
+            gap = any(idx[j + 1] != idx[j] + 1 for j in range(len(idx) - 1))
+            if gap:
+                fails.append(f"line {k} ({text!r}) is carried by shots {idx}, which are not consecutive")
+            elif s0 < a0 - 0.02 or s1 > a1 + 0.02:
+                where = (f"shot {idx[0]}" if len(idx) == 1 else f"shots {idx[0]}-{idx[-1]}")
+                fails.append(f"{where} carries line {k} ({text!r}, sung {s0:.2f}-{s1:.2f}s) but is on "
+                             f"screen {a0:.2f}-{a1:.2f}s: the caption would run past the last panel drawn "
+                             f"for it")
     return fails
 
 

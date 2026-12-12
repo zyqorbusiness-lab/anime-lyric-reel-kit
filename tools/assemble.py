@@ -19,7 +19,13 @@ MOVES={"drift":"z='min({zmax},1+{amt}*on/{frames})'",
        "push":"z='min({zmax},1+{amt}*on/{frames})'"}
 
 def shot_clip(s,i,td):
-    w,h,fps=td["w"],td["h"],td["fps"]; frames=max(1,int(round(s["dur"]*fps)))
+    w,h,fps=td["w"],td["h"],td["fps"]
+    # Frames, not seconds. Rounding each shot's length to whole frames on its own let the video drift from
+    # the plan by up to half a frame per shot - 0.3s over a 22-shot reel - so a gate probing the plan's own
+    # time could land on a cut. The caller hands in the frame count computed from cumulative boundaries, so
+    # frame N of the video is the frame the plan says it is.
+    frames=int(s.get("_frames") or max(1,int(round(s["dur"]*fps))))
+    dur_exact=frames/float(fps)
     zmax=1.0+float(s.get("zoom",0.08)); amt=zmax-1.0
     mv=s.get("move","in")
     if mv=="pan_l":
@@ -50,7 +56,7 @@ def shot_clip(s,i,td):
     out=os.path.join(td["tmp"],f"c{i:02d}.mp4")
     enc=["-c:v","libx264","-preset","veryfast","-crf","17","-pix_fmt","yuv420p","-r",str(fps)]
     run(["ffmpeg","-v","error","-y","-loop","1","-framerate",str(fps),"-i",s["image"],
-         "-t",f"{s['dur']:.3f}","-vf",vf]+enc+[out])
+         "-t",f"{dur_exact:.6f}","-vf",vf]+enc+[out])
     if s.get("entry")=="smear":
         # A real whip-pan is a SMEAR, not a slide: 3 frames panned hard with a horizontal blur, then the
         # shot proper starts. boxblur has no timeline support, so the head is built as its own clip and
@@ -73,7 +79,16 @@ def main():
     ap=argparse.ArgumentParser(); ap.add_argument("plan"); ap.add_argument("--out",default="out/reel.mp4")
     a=ap.parse_args(); plan=json.load(open(a.plan))
     td=dict(w=plan.get("w",1280),h=plan.get("h",720),fps=plan.get("fps",30),tmp=tempfile.mkdtemp())
-    clips=[shot_clip(s,i,td) for i,s in enumerate(plan["shots"])]
+    # Exact frame boundaries: shot i owns the frames between round(start_i*fps) and round(start_{i+1}*fps).
+    fps=td["fps"]; t=0.0; bounds=[]
+    for sh in plan["shots"]:
+        bounds.append(int(round(t*fps))); t+=float(sh.get("dur") or 0.0)
+    bounds.append(int(round(t*fps)))
+    shots=[]
+    for i,sh in enumerate(plan["shots"]):
+        n=max(1,bounds[i+1]-bounds[i])
+        shots.append(dict(sh, _frames=n, dur=n/float(fps)))
+    clips=[shot_clip(s,i,td) for i,s in enumerate(shots)]
     lst=os.path.join(td["tmp"],"list.txt")
     open(lst,"w").write("".join(f"file '{c}'\n" for c in clips))
     joined=os.path.join(td["tmp"],"joined.mp4")

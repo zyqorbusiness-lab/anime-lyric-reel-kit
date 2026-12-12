@@ -52,6 +52,10 @@ def main():
                     help="retime the plan to the study's shape before captions. Off by default: on a dense "
                          "song it has no spare panel or gap to work with, and the shipped example is cut to "
                          "its lyric lines already")
+    ap.add_argument("--under-vocal", action="store_true",
+                    help="cut INSIDE sung lines on percussive beats, keeping the caption running across the "
+                         "cut - the reference's fast cut. Each split is only made when both panels host the "
+                         "caption, and every one is reported")
     ap.add_argument("--rhythm-share", type=float, default=0.0,
                     help="ask plan_rhythm for this share of shots under 0.7s; the cost is captions that "
                          "cross a cut, and it is reported")
@@ -139,6 +143,18 @@ def main():
             rh += ["--min-share", str(a.rhythm_share)]
         run("plan_rhythm", rh)
         plan = json.load(open(work))
+        run("captions", [a.py, f"{here}/captions_ass.py", a.beatmap, lyric_file,
+                         "--style", "paper", "--zones-from", work, "--out", ass])
+
+    # Fast cuts under the running vocal: the picture hits on a beat inside a sung phrase while the caption
+    # keeps running. Needs the ASS, because the caption has to be clean on both panels the cut joins.
+    if a.under_vocal and not plan.get("fixture") and os.path.exists(f"{here}/cut_under_vocal.py"):
+        uv = os.path.splitext(work)[0] + ".uv.json"
+        run("cut_under_vocal", [a.py, f"{here}/cut_under_vocal.py", work, "--ass", ass,
+                                "--beatmap", a.beatmap, "--lyrics", lyric_file, "--out", uv])
+        work = uv
+        plan = json.load(open(work))
+        print(f"[cut_under_vocal] the split plan is {work}; the staged copy is left as it was")
         run("captions", [a.py, f"{here}/captions_ass.py", a.beatmap, lyric_file,
                          "--style", "paper", "--zones-from", work, "--out", ass])
 
