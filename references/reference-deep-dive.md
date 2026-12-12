@@ -321,8 +321,8 @@ sample is small). Written to `references/rhythm.json` by the aggregate step.
 
 | Rule | Band | Source |
 |---|---|---|
-| Shot median | 0.8-1.6 s | measured 0.97 median |
-| Share of shots under 0.7 s | >= 30% | measured 65% under 1.3 s, 23% under 0.5 s |
+| Shot median | 0.51-1.51 s (the reference interquartile range) | measured median 0.97 s |
+| Share of shots under 0.7 s | >= 17.6% (half the measured 35.2%) | the half is deliberate: the cut detector over-splits long smears, so a plan should not be asked to match an inflated share |
 | Longest take allowed | 6 s, with the words changing inside it | measured max 15.9 s in a 3-shot reel |
 | Smear transitions | >= 10% of cuts, 3-7 frames each | measured 21%, median 3 |
 | White flash | <= 2 per reel, 1-3 frames | measured 1 in 148 transitions |
@@ -360,6 +360,17 @@ Before the planner, the gate failed the kit's own worked example twice, and both
   references run 35% of shots under 0.7 s. The example was a slideshow by this study's numbers.
 - **`paper covers 73% of the frame`** - a real difference (references average 45% at 1 fps), but not
   something a pass/fail band can express; see section 7.
+
+A note on two numbers that were wrong in my first message: the fast-hit floor is **17.6%**, not the 30% I
+quoted before deriving it, and the median band is the reference **interquartile range 0.51-1.51 s**, not the
+1.1-1.9 s carried over from the contact-sheet pass (which the references' own 0.97 s median would fail).
+Both are read from `references/rhythm.json`.
+
+`check_zones.py` now verifies **every line that plays over a shot**, so the four lines of a held take are
+each checked against the panel. `plan_rhythm.py --allow-mid-line` can cut inside a phrase: caption timing
+comes from `vocal_align` and does not move, so the voice lock is untouched - what a mid-line cut can break is
+placement, and on example-05 it does: at a 0.85 beat-energy threshold 2 of 20 zones fail, at 0.95 2 of 17
+fail, so it is off by default until panels are drawn with two holes.
 
 After `tools/plan_rhythm.py` the same example runs 5.41, 1.03, 0.33, 1.35, 1.03, 0.32, 1.36, 1.02, 0.33,
 1.35, 1.36, 1.35, 1.30 s - one held take of 5.41 s with four lines changing inside it, three wordless fast
