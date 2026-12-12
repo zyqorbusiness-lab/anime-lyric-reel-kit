@@ -45,8 +45,12 @@ One command runs the whole chain with the gates in the way:
 
 ```
 python3 tools/make_reel.py examples/example-05/plan.json \
-  --lines examples/example-04/lyrics_source.txt --out out/reel.mp4
+  --lines examples/example-04/lyrics_source.txt --under-vocal --out out/reel.mp4
 ```
+`--under-vocal` is not optional decoration: it is the stage that gives the reel the reference's cut rhythm.
+It cuts inside a sung line on a percussive beat and keeps that line's caption running across the cut, and it
+only makes a cut where both panels host the caption's drawn box. Leave it out and every shot is one line long,
+which is the metronome the study says never appears, and `rhythm_gate` fails the reel for having no fast hits.
 Stages: vocal_align (real lines on the real vocal) → beatmap → check_zones → captions → assemble → qc. A
 failure stops the run before anything is rendered, so a wrong line list or a busy text zone costs seconds,
 not a render you then have to inspect. The steps below are what each stage does; use them individually when

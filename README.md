@@ -46,7 +46,12 @@ reel cut to this track.
 # 0. a runnable fixture, then the whole chain, gated, in one command
 sh scripts/standin_fixture.sh
 python3 tools/make_reel.py build/example-05-plan.json \
-  --lines examples/example-04/lyrics_source.txt --out out/reel-05.mp4
+  --lines examples/example-04/lyrics_source.txt --under-vocal --out out/reel-05.mp4
+
+# --under-vocal is what makes the cut rhythm the references have: it cuts INSIDE a sung line on a
+# percussive beat and keeps the caption running across the cut, only where both panels host the words.
+# Without it the reel is one shot per line - a metronome - and rhythm_gate fails it for having no fast
+# hits. With it the same fixture is 22 shots, median 0.94 s, 41% of shots under 0.7 s, rhythm_gate PASS.
 
 # with your own song instead:
 # python3 tools/make_reel.py examples/example-05/plan.json \

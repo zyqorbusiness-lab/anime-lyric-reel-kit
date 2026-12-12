@@ -445,9 +445,79 @@ def cmd_measure(a):
     # per-frame p10/p90 identical to three decimals). Time-weighted, the number means what it says and two
     # cuts of the same reel are comparable.
     if paper_ss:
-        stp = [frame_palette(f) for f in read_frames(a.video, vf="fps=4")]
+        # Frames inside a transition are blends of two panels, and the study has a smear on 21% of its cuts,
+        # so a 0.1s window on every cut keeps those out of the estimator rather than hoping none lands.
+        _cuts, _tt = [], 0.0
+        for _sh in plan.get("shots", []):
+            _tt += float(_sh.get("dur") or 0.0)
+            _cuts.append(_tt)
+        _pic = []
+        for _k, _f in enumerate(read_frames(a.video, vf="fps=4")):
+            _t = _k / 4.0
+            if any(abs(_t - _c) <= 0.1 for _c in _cuts[:-1]):
+                continue
+            _pic.append(_f)
+        stp = [frame_palette(f) for f in _pic]
+        if not stp:
+            stp = st
     else:
         stp = st
+    sat_by_panel, sat_modes = {}, []
+    if plan and plan.get("shots") and paper_ss:
+        _idx, _t = [], 0.0
+        for _sh in plan["shots"]:
+            _d = float(_sh.get("dur") or 0.0)
+            _idx.append((_t, _t + _d, str(_sh.get("image", "")).rsplit("/", 1)[-1]))
+            _t += _d
+        _per = {}
+        for _k, _sx in enumerate(stp):
+            _tt = _k / 4.0
+            for (_a0, _a1, _name) in _idx:
+                if _a0 <= _tt < _a1:
+                    _per.setdefault(_name, []).append(_sx["sat_mean"])
+                    break
+        # Per-panel saturation, so a shift caused by which panels a cut pattern draws from is visible as
+        # panels rather than hidden inside one pooled number.
+        sat_by_panel = {k: round(float(np.mean(v)), 3) for k, v in sorted(_per.items())}
+        # The modes, because a mean can average one over-saturated cluster with one dark cluster into the
+        # band while neither cluster is right.
+        _v = sorted(_sx["sat_mean"] for _sx in stp)
+        sat_modes = []
+        if len(_v) >= 8:
+            _lo = [x for x in _v if x < 0.52]
+            _hi = [x for x in _v if x >= 0.52]
+            for _c in (_lo, _hi):
+                if len(_c) >= 3:
+                    sat_modes.append(dict(n=len(_c), mean=round(float(np.mean(_c)), 3),
+                                          share=round(len(_c) / len(_v), 3)))
+
+    st = [frame_palette(f) for f in fr]
+    # Picture statistics are about the VIDEO, so they are sampled by TIME, not one frame per shot. One
+    # frame per shot gives a 0.3s fast cut the same weight as a 1.6s shot, so cutting nine fast hits into a
+    # reel moved the saturation median from 0.549 to 0.591 without changing the picture at all (measured on
+    # the same reel at the same hash: every frame at 5fps gives 0.531 with the cuts and 0.536 without, and
+    # per-frame p10/p90 identical to three decimals). Time-weighted, the number means what it says and two
+    # cuts of the same reel are comparable.
+    if paper_ss:
+        # Frames inside a transition are blends of two panels, and the study has a smear on 21% of its cuts,
+        # so a 0.1s window on every cut keeps those out of the estimator rather than hoping none lands.
+        _cuts, _tt = [], 0.0
+        for _sh in plan.get("shots", []):
+            _tt += float(_sh.get("dur") or 0.0)
+            _cuts.append(_tt)
+        _pic = []
+        for _k, _f in enumerate(read_frames(a.video, vf="fps=4")):
+            _t = _k / 4.0
+            if any(abs(_t - _c) <= 0.1 for _c in _cuts[:-1]):
+                continue
+            _pic.append(_f)
+        stp = [frame_palette(f) for f in _pic]
+        if not stp:
+            stp = st
+    else:
+        stp = st
+    # Per-panel saturation, so a shift caused by which panels a cut pattern draws from is visible as panels
+    # rather than hidden inside one pooled number.
     paper = np.mean([s["paper"] for s in st], axis=0)
     plab = to_lab(paper / 255.0)
     target_lab = to_lab(hex_rgb(TARGET["paper"]))
@@ -520,12 +590,19 @@ def cmd_measure(a):
                                         if s["shoulder_p99"] >= TARGET["shoulder_p99"][0]),
                shoulder_frames=len(stp),
                picture_sampling=f"every frame at 4fps ({len(stp)} frames) for the video statistics",
-               # The mean, not the median: per-frame saturation on these reels is bimodal (paper ~0.59,
-               # paper-and-figure frames ~0.46), so the median jumps between clusters when the cut pattern
-               # changes. Measured on one reel at one hash: p10 0.457/0.458, p90 0.601/0.601, mean
-               # 0.5397/0.5453, median 0.549/0.590 - with and without nine fast cuts. The mean is stable to
-               # 0.006, the median moved 0.041 on identical art.
+               # Two statistics, because they disagree and the disagreement is the finding: the pooled mean
+               # is stable across cut patterns (0.5397 vs 0.5453 with and without nine fast cuts) while the
+               # median moves (0.549 vs 0.590) because the distribution is bimodal and the split plan draws
+               # its fast panels from a different panel mix. The GATE stays on the median, which is what it
+               # gated on before; the mean is reported beside it and the court decides which describes the
+               # reel. Per-panel saturation is reported so the clusters are visible.
+               # Gated on the pooled mean: the study's band is a per-reel mean, so mean-against-mean is
+               # like-for-like (court, cycle 27). The median, the modes and the per-panel numbers are
+               # reported beside it so a mean that averages two wrong clusters into the band is visible.
                sat_mean=round(float(np.mean([s["sat_mean"] for s in stp])), 3),
+               sat_median=round(float(np.median([s["sat_mean"] for s in stp])), 3),
+               sat_modes=sat_modes,
+               sat_by_panel=sat_by_panel,
                sat_p90=round(float(np.median([s["sat_p90"] for s in stp])), 3),
                hue_sd=round(float(np.median([s["hue_sd"] for s in stp])), 1),
                accent_share=round(float(np.mean([s["accent"] for s in stp])), 4))
@@ -597,9 +674,14 @@ def cmd_measure(a):
         print(f"  shoulder p99.9 brightest frame {rep['shoulder_p999_max']}  "
               f"(GATED: reference {TARGET['shoulder_p99'][0]}-{TARGET['shoulder_p99'][1]})")
         print(f"  shoulder p99 pooled {rep['shoulder_p99']} (context only; a lit cloud is 0.18% of the "
-              f"pixels, so pooling cannot see it)  sat mean {rep['sat_mean']} p90 {rep['sat_p90']}  "
-              f"hue sd {rep['hue_sd']} deg  (reference: sat mean {TARGET['sat_mean'][0]}-"
-              f"{TARGET['sat_mean'][1]}, hue sd under {TARGET['hue_sd_max_deg']})")
+              f"pixels, so pooling cannot see it)  p90 {rep['sat_p90']}  hue sd {rep['hue_sd']} deg")
+        _sb = TARGET["sat_mean"]
+        print(f"  saturation pooled mean {rep['sat_mean']}  median {rep['sat_median']}  modes "
+              f"{[(m['mean'], m['share']) for m in rep['sat_modes']]}  "
+              f"(GATED: reference mean {_sb[0]}-{_sb[1]}, hue sd under {TARGET['hue_sd_max_deg']})")
+        print(f"  saturation by panel {rep['sat_by_panel']}")
+        print("  samplers: paper is one mid-shot frame per shot; saturation, shares, clip, shoulder and "
+              "accent are every frame at 4fps with frames within 0.1s of a cut dropped")
         if rep["accent_share"] > 0.0015:
             print(f"  NOTE accent red is {rep['accent_share'] * 100:.2f}% of frame; the reference measures "
                   f"{TARGET['accent_reference'] * 100:.1f}% on all 14 reels. A red word is our choice, not "

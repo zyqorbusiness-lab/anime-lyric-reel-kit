@@ -52,13 +52,21 @@ def main():
         # up to 15.9 s, so when the study is present the gate uses ITS rails and the shape is checked by
         # rhythm_gate.py (median and fast-hit share) instead of a single band.
         lo_d, hi_d = 0.5, 2.6
+        take_cap = 6.0
         med_lo, med_hi = 1.1, 1.9
         rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "references", "rhythm.json")
         if os.path.exists(rp):
             try:
                 _r = json.load(open(rp))["shot_len"]
-                lo_d = max(0.12, float(_r["min"]))
-                hi_d = min(16.0, max(2.6, float(_r["max"])))
+                # The per-shot band is the study's own gate, not its observed maximum. Using max (15.9s) as
+                # the allowed band let a plan with a single 3.0s shot pass - that was the loosening.
+                # Short shots are the study's own fast-hit tail (0.12-0.5 s), so the floor is the study's
+                # minimum, not the 0.5 s band edge: a gate on "every shot 0.5-2.6 s" rejects three of the
+                # fourteen reference reels outright (reference-deep-dive.md). The ceiling is the band's, and
+                # a held take may run to 6 s when the words change inside it.
+                _g = _r.get("gate") or [0.5, 2.6]
+                lo_d, hi_d = max(0.12, float(_r["min"])), float(_g[1])
+                take_cap = 6.0
                 # The median band comes from the same study as everything else: 0.8-1.6 around a measured
                 # median of 0.97. The 1.1-1.9 band here was from an older pass over 120 cut intervals and
                 # contradicted rhythm.json, which is the authority the rest of the gates read. A plan whose
@@ -67,11 +75,31 @@ def main():
                 med_lo, med_hi = float(_mg[0]), float(_mg[1])
             except Exception:
                 pass
+        # A shot longer than the held-take cap is only legitimate when the words change inside it: that is
+        # what makes a take a take. Everything else has to sit inside the cap.
+        _lyr = (plan.get("lyrics") or {}).get("file") or ""
+        _rows = []
+        if _lyr and os.path.exists(_lyr):
+            for _l in open(_lyr, encoding="utf-8"):
+                _l = _l.strip()
+                if _l and not _l.startswith("#"):
+                    _q = _l.split("|")
+                    _rows.append((float(_q[0]), float(_q[1])))
+        _t = 0.0
         for i,s in enumerate(plan["shots"]):
-            # Measured across 120 cut intervals in 14 references: median 1.33 s, 47% under 1.3 s, and
-            # holds up to 6.7 s. A single narrow band would reject a faithful copy, so gate the shape:
-            # every shot inside 0.5-2.6 s and the MEDIAN inside 1.1-1.9 s.
-            if not (lo_d<=s["dur"]<=hi_d): fails.append(f"shot {i} dur {s['dur']}s outside {lo_d}-{hi_d}s")
+            _d = float(s["dur"])
+            if not (lo_d<=_d<=hi_d):
+                inside = sum(1 for (a0,a1) in _rows if a0 >= _t - 0.02 and a1 <= _t + _d + 0.02)
+                if _d <= take_cap and inside >= 2:
+                    notes.append(f"shot {i} is a {_d}s held take with {inside} lines changing inside it "
+                                 f"(cap {take_cap}s, band {lo_d}-{hi_d}s)")
+                elif _d > take_cap:
+                    fails.append(f"shot {i} dur {_d}s is past the {take_cap}s held-take cap")
+                else:
+                    fails.append(f"shot {i} dur {_d}s outside {lo_d}-{hi_d}s and carries {inside} lyric "
+                                 f"line(s): a shot past the band has to be a held take with the words "
+                                 f"changing inside it")
+            _t += _d
             if not s.get("image"): fails.append(f"shot {i} has no image")
         durs=sorted(sh["dur"] for sh in plan["shots"])
         if durs:

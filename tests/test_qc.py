@@ -68,12 +68,17 @@ def test_a_quiet_mix_fails_the_loudness_gate(tmp_path, media, env):
     assert "loudness" in p.stdout and "outside -17..-11" in p.stdout, p.stdout
 
 
-def test_a_shot_longer_than_the_band_fails(tmp_path, media, env):
+def test_a_long_shot_that_is_not_a_held_take_fails(tmp_path, media, env):
+    """A shot past the held-take cap is only legitimate when the words change inside it.
+
+    Asserted as the property, not as a band: this test used to pin "outside 0.5-2.6s", which was the old
+    band's text and said nothing about WHY a long shot is wrong.
+    """
     shots = [dict(image=media.panel, dur=3.0)] + [dict(image=media.panel, dur=1.5) for _ in range(5)]
     plan = _plan(tmp_path, media, fixture=True, shots=shots)
     p = run_tool("qc.py", env["ok"], "--plan", plan)
     assert p.returncode == 1
-    assert "outside 0.5-2.6s" in p.stdout, p.stdout
+    assert "held take with the words changing inside it" in p.stdout, p.stdout
 
 
 def test_a_uniform_slow_plan_fails_the_median_check(tmp_path, media, env):

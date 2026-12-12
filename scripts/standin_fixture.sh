@@ -7,7 +7,7 @@
 # except for the audio, the ASS path and the lyric file. It does not touch any tracked file.
 #
 #   scripts/standin_fixture.sh
-#   python3 tools/make_reel.py build/example-05-plan.json \
+#   python3 tools/make_reel.py build/example-05-plan.json --under-vocal \
 #     --lines examples/example-04/lyrics_source.txt --out out/reel-05.mp4
 #
 # The timing gates then run for real. They prove the machinery, not the song: never ship a reel cut to this
@@ -32,3 +32,9 @@ p["lyrics"] = {"file": "build/lyrics-05.txt", "title": "STAND-IN tone (gates onl
 json.dump(p, open("build/example-05-plan.json", "w"), indent=1)
 print("wrote build/example-05-plan.json -", len(p["shots"]), "shots")
 PY
+
+# The documented run, printed so it is not a secret: --under-vocal is the stage that gives the reel the
+# reference's cut rhythm (cuts inside sung lines, caption running across the cut). Without it this fixture
+# is one shot per line and rhythm_gate fails it for having no fast hits.
+echo "next: python3 tools/make_reel.py build/example-05-plan.json \\"
+echo "        --lines examples/example-04/lyrics_source.txt --under-vocal --out out/reel-05.mp4"

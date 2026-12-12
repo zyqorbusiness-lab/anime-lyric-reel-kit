@@ -28,7 +28,8 @@ def test_a_blank_picture_fails(tmp_path, media, pipeline_take):
     blank = F.make_flat_video(str(tmp_path / "blank.mp4"), 17.4, w=640, h=360)
     p = run_tool("picture_gate.py", blank, "--plan", pipeline_take["plan"])
     assert p.returncode == 1, p.stdout
-    assert "0 of 16 shots show their own panel" in p.stdout
+    # the count follows the fixture's shot list, so assert the property: no shot matches its panel
+    assert "0 of" in p.stdout and "shots show their own panel" in p.stdout, p.stdout
     assert "blank or unrelated frame" in p.stdout, p.stdout
 
 
