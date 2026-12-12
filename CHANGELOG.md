@@ -430,3 +430,34 @@ with no lyric sitting in instrumental gaps, while a reference fast hit is a cut 
 the words running across it. The fixture shows the machinery reaches the band's shape when the track offers
 percussive moments; it does not show the references' fast cutting under a running vocal, which the planner
 cannot do yet.
+
+## The face gate was dead, and turning it on found a stale box
+
+`zone_ink` now checks that a caption's drawn glyph pixels never land inside a declared face box, with the same
+transform the renderer applies. The branch was dead before this: `check_zones` forwards placement to
+`zone_ink`, and its own face cases were skipped as "scoring retired", so nothing has been checking faces at
+all. Ink cannot see a face in this style - the skin is bare paper, so a smooth cheek scores clean - which is
+why the boxes are declared in the first place. The case that proves the branch is load-bearing is
+`tests/test_gates.py::test_zone_ink_fails_a_caption_that_lands_on_a_declared_face`: it passes with the branch
+and fails when the face term is removed from the verdict (checked by removing it).
+
+It found a stale declared box immediately: line 10, "Teri beauty / ka nasha hai" at 13.67s, has 5% of its
+glyph pixels inside `p8_wall`'s declared box `[[0.35, 0.30, 0.45, 0.50]]`. The frame at 13.75s shows the
+caption on clean paper in the top left and the two characters in the bottom right corner, so the box is
+describing a panel that does not exist: it starts at x 0.35, across an empty middle.
+
+**State, stated plainly: the documented run FAILS `zone_ink` on that line until the declared face boxes are
+corrected. Nothing in this repository is green on that path tonight.**
+
+`tools/face_boxes.py` is the re-derivation, and it is not finished. Two methods, both drawing an overlay so a
+box can be looked at:
+- `--method dark` (default) takes the figures' dark mass - hair, skirts, trousers - because edge density
+  finds the scenery too and a box around "everything drawn" covers most of the frame. Verified by eye on
+  `p8_wall`: the box sits on the two characters and the tree, and leaves the caption's half of the frame
+  empty. That is the box the panel needed.
+- It is WRONG on wide shots. On `p13_wide` it starts at y 0.661 and cuts the heads off, because the road's
+  dark texture out-masses the hair; a box that excludes the heads protects the wrong region. Growing the box
+  up through the hot columns did not fix it (the road's columns are the hot ones).
+So the boxes are not applied to the tracked plan yet: one method verified on one panel and wrong on another
+is not a measurement to ship. What is needed is a head detector - the head is the top of a figure, not the
+densest cell of a frame - and then the same visual proof, panel by panel, before any box goes in.
