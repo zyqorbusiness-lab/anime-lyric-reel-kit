@@ -49,6 +49,7 @@ FACES = {
     # optional static cuts of the two variable faces, made by tools/make_weight_cuts.py. Same
     # vertical metrics as their source (instancing does not change them), one family per weight
     # so libass can ask for exactly these glyphs. Absent until the script is run.
+    "Tiro Devanagari Hindi":    dict(file="TiroDevanagariHindi-Regular.ttf", upem=1000, win_asc=1091, win_desc=501),
     "Playfair Display Bold":       dict(file="PlayfairDisplay-Bold.ttf",       upem=1000, win_asc=1159, win_desc=251),
     "Cormorant Garamond SemiBold": dict(file="CormorantGaramond-SemiBold.ttf", upem=1000, win_asc=1097, win_desc=283),
 }

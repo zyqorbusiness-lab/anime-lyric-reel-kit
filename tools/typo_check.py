@@ -220,7 +220,11 @@ def main():
         if not (lo - 0.01 * lo <= em <= hi + 0.01 * hi):
             fails.append(f"{e['start']:.2f}s {tier} {ov['body']!r}: {em:.0f}px em outside "
                          f"the {lo:.0f}-{hi:.0f}px band for a {w}x{h} canvas")
-        if tier == "rest" and not (2 <= abs(tracking) <= 8 * t["scale"] + 0.01):
+        deva = bool(re.search("[\u0900-\u097F]", ov["body"]))
+        if deva and abs(tracking) > 0.01:
+            fails.append(f"{e['start']:.2f}s {tier} {ov['body']!r}: Devanagari must not be tracked "
+                         f"(tracking {tracking:g}) - it pulls matras off their consonants")
+        if tier == "rest" and not deva and not (2 <= abs(tracking) <= 8 * t["scale"] + 0.01):
             fails.append(f"{e['start']:.2f}s rest {ov['body']!r}: tracking {tracking:g} outside 2-8px")
         if tier == "hero" and abs(tracking) > 2:
             fails.append(f"{e['start']:.2f}s hero {ov['body']!r}: tracking {tracking:g} is not tight")
@@ -270,6 +274,17 @@ def main():
         covered = sum(b - a0 for a0, b in merged)
         reel = max(b for _, b in merged) - min(a0 for a0, _ in merged)
         lyr_gaps = [float(lines[k + 1][0]) - float(lines[k][1]) for k in range(len(lines) - 1)]
+        # court rule, track-aware: where the track leaves a real gap (>=400 ms), the text must be
+        # off screen for at least 60% of it. Text that exits with the voice satisfies it; a line
+        # that lingers does not.
+        for k, g in enumerate(lyr_gaps):
+            if g < 0.400:
+                continue
+            ends = [b for a0, b in merged if a0 <= float(lines[k][1]) + 1e-6]
+            off = float(lines[k + 1][0]) - max(ends) if ends else g
+            if off < 0.60 * g:
+                fails.append(f"line {k}: track leaves a {g*1000:.0f} ms gap but the text is off "
+                             f"screen for only {off*1000:.0f} ms of it (needs 60%)")
         notes.append(f"text on screen {covered/reel*100:.0f}% of the reel (references 16-83%, median 52%)")
         if lyr_gaps:
             import statistics as _st
