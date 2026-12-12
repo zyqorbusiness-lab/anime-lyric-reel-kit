@@ -362,3 +362,8 @@ confirms all 13 sit on paper: /downloads/lines-36.jpg.
 
 **What still fails.** The face boxes are hand-labelled, so a new panel needs its own labels before the check
 means anything; there is no automatic face detector in this toolchain (no OpenCV, no paid models).
+## 2026-12-12 - main and branch disagree on two gates
+
+- qc.py black-frame check: main (06e5fd3) runs ffmpeg at -v error, which swallows blackdetect's report, so the check cannot fire. integration reads it at info level (commit e36244d). Verified both ways with a clip carrying 0.5 s of black.
+- check_zones.subject_mask: main crops with eff = max(zoom, ...), which never crops because zoom is a travel fraction (0.07 means 1.07x). integration uses max(1.0 + zoom, ...) at line 25.
+- Reading main and assuming the branch matches cost this lane a cycle twice. Check the commit, not the file name.
