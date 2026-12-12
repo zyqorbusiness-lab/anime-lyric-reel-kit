@@ -48,8 +48,8 @@
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "tr",
-   "entry": "whip",
-   "whip_side": "left"
+   "entry": "smear",
+   "whip_side": "right"
   },
   {
    "image": "examples/example-05/p6_laugh.jpg",
@@ -92,7 +92,7 @@
    "move": "in",
    "zoom": 0.07,
    "text_zone": "tl",
-   "entry": "whip",
+   "entry": "smear",
    "whip_side": "left"
   },
   {

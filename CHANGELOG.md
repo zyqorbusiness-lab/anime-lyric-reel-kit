@@ -281,3 +281,19 @@ line now sits on paper, and the two-line stacks read correctly.
 - "Teri ore dil pheka" on the reach panel sits close to the boy's head - inside the limit, but tight.
 - The gate still cannot read words; timing against this track is proven, lyric correctness is not.
 - The whip is still a slide, not a smear; motion is camera-only.
+
+## Cycle 14 — 2026-12-12
+
+**Changed.** `entry: "smear"` in `assemble.py`: a real whip-pan instead of the slide. Three frames panned hard
+with a horizontal blur (`avgblur=sizeX=40:sizeY=1`), then the untouched shot. ffmpeg's boxblur has no timeline
+support, so the head is rendered as its own three-frame clip and the remainder is appended with `concat -c
+copy` - same codec, exact join, no re-encode of the whole shot. Frame check at 4.20 / 4.24 / 4.30 s shows the
+art smeared and displaced, then sharp by 4.50 s, with the lyric parked and still.
+
+**Test 14 (out/test-32.mp4).** example-05 with smears on shots 5 and 11: 16.63 s, 13 shots, `check_zones`
+0 of 13 busy, GATE: PASS ("13 lines, 13 phrases, covers 18.1s, hash ok"). The 2 fps contact sheet catches the
+two smear frames mid-blur, which is what a three-frame effect looks like when sampled every half second.
+
+**What still fails.**
+- Motion is still camera-only. The smear fixes the transition, not the character animation.
+- The gate cannot read words: timing against this track is proven, lyric correctness is not.

@@ -102,8 +102,10 @@ skin is bare paper, so a face and an empty background are the same colour.
 
 Camera moves are set per shot with `move` in the plan: `drift` (slow push plus a tiny handheld wobble, the
 default), `push` (steady creep in), `in` / `out` (zoom over the shot), `slam` (land from a close crop and
-settle in 4 frames, for a beat that hits), `pan_l`, `none`. `entry: "whip"` slides the frame in from the side
-over 4 frames so a cut reads as a pan; it costs about 6% of the framing, so use it on shots with room.
+settle in 4 frames, for a beat that hits), `pan_l`, `none`. `entry: "smear"` is the real whip-pan: three frames
+panned hard with a horizontal blur, then the shot settles - a cut reads as a fast pan, not a slide. It costs
+about 4% of the framing for three frames only. `entry: "whip"` is the older slide version, kept for
+comparison; prefer `smear`.
 
 Motion is camera only. That is honest to the references, which are stills moved the same way. If you wire an
 image-to-video model in, the composed negative space has to stay still or the words will land on the art.

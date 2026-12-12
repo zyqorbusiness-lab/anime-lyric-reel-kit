@@ -47,9 +47,25 @@ def shot_clip(s,i,td):
     if "halftone" in fx:
         vf+=f",noise=alls=8:allf=t+u"
     out=os.path.join(td["tmp"],f"c{i:02d}.mp4")
+    enc=["-c:v","libx264","-preset","veryfast","-crf","17","-pix_fmt","yuv420p","-r",str(fps)]
     run(["ffmpeg","-v","error","-y","-loop","1","-framerate",str(fps),"-i",s["image"],
-         "-t",f"{s['dur']:.3f}","-vf",vf,"-c:v","libx264","-preset","veryfast","-crf","17",
-         "-pix_fmt","yuv420p","-r",str(fps),out])
+         "-t",f"{s['dur']:.3f}","-vf",vf]+enc+[out])
+    if s.get("entry")=="smear":
+        # A real whip-pan is a SMEAR, not a slide: 3 frames panned hard with a horizontal blur, then the
+        # shot proper starts. boxblur has no timeline support, so the head is built as its own clip and
+        # the untouched remainder is appended - same codec, so concat -c copy is exact.
+        n=3
+        head=os.path.join(td["tmp"],f"h{i:02d}.mp4"); tail=os.path.join(td["tmp"],f"t{i:02d}.mp4")
+        side=s.get("whip_side","right"); sgn="+" if side=="right" else "-"
+        run(["ffmpeg","-v","error","-y","-loop","1","-framerate",str(fps),"-i",s["image"],
+             "-frames:v",str(n),"-vf",
+             f"scale={int(w*1.16)}:{int(h*1.16)},"
+             f"crop={w}:{h}:x='(iw-{w})/2{sgn}(iw-{w})/2*(1-n/{n})':y=(ih-{h})/2,"
+             f"avgblur=sizeX=40:sizeY=1,scale={w}:{h},setsar=1"]+enc+[head])
+        run(["ffmpeg","-v","error","-y","-ss",f"{n/fps:.3f}","-i",out]+enc+[tail])
+        lst=os.path.join(td["tmp"],f"cat{i:02d}.txt")
+        open(lst,"w").write(f"file '{head}'\nfile '{tail}'\n")
+        run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-c","copy",out])
     return out
 
 def main():
