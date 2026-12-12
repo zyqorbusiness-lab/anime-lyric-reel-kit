@@ -1,197 +1,279 @@
 #!/usr/bin/env python3
-"""lyric lines -> styled ASS. usage: captions_ass.py beatmap.json lyrics.txt --out lyrics.ass [--style paper|night] [--w 1280 --h 720]"""
-import sys, json, argparse, random, os
-from PIL import Image, ImageFilter
-STYLES={
- "paper":dict(hero_font="Playfair Display",rest_font="Cormorant Garamond",hero_size=128,rest_size=54,
-              ink="&H00141D2A&",accent="&H002A34B5&",shadow="&H80000000&"),
- "night":dict(hero_font="Playfair Display",rest_font="Cormorant Garamond",hero_size=128,rest_size=54,
-              ink="&H00F0F0F0&",accent="&H002A34B5&",shadow="&H80000000&"),
-}
-# safe-area zones: name -> (x%, y%, alignment). Never within 6% of an edge.
-# ASS numpad alignment: 1/2/3 bottom-left/centre/right, 4/5/6 middle, 7/8/9 top.
-# Right-side zones MUST be 3/6/9 - centring them at x=92% pushes half the line off frame.
-ZONES={
- "tc":(50,9,"an8"), "bc":(50,91,"an2"),
- "tl":(8,11,"an7"), "tr":(92,11,"an9"),
- "bl":(8,89,"an1"), "br":(92,89,"an3"),
- "ml":(8,47,"an4"), "mr":(92,47,"an6"),
-}
-RIGHT=("an9","an3","an6"); LEFT=("an7","an1","an4")
-POS=list(ZONES.values())  # fallback cycle when a line names no zone
-GRID_X=[0.05,0.27,0.49,0.71]; GRID_Y=[0.05,0.36,0.67]; GW,GH=0.24,0.22
+"""lyric lines -> styled ASS.
 
-def _grid_boxes():
-    """Candidate text boxes: 4x3 grid, anchors clamped inside an 8% safe margin."""
-    boxes=[]
-    for gy in GRID_Y:
-        for gx in GRID_X:
-            if gx<0.4:
-                an="an7"; ax=gx
-            elif gx>0.6:
-                an="an8"; ax=min(0.88, gx+GW)
-            else:
-                an="an8"; ax=min(0.88, gx+GW/2)
-            boxes.append(((round(ax*100,1), round(gy*100,1), an), (gx,gy,GW,GH)))
-    return boxes
+usage: captions_ass.py beatmap.json lyrics.txt --out lyrics.ass [--style paper|night]
+       [--w 1280 --h 720] [--zones-from plan.json] [--kinetic pop|word|sweep]
+       [--typography typo.json] [--report]
+
+Sizes are em sizes, not ASS font sizes: typo_metrics.py converts them, because libass scales a
+face so that (winAscent + winDescent) equals Fontsize - a Fontsize of 128 in Playfair Display
+draws 90.8 px of type. Widths come from the real glyph advances plus tracking, not from
+`len(text) * size * 0.52`, and the two tiers are stacked by their ink boxes inside the 8% safe
+area (the old code stacked by a guessed box and gave middle anchors a 34 px gap where bottom
+anchors got 8 px).
+
+The beatmap argument is accepted for CLI compatibility with make_reel.py; the beat grid is not
+used here - the words are already timed to the vocal by vocal_align.py.
+"""
+import sys, json, argparse, random, os
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import typo_metrics as tm          # noqa: E402
+import kinetic_text as kt          # noqa: E402
+from PIL import Image, ImageFilter  # noqa: E402
+
+# The support face is Cormorant Garamond **Light** - that is the family recorded inside the
+# shipped file. Naming it "Cormorant Garamond" made fontconfig fall through to a default sans,
+# so every support line rendered in the one kind of face the style bible forbids.
+#
+# Bold=-1 is a real weight change on that file and a no-op on Playfair: libass synthesises a
+# semi-bold for the Light face (measured: +43% ink on the same line) which is what the bible's
+# "Cormorant Garamond SemiBold" asks for, while PlayfairDisplay.ttf is a variable font whose
+# Regular instance is drawn unchanged (+0.3% ink, i.e. nothing). The hero therefore renders
+# Regular until a real Playfair Bold is shipped - see references/typography.md.
+STYLES = {
+    "paper": dict(hero_font="Playfair Display", rest_font="Cormorant Garamond Light",
+                  hero_bold=-1, rest_bold=-1,
+                  ink="&H00141D2A&", accent="&H002A34B5&", shadow="&H80000000&",
+                  halo="&H0060A8F0&"),
+    "night": dict(hero_font="Playfair Display", rest_font="Cormorant Garamond Light",
+                  hero_bold=-1, rest_bold=-1,
+                  ink="&H00F0F0F0&", accent="&H002A34B5&", shadow="&H80000000&",
+                  halo="&H00000000&"),
+}
+
+DEFAULTS = dict(hero_em=None, rest_em=None, tracking_hero=None, tracking_rest=None,
+                hero_font=None, rest_font=None,
+                kinetic="pop", pop_ms=80, pop_from=94, fade_in=0,
+                word_stagger_ms=55, sweep_ms=140, sweep_steps=4, sweep_first=0.18,
+                accent_every=3, halo_over=0.30, rot_choices=[0, 0, 0, -2, 2, -3, 3],
+                gap=None)
+
+
+def load_cfg(args, plan_path):
+    """Typography settings: CLI defaults <- plan["typography"] <- --typography file."""
+    cfg = dict(DEFAULTS)
+    if plan_path:
+        try:
+            plan = json.load(open(plan_path))
+            cfg.update({k: v for k, v in (plan.get("typography") or {}).items() if k in DEFAULTS})
+        except (OSError, ValueError):
+            pass
+    if args.typography:
+        cfg.update({k: v for k, v in json.load(open(args.typography)).items() if k in DEFAULTS})
+    if args.kinetic:
+        cfg["kinetic"] = args.kinetic
+    if args.fade_in is not None:
+        cfg["fade_in"] = args.fade_in
+    if args.seed is not None:
+        cfg["seed"] = args.seed
+    return cfg
+
 
 def shot_masks(plan_path):
-    """Per shot: (start, end, subject_mask).
+    """Per shot: (start, end, subject_mask, declared_text_zone, face_boxes).
 
-    subject_mask is 1 - paper, where paper is the saturated orange fill. Pale hair, white
-    shirts, skin highlights and eye whites are all near-neutral, so they count as SUBJECT
-    (something the words must not cover) even though they are as bright as paper.
+    subject_mask is line density, not colour: in this style the skin is bare paper, so a face
+    and the background are the same colour and no colour test can keep words off a face. Hair
+    strands, lashes and folds are dense edges; empty paper has almost none.
     The panel is cropped to the framing assemble.py will show before scoring.
     """
     import numpy as np
-    plan=json.load(open(plan_path)); base=os.path.dirname(os.path.abspath(plan_path))
-    t=0.0; out=[]
+    plan = json.load(open(plan_path))
+    base = os.path.dirname(os.path.abspath(plan_path))
+    t = 0.0
+    out = []
     for s in plan["shots"]:
-        img=s["image"]
-        for cand in (img, os.path.join(base,img), os.path.join(base,"..",s["image"])):
-            if os.path.exists(cand): img=cand; break
-        subj=None
+        img = s["image"]
+        for cand in (img, os.path.join(base, img), os.path.join(base, "..", s["image"])):
+            if os.path.exists(cand):
+                img = cand
+                break
+        subj = None
         if os.path.exists(img):
-            im=Image.open(img).convert("RGB")
-            eff=max(1.0+float(s.get("zoom",0.08)), 1.12 if s.get("move")=="drift" else 1.0)
-            if eff>1.001:
-                W0,H0=im.size; cw,ch=int(W0/eff),int(H0/eff)
-                im=im.crop(((W0-cw)//2,(H0-ch)//2,(W0+cw)//2,(H0+ch)//2))
-            im=im.resize((320,180))
-            # Subject = LINE DENSITY, not colour. In this style the skin is left as bare paper, so a
-            # face and the background are the same colour and no colour test can keep words off a face.
-            # Hair strands, lashes and folds are dense edges; empty paper has almost none.
-            g=np.asarray(im.convert("L").filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32)/255.0
-            gy=np.zeros_like(g); gx=np.zeros_like(g)
-            gx[:,1:-1]=np.abs(g[:,2:]-g[:,:-2])*0.5
-            gy[1:-1,:]=np.abs(g[2:,:]-g[:-2,:])*0.5
-            mag=np.hypot(gx,gy)
-            mag[:3,:]=0; mag[-3:,:]=0; mag[:,:3]=0; mag[:,-3:]=0   # panel border is not a subject
-            m8=np.clip(mag*255*4,0,255).astype(np.uint8)
-            mb=np.asarray(Image.fromarray(m8).filter(ImageFilter.GaussianBlur(2)), dtype=np.float32)/255.0
-            ref=np.percentile(mb,95) or 1.0
-            subj=np.clip(mb/(ref*0.6),0.0,1.0)
-        out.append((t, t+s["dur"], subj, s.get("text_zone")))
-        t+=s["dur"]
+            im = Image.open(img).convert("RGB")
+            eff = max(1.0 + float(s.get("zoom", 0.08)), 1.12 if s.get("move") == "drift" else 1.0)
+            if eff > 1.001:
+                W0, H0 = im.size
+                cw, ch = int(W0 / eff), int(H0 / eff)
+                im = im.crop(((W0 - cw) // 2, (H0 - ch) // 2, (W0 + cw) // 2, (H0 + ch) // 2))
+            im = im.resize((320, 180))
+            g = np.asarray(im.convert("L").filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32) / 255.0
+            gy = np.zeros_like(g); gx = np.zeros_like(g)
+            gx[:, 1:-1] = np.abs(g[:, 2:] - g[:, :-2]) * 0.5
+            gy[1:-1, :] = np.abs(g[2:, :] - g[:-2, :]) * 0.5
+            mag = np.hypot(gx, gy)
+            mag[:3, :] = 0; mag[-3:, :] = 0; mag[:, :3] = 0; mag[:, -3:] = 0
+            m8 = np.clip(mag * 255 * 4, 0, 255).astype(np.uint8)
+            mb = np.asarray(Image.fromarray(m8).filter(ImageFilter.GaussianBlur(2)), dtype=np.float32) / 255.0
+            ref = np.percentile(mb, 95) or 1.0
+            subj = np.clip(mb / (ref * 0.6), 0.0, 1.0)
+        out.append((t, t + s["dur"], subj, s.get("text_zone"), s.get("faces") or []))
+        t += s["dur"]
     return out
 
-def _est(text,size):
-    return len(text)*size*0.52
 
-def _fit(text,size,avail):
-    """Shrink until the estimated width fits between the anchor and the frame edge."""
-    e=_est(text,size)
-    return max(18,int(size*(avail/e))) if e>avail else size
-
-def _rect(px,py,an,w,h,bw,bh):
-    """Normalised box the words will actually occupy, for a given anchor."""
-    x=px/100.0; y=py/100.0
-    if an in RIGHT:    x0,x1=x-bw/w,x          # right-aligned: glyphs grow leftwards
-    elif an in LEFT:   x0,x1=x,x+bw/w
-    else:              x0,x1=x-bw/w/2,x+bw/w/2  # centred
-    if an in ("an1","an2","an3"): y0,y1=y-bh/h,y
-    else:                         y0,y1=y,y+bh/h
-    return max(0.0,x0),min(1.0,x1),max(0.0,y0),min(1.0,y1)
-
-def choose_anchor(subj,hero,rest,st,w,h):
-    """Pick the anchor whose REAL text box covers the least subject.
-
-    Scoring the text rectangle rather than a fixed grid cell is what stops a line being
-    cleared into an empty cell while its glyphs still reach across a head.
-    """
-    best=None
-    for name,(px,py,an) in ZONES.items():
-        x=px/100.0*w
-        avail=(x-16) if an in RIGHT else ((w-x-16) if an in LEFT else 2*min(x,w-x)-16)
-        if avail<70: continue
-        hs=_fit(hero,int(st["hero_size"]*min(1.0,10.0/max(4,len(hero)))),avail)
-        rs=_fit(rest,int(st["rest_size"]*min(1.0,22.0/max(6,len(rest)))),avail) if rest else 0
-        bw=max(_est(hero,hs), _est(rest,rs) if rest else 0.0)
-        bh=hs+(rs+18 if rest else 0)
-        x0,x1,y0,y1=_rect(px,py,an,w,h,bw,bh)
-        H,W=subj.shape
-        reg=subj[int(y0*H):max(int(y1*H),int(y0*H)+1), int(x0*W):max(int(x1*W),int(x0*W)+1)]
-        frac=float(reg.mean()) if reg.size else 1.0
-        if best is None or frac<best[5]: best=(px,py,an,hs,rs,frac)
-    return best
-
-def mask_at(masks,t):
-    """-> (subject_mask, declared_text_zone) for the shot covering t."""
+def mask_at(masks, t):
+    """-> (subject_mask, declared_text_zone, faces) for the shot covering t."""
     for row in masks:
-        if row[0]<=t<row[1]: return row[2], (row[3] if len(row)>3 else None)
-    return None, None
+        if row[0] <= t < row[1]:
+            return row[2], row[3], row[4]
+    return None, None, []
+
+
+def ink_under(subj, rect, w, h):
+    """Share of the text box that sits on drawn ink (0 when there is no mask)."""
+    if subj is None:
+        return 0.0
+    H, W = subj.shape
+    x0, y0, x1, y1 = rect
+    c0, c1 = int(x0 / w * W), max(int(x1 / w * W), int(x0 / w * W) + 1)
+    r0, r1 = int(y0 / h * H), max(int(y1 / h * H), int(y0 / h * H) + 1)
+    reg = subj[max(0, r0):min(H, r1), max(0, c0):min(W, c1)]
+    return float(reg.mean()) if reg.size else 1.0
+
+
+union_rect = tm.union_rect
+face_share = tm.face_share
+
+
+def choose_anchor(subj, faces, hero, rest, st, cfg, w, h):
+    """Pick the anchor whose REAL ink box covers the least ink and the least face.
+
+    Scoring the ink rectangle rather than a fixed grid cell is what stops a line being cleared
+    into an empty cell while its glyphs still reach across a head; the face term is the same
+    rule check_zones.py applies, applied while choosing instead of after.
+    """
+    best = None
+    for name in tm.ZONES:
+        geo = tm.layout(name, hero, rest, w, h, cfg, st["hero_font"], st["rest_font"])
+        rect = union_rect(geo)
+        score = ink_under(subj, rect, w, h) + 2.0 * face_share(rect, faces, w, h)
+        if best is None or score < best[0]:
+            best = (score, name)
+    return best[1]
+
 
 def ts(t):
-    h=int(t//3600); m=int(t%3600//60); s=t%60
+    h = int(t // 3600); m = int(t % 3600 // 60); s = t % 60
     return f"{h:d}:{m:02d}:{s:05.2f}"
+
+
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("beatmap"); ap.add_argument("lyrics")
-    ap.add_argument("--out",default="lyrics.ass"); ap.add_argument("--style",default="paper")
-    ap.add_argument("--w",type=int,default=1280); ap.add_argument("--h",type=int,default=720)
-    ap.add_argument("--seed",type=int,default=7)
-    ap.add_argument("--fade-in",type=int,default=0,help="ms of fade-in on each line; 0 puts the word up with the voice")
-    ap.add_argument("--zones-from",default="",help="plan.json: place each line in the emptiest region of its shot")
-    a=ap.parse_args()
-    st=STYLES[a.style]; random.seed(a.seed)
-    lines=[]
-    for ln in open(a.lyrics):
-        ln=ln.strip()
-        if not ln or ln.startswith("#"): continue
-        p=[x.strip() for x in ln.split("|")]
-        if len(p)<4: raise SystemExit("bad line: "+ln)
-        lines.append(dict(start=float(p[0]),end=float(p[1]),hero=p[2],rest=p[3],
-                          zone=p[4] if len(p)>4 and p[4] in ZONES else None))
-    head=f"""[Script Info]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("beatmap")
+    ap.add_argument("lyrics")
+    ap.add_argument("--out", default="lyrics.ass")
+    ap.add_argument("--style", default="paper")
+    ap.add_argument("--w", type=int, default=1280)
+    ap.add_argument("--h", type=int, default=720)
+    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--fade-in", type=int, default=None,
+                    help="ms of fade-in on each line; 0 puts the word up with the voice")
+    ap.add_argument("--zones-from", default="",
+                    help="plan.json: use each shot's declared text_zone, else place the line in the emptiest region")
+    ap.add_argument("--kinetic", default=None, choices=["pop", "word", "sweep"],
+                    help="how a line arrives (default pop)")
+    ap.add_argument("--typography", default="", help="json file of typography settings")
+    ap.add_argument("--fontsdir", default="", help="folder holding the TTFs (default assets/fonts)")
+    ap.add_argument("--report", action="store_true", help="print the numbers for every line")
+    a = ap.parse_args()
+    st = STYLES[a.style]
+    tm.set_fonts_dir(a.fontsdir)
+    cfg = load_cfg(a, a.zones_from)
+    # a plan or --typography file may name its own faces; keep the style's other fields
+    st = dict(st, hero_font=cfg.get("hero_font") or st["hero_font"],
+                  rest_font=cfg.get("rest_font") or st["rest_font"])
+    for fam in (st["hero_font"], st["rest_font"]):
+        if not tm.face(fam)["resolved"]:
+            print(f"WARN font family {fam!r} is not in the kit - falling back to "
+                  f"{tm.face(fam)['family']!r}", file=sys.stderr)
+    seed = cfg.get("seed", a.seed)
+    random.seed(seed)
+    w, h = a.w, a.h
+    tiers = tm.tiers(w, h)
+
+    lines = []
+    for ln in open(a.lyrics, encoding="utf-8"):
+        ln = ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        p = [x.strip() for x in ln.split("|")]
+        if len(p) < 4:
+            raise SystemExit("bad line: " + ln)
+        lines.append(dict(start=float(p[0]), end=float(p[1]), hero=p[2], rest=p[3],
+                          zone=p[4] if len(p) > 4 and p[4] in tm.ZONES else None))
+
+    hero_size = tm.size_of(st["hero_font"], cfg.get("hero_em") or tiers["hero_em"])
+    rest_size = tm.size_of(st["rest_font"], cfg.get("rest_em") or tiers["rest_em"])
+    head = f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: {a.w}
-PlayResY: {a.h}
+PlayResX: {w}
+PlayResY: {h}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Hero,{st['hero_font']},{st['hero_size']},{st['ink']},&H000000FF&,{st['ink']},{st['shadow']},-1,0,0,0,100,100,2,0,1,0,2,5,20,20,20,1
-Style: Rest,{st['rest_font']},{st['rest_size']},{st['ink']},&H000000FF&,{st['ink']},{st['shadow']},-1,0,0,0,100,100,3,0,1,0,1,5,20,20,20,1
-Style: Accent,{st['hero_font']},{st['hero_size']},{st['accent']},&H000000FF&,{st['accent']},{st['shadow']},-1,0,0,0,100,100,2,0,1,0,2,5,20,20,20,1
+Style: Hero,{st['hero_font']},{hero_size},{st['ink']},&H000000FF&,{st['ink']},{st['shadow']},{st['hero_bold']},0,0,0,100,100,0,0,1,0,2,5,20,20,20,1
+Style: Rest,{st['rest_font']},{rest_size},{st['ink']},&H000000FF&,{st['ink']},{st['shadow']},{st['rest_bold']},0,0,0,100,100,4,0,1,0,1,5,20,20,20,1
+Style: Accent,{st['hero_font']},{hero_size},{st['accent']},&H000000FF&,{st['accent']},{st['shadow']},{st['hero_bold']},0,0,0,100,100,0,0,1,0,2,5,20,20,20,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
-    ev=[]
-    masks=shot_masks(a.zones_from) if a.zones_from else None
-    for i,l in enumerate(lines):
-        hero=l["hero"].strip(); rest=l["rest"].strip()
-        frac=0.0
+    masks = shot_masks(a.zones_from) if a.zones_from else None
+    fallback = list(tm.ZONES.values())
+    ev, warns, rows = [], [], []
+    accent_every = int(cfg.get("accent_every") or 0)
+
+    for i, l in enumerate(lines):
+        hero, rest = l["hero"].strip(), l["rest"].strip()
+        subj, declared, faces = mask_at(masks, l["start"]) if masks else (None, None, [])
         if l["zone"]:
-            px,py,an=ZONES[l["zone"]]
+            zone = l["zone"]
+        elif declared in tm.ZONES:
+            zone = declared                      # the panel was DRAWN with this area left empty
         elif masks:
-            subj,declared=mask_at(masks,l["start"])
-            if declared in ZONES:
-                # the panel was DRAWN with this area left empty - trust the composition
-                px,py,an=ZONES[declared]
-            else:
-                got=choose_anchor(subj,hero,rest,st,a.w,a.h) if subj is not None else None
-                if got: px,py,an,_,_,frac=got
-                else:   px,py,an=POS[i%len(POS)]
+            zone = choose_anchor(subj, faces, hero, rest, st, cfg, w, h)
         else:
-            px,py,an=POS[i%len(POS)]
-        x,y=int(a.w*px/100),int(a.h*py/100)
-        rot=random.choice([0,0,0,-2,2,-3,3])
-        # hard shots (words must cross art): halo the glyphs in paper colour so ink stays readable
-        halo="\\bord6\\3c&H0060A8F0&" if frac>0.30 else ""
-        style="Accent" if (i%3==2) else "Hero"
-        avail=(x-16) if an in RIGHT else ((a.w-x-16) if an in LEFT else 2*min(x,a.w-x)-16)
-        hsize=_fit(hero, int(st["hero_size"]*min(1.0, 10.0/max(4,len(hero)))), avail)
-        rsize=_fit(rest, int(st["rest_size"]*min(1.0, 22.0/max(6,len(rest)))), avail) if rest else 0
-        hx,hy=x,y; rx=x
-        if an in ("an1","an2","an3"):
-            # bottom anchors: the hero's bottom edge is y, so the rest line stacks above the hero's TOP
-            ry=y-hsize-8
-        else:
-            ry=y+hsize+8
-        ev.append(f"Dialogue: 1,{ts(l['start'])},{ts(l['end'])},{style},,0,0,0,,{{\\an{an[2:]}\\pos({hx},{hy})\\fad({a.fade_in},20)\\frz{rot}{halo}\\t(0,80,\\fscx100\\fscy100)\\t(0,0,\\fscx94\\fscy94)}}{hero}")
-        if rest:
-            ev.append(f"Dialogue: 1,{ts(l['start']+0.06)},{ts(l['end'])},Rest,,0,0,0,,{{\\an{an[2:]}\\pos({rx},{ry})\\fad({a.fade_in},20)\\frz{rot}{halo}}}{rest}")
-    open(a.out,"w").write(head+"\n".join(ev)+"\n")
+            zone = list(tm.ZONES)[i % len(tm.ZONES)]
+
+        rot_choices = cfg.get("rot_choices") or [0]
+        cfg_line = dict(cfg, rot=random.choice(rot_choices))
+        geo = tm.layout(zone, hero, rest, w, h, cfg_line, st["hero_font"], st["rest_font"],
+                        faces=faces, subj=subj)
+        warns.extend(f"line {i} ({zone}): {m}" for m in geo["warn"])
+
+        rect = union_rect(geo)
+        frac = geo.get("ink_share", ink_under(subj, rect, w, h))
+        # halo: paper-coloured glyph outline when the words must cross art. This used to be
+        # decided from a variable that stayed 0 whenever the zone was declared, so it never fired.
+        halo = ""
+        if frac > float(cfg.get("halo_over", 0.30)):
+            bord = max(2, int(round(0.04 * geo["hero"]["em"])))
+            halo = f"\\bord{bord}\\3c{st['halo']}"
+
+        style = "Accent" if (accent_every and i % accent_every == 2) else "Hero"
+        events = kt.line_events(geo, l["start"], l["end"], style, "Rest", cfg_line)
+        for e in events:
+            p = geo["hero"] if e["style"] in ("Hero", "Accent") else geo["rest"]
+            tags = e["tags"] + f"\\fs{p['size']}\\fsp{p['tracking']:g}" + (halo if halo else "")
+            ev.append(f"Dialogue: 1,{ts(e['start'])},{ts(e['end'])},{e['style']},,0,0,0,,{{{tags}}}{e['text']}")
+        rows.append(dict(line=i, zone=zone, rot=geo["rot"], ink=round(frac, 3),
+                         hero_em=round(geo["hero"]["em"], 1), rest_em=round(geo.get("rest", {}).get("em", 0), 1),
+                         hero_px=geo["hero"]["size"], rest_px=geo.get("rest", {}).get("size", 0),
+                         events=len(events), halo=bool(halo), desc=tm.describe(geo, w, h)))
+
+    open(a.out, "w", encoding="utf-8").write(head + "\n".join(ev) + "\n")
+    if a.report:
+        for r in rows:
+            print(f"line {r['line']:2d} {r['zone']:2s} rot{r['rot']:+g} ink {r['ink']:.2f} "
+                  f"{r['desc']} events {r['events']}{' halo' if r['halo'] else ''}")
+    for m in warns:
+        print("WARN " + m, file=sys.stderr)
     print(f"{a.out}: {len(lines)} lines")
-if __name__=="__main__": main()
+
+
+if __name__ == "__main__":
+    main()
