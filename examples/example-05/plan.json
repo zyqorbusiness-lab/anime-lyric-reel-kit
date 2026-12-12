@@ -246,5 +246,6 @@
    "part": 2,
    "of": 2
   }
- ]
+ ],
+ "audio_master_file": "out/mix.wav"
 }

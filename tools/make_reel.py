@@ -97,12 +97,19 @@ def main():
     # the colour gate: paper on the reference value, ink still dark enough, one paper hue, a real
     # vignette and real grain. qc.py owns timing and loudness; this owns the look (tools/grade.py).
     run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", a.plan])
-    # the audio gate, last: stream format, loudness, peaks, declick and tail, ducking under the voice
+    # the audio gate: stream format, loudness, peaks, declick and tail, ducking under the voice
     aq = [a.py, f"{here}/audio_qc.py", a.out, "--plan", a.plan,
           "--music", mix_out.rsplit(".", 1)[0] + ".music.wav"]
     if plan.get("voice", {}).get("file"):
         aq += ["--voice", plan["voice"]["file"]]
     run("audio_qc", aq)
+    # lane/rhythm: report against the measured bands. Report-only for the first cycle - the paper-share
+    # metric is still being reconciled between two lanes, so it must not block a build yet.
+    rg = [a.py, f"{here}/rhythm_gate.py", a.out, "--plan", a.plan]
+    try:
+        run("rhythm_gate", rg)
+    except SystemExit:
+        print("[rhythm_gate] reported a deviation - see above; not blocking this cycle")
     print(f"\nDONE {a.out}")
 
 if __name__ == "__main__":

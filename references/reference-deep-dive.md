@@ -1,5 +1,11 @@
 # Reference deep dive: 14 reels, measured frame by frame
 
+> **Read this line before you touch type sizes.** Every height in this document is the height of a glyph's
+> INK (its cap height), not a font size. A font size is about **1.35x** its cap height. So the measured hero
+> band of 62-120 px of ink is **85-160 px of type** at 720p, median about 100 px - inside the style bible's
+> 90-170 px, at the bottom of it. Do not shrink type by a third because 72 is less than 90; that comparison
+> is between two different units.
+
 Spec for every lane. This is what the reference set actually does, measured, with the confidence of each
 number stated. Where a number could not be measured it says so instead of guessing.
 
@@ -128,22 +134,33 @@ majority of blocks. **C** (the exit is easy to measure; the vocal offset it is c
 
 ## 5. Character motion and camera
 
-Measured: per-shot motion energy (mean frame-to-frame luma change) and framing growth. Not measured:
-blink rate, hair, cloth, parallax as named events - that needs a region-labelled pass and is still open
-(see §10).
+**What was measured, and how.** Region-labelled rather than face-labelled: the art band is split into top,
+middle and bottom thirds, the frame-to-frame change is measured in each, and the top and bottom strips are
+correlated separately to look for differential movement (parallax). There is no face or eye detector in this
+toolchain, so nothing here claims to have found a blink.
 
 | Fact | Measured | Conf |
 |---|---|---|
-| Motion energy per shot | 0.000-0.058 (mean abs luma change per frame), i.e. every reel is continuously redrawn | A |
-| Shots with no motion at all | present, rare (a held frame is a deliberate beat, not the norm) | A |
-| Framing | most shots grow (push-in) rather than pan; large translations are rare | B |
-| Animation cadence | on 1s, 2s, 4s or 5s depending on the reel - "drawn on twos" is not universal | A |
+| Redraw energy, top third | 0.007-0.032 mean abs luma change per frame | A |
+| Redraw energy, middle third | 0.009-0.042 (the highest third on 13 of 14 reels) | A |
+| Redraw energy, bottom third | 0.009-0.042 | A |
+| Top-vs-bottom differential shift | median 0-2 px; only 2 of 14 reels reach 2 px | A |
+| Animation cadence | repeats every 1, 2, 4 or 5 frames depending on the reel | A |
+| Blink rate | **not measurable** with this toolchain | - |
 
-For the motion lane: the drawing itself moves on almost every frame of every reel, so "a shot that is a
-still image is a failure" is right, and a camera-only move on a static panel is the one thing the set never
-does. How much of the motion is hair/cloth/blink versus body pose change is not in this pass.
+**Three conclusions for the motion and panel-art lanes.**
 
----
+1. **The frame is redrawn whole, every frame.** Change energy is spread across all three thirds with only a
+   1.5x spread between the busiest and the quietest, and the middle (faces, hands, ties) is busiest. There
+   is no "static background with a moving character": the background moves too.
+2. **Layer parallax is essentially absent.** Two reels show a 2 px difference between the top and bottom
+   strips; the other twelve show 0-1 px. SKILL.md's Step 5 offers "parallax between a cut-out subject and
+   background" as a way to add life - the references do not do this, so it should be a deliberate
+   departure, not a default.
+3. **A blink is not a separate layer you can add.** Because the whole frame is redrawn, a small patch that
+   changes and comes back is indistinguishable from ordinary redraw at this resolution: the detector finds
+   10-225 such patches per 10 s, which is the drawing, not blinks. Anything a lane needs about blinking has
+   to come from labelled eye boxes on stills, not from this pass.
 
 ## 6. Effects inventory
 
@@ -153,10 +170,19 @@ does. How much of the motion is hair/cloth/blink versus body pose change is not 
 | Radial speed lines | present in most reels, as frames with strong directional anisotropy | B |
 | White flash | 1 transition in 148 | A |
 | Halftone | not isolated as its own event; screentone is in the art, not an overlay | C |
-| Grain | frame-to-frame luma noise 0.062-0.279, median 0.18 (upper bound, includes drawing motion) | B |
+| Grain | **withdrawn as a measurement** - see below | - |
 | Bloom / halation | **none**: the ring 1-4 px outside a dark stroke is 0.04-0.16 DARKER than the far background on 11 of 14 reels, and within +/-0.01 on the other three | A |
 | Edge softness | 10-90% transition width 2-5 px at 1280 wide, median 2.5 | A |
 | Vignette | corner/centre luma 0.75-1.06, median 0.92 | A |
+
+**Grain - my number was wrong and is withdrawn.** The figure I first reported (0.062-0.279 frame-to-frame
+luma change) is a MOTION metric: these reels redraw the art every frame, so that number is dominated by the
+drawing, not by grain. The colour lane measured the same metric on our own motion-heavy render at 0.031,
+which proves the two are not comparable. Grain must be measured as a temporal standard deviation on a patch
+that provably does not move. I have handed the colour lane 20 consecutive native-resolution PNG frames from
+the stillest passages of three reels (DgooGlXz1XM from 11.47 s, DgonspWg0Wa from 11.34 s, Dguf5l2BldC from
+8.02 s) so their static-patch measurement can be run on real reference pixels; their calibration stands and
+this document should carry their number, not mine.
 
 **Halation answer for the colour lane:** off. A glow would make the ring just outside a dark edge BRIGHTER
 than the background; it is darker on 11 of 14 reels, which is what an anti-aliased edge and a slight
@@ -207,9 +233,9 @@ is a colour-share measure, not a k-means cluster, so the bands are slightly gene
 **Hue-spread tolerance I would accept across one reel:** one paper hue, sd under 10 degrees among
 saturated pixels, and no second saturated hue family above 5% of the frame. All 14 reels meet that.
 
-**Open rows for the colour lane.** Grain SIZE in pixels is not measured - only its strength (0.062-0.279
-frame-to-frame luma change). Measuring grain size needs the noise separated from the drawing, which this
-pass did not do. Everything else in the table is measured.
+**Open rows for the colour lane.** Grain strength and grain size: not measured here, and the earlier
+strength figure is withdrawn (see the effects section). The colour lane owns that measurement and has the
+frames to run it on. Everything else in the table is measured.
 
 **Two night-variant reels.** DgpgU7Kyajn and Dgt5LuNtg7Q are black-background reels with paper-coloured
 figures (paper is the 2nd cluster at 7-20%, black is the first at 10-38%, saturation 0.26 and 0.58). A
@@ -258,17 +284,45 @@ sample is small). Written to `references/rhythm.json` by the aggregate step.
 
 ---
 
-## 10. Open, estimated or not measurable in this pass
+## 10. Pipeline numbers from a real run
 
-- **Character-level motion (blink rate, hair drift, cloth, body pose, parallax) - not measured.** Needs a
-  region-labelled pass (face box, hair mask, body box) per shot. This is the next thing I would do.
+Run on this branch with `tools/make_reel.py` on `examples/example-05` (13 panels, 13 lines), with the
+stand-in hook from `tools/standin_fixture.py` because the real audio is not in the repo. The stand-in is a
+test signal, so these numbers prove the machinery and the gates run end to end; they say nothing about how
+an edit sounds.
+
+| Stage | Result |
+|---|---|
+| vocal_align | 13 lines on 13 sung phrases, 0.00-17.75 s |
+| beatmap | 17.7 s, bpm 157.8, 16 proposed cuts |
+| check_zones | 0 of 13 zones busy, 0 touching a face |
+| captions | pop curve 0.426 -> 1.0 over 167 ms (taken from this study, was 0.94 -> 1.0 over 80 ms) |
+| assemble | out/reel-lane5.mp4, 1280x720, 30 fps, 17.00 s |
+| qc | PASS - entry gap 0 ms, exit gap 60 ms, 13/13 lines on 13 phrases, -13.9 LUFS |
+| rhythm_gate (new) | **FAIL**, 2 findings |
+
+The rhythm gate's two findings are the useful part, because they are exactly the ways the kit's own worked
+example departs from the references:
+
+- **`only 0% of shots are under 0.7 s`** - example-05 is a uniform 13-shot grid, median 1.29 s, longest
+  1.85 s. The references run 29%+ of shots under 0.7 s. The example is a slideshow by this study's numbers.
+- **`paper covers 73% of the frame`** - the references run 11-59%. The panels are emptier than the
+  references' art, which is why they read as flat next to a real reel.
+
+Both are real, and neither is caught by `qc.py`. That is the argument for the gate.
+
+## 11. Open, estimated or not measurable in this pass
+
+- **Blink rate, and hair/cloth/body as named events - still not measurable.** The region-labelled pass is
+  done (§5) and shows the whole frame is redrawn, which is why small events cannot be separated without
+  labelled eye/face boxes on stills.
 - **Text detection recall is 41%** (69 blocks against 169 sung phrases). Script, outlined and very small
   type are missed. Every text number above is per detected block, and the share of runtime with text on
   screen is therefore understated.
 - **Text edge against the sung onset is not trustworthy**: the vocal detector is tuned for a solo voice and
   these are full mixes. I report the block's own in/out times; do not quote gaps to the voice yet.
 - **Font identification**: not measured. Only ink height, stroke thickness and band count.
-- **Grain size in px**: not measured (strength only).
+- **Grain strength and size**: withdrawn from this document; the colour lane owns it and has the frames.
 - **Per-word vs per-line**: indicative (C). A proper answer needs the glyph groups tracked individually.
 - **Cut counts** carry a known bias on smear-heavy reels (see §3).
 

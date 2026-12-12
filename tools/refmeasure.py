@@ -480,6 +480,101 @@ def text_events(track, fps, n, G, band):
     return evs
 
 
+# ---------------------------------------------------------------- character motion
+
+def character_motion(G, band, fps):
+    """Named motion events, measured by region rather than by face.
+
+    There is no face detector in this toolchain, so nothing here claims to have found an eye. What it finds
+    are the three motion events this format actually uses, by their shape in time and space:
+
+      transient   a small patch changes for a few frames and comes back - a blink, a twitch, a hand flick.
+                  Small (<4% of the frame), short (2-8 frames), and it RETURNS to what it was.
+      redraw      a region keeps changing for a while without returning - hair drift, cloth, a pose change.
+      parallax    the top strip and the bottom strip of the frame shift by different amounts, which is what
+                  a background/foreground separation looks like when the camera moves.
+
+    Region means the frame split into top / middle / bottom thirds of the art band.
+    """
+    from scipy import ndimage
+    from PIL import Image
+    y0, y1 = band
+    n = len(G)
+    h = y1 - y0
+    sw, sh = 160, 90
+    small = [np.asarray(Image.fromarray(G[i, y0:y1]).resize((sw, sh)), dtype=np.int16) for i in range(n)]
+    reg_change = np.zeros((n, 3))
+    transients = []
+    for i in range(2, n - 1):
+        d = np.abs(small[i] - small[i - 1]).astype(np.float32) / 255.0
+        for k in range(3):
+            a, b = k * sh // 3, (k + 1) * sh // 3
+            reg_change[i, k] = d[a:b].mean()
+        if i < 4 or i > n - 8:
+            continue
+        m = d > 0.18
+        if m.sum() < 6:
+            continue
+        lab, nl = ndimage.label(m)
+        for k in range(1, nl + 1):
+            ys, xs = np.nonzero(lab == k)
+            area = ys.size
+            if area < 6 or area > 0.04 * sw * sh:
+                continue
+            cy = int(ys.mean())
+            # did it come back? compare the patch before the change with the patch after it
+            r = 4
+            ylo, yhi = max(0, cy - r), min(sh, cy + r + 1)
+            xlo, xhi = max(0, int(xs.mean()) - r), min(sw, int(xs.mean()) + r + 1)
+            before = small[max(0, i - 2)][ylo:yhi, xlo:xhi].astype(np.float32)
+            after = small[min(n - 1, i + 6)][ylo:yhi, xlo:xhi].astype(np.float32)
+            now = small[i][ylo:yhi, xlo:xhi].astype(np.float32)
+            back = float(np.abs(after - before).mean()) / 255.0
+            moved = float(np.abs(now - before).mean()) / 255.0
+            if moved > 0.06 and back < 0.05:
+                # how many frames does the change last?
+                dur = 0
+                for j in range(i + 1, min(n, i + 10)):
+                    dj = np.abs(small[j][ylo:yhi, xlo:xhi] - small[i - 2][ylo:yhi, xlo:xhi]).astype(np.float32).mean() / 255.0
+                    if dj > 0.05:
+                        dur = j - i + 1
+                    else:
+                        break
+                transients.append(dict(t=round(i / fps, 2), area_px=int(area * (h / sh) * (G.shape[2] / sw)),
+                                       dur_frames=int(max(2, dur)), y_third=int(min(2, cy * 3 // sh))))
+    # parallax: horizontal shift of the top strip vs the bottom strip, over the whole reel
+    par = []
+    for i in range(0, n - 1, max(1, n // 12)):
+        top0 = small[i][:sh // 4].mean(axis=0)
+        top1 = small[min(n - 1, i + 8)][:sh // 4].mean(axis=0)
+        bot0 = small[i][-sh // 4:].mean(axis=0)
+        bot1 = small[min(n - 1, i + 8)][-sh // 4:].mean(axis=0)
+        def sh_of(p, q):
+            best, s = 1e9, 0
+            for k in range(-10, 11):
+                if k < 0:
+                    e = np.abs(p[-k:] - q[:k]).mean()
+                elif k > 0:
+                    e = np.abs(p[:-k] - q[k:]).mean()
+                else:
+                    e = np.abs(p - q).mean()
+                if e < best:
+                    best, s = e, k
+            return s
+        par.append(abs(sh_of(top0, top1) - sh_of(bot0, bot1)))
+    return dict(
+        region_change=[round(float(reg_change[1:, k].mean()), 4) for k in range(3)],
+        transient_count=len(transients),
+        transient_per_10s=round(len(transients) / (n / fps) * 10, 1),
+        transient_dur_frames=[t["dur_frames"] for t in transients],
+        transient_y_third=[t["y_third"] for t in transients],
+        transient_area_px=[t["area_px"] for t in transients],
+        parallax_px=par,
+        parallax_present=bool(np.median(par) >= 2) if par else False,
+        transients=transients[:60],
+    )
+
+
 # ---------------------------------------------------------------- effects / grade
 
 def effect_frames(G, band, fps):
@@ -642,6 +737,7 @@ def measure(path, out_json, sheet_path=""):
 
     dur = info["duration"]
     up = sum(max(0.0, min(e["out_t"], dur) - e["in_t"]) for e in events)
+    info["character"] = character_motion(G, band, fps)
     info.update(
         band_px=[int(round(band[0] * sc)), int(round(band[1] * sc))],
         text_measured_width_px=1280,
