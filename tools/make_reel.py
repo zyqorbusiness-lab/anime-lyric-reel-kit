@@ -10,6 +10,7 @@ Stages, each one stopping the run if it fails:
   4. captions     timed lines -> styled ASS
   5. assemble     panels + motion + text + grade -> the reel
   6. qc           the ship gate, including the lyric gate
+  7. grade        the look gate: paper/ink on the reference values, vignette, grain (tools/grade.py)
 
 Nothing is rendered until the words are on the vocal and the zones are clean, so a bad plan fails in
 seconds instead of after a render you then have to inspect by eye.
@@ -74,6 +75,9 @@ def main():
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     run("assemble", [a.py, f"{here}/assemble.py", a.plan, "--out", a.out])
     run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", a.plan])
+    # the colour gate: paper on the reference value, ink still dark enough, one paper hue, a real
+    # vignette and real grain. qc.py owns timing and loudness; this owns the look (tools/grade.py).
+    run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", a.plan])
     print(f"\nDONE {a.out}")
 
 if __name__ == "__main__":

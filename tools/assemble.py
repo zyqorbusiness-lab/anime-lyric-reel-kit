@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Beat-synced assembly. usage: assemble.py plan.json --out out/reel.mp4"""
 import json, subprocess, argparse, os, tempfile
+import grade
 
 def run(cmd):
     p=subprocess.run(cmd,capture_output=True,text=True)
@@ -78,11 +79,12 @@ def main():
     joined=os.path.join(td["tmp"],"joined.mp4")
     run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i",lst,"-c","copy",joined])
     os.makedirs(os.path.dirname(a.out) or ".",exist_ok=True)
-    grain=float(plan.get("grain",0.05)); vig=float(plan.get("vignette",0.12))
     vf=[]
     if plan.get("ass"): vf.append(f"ass={plan['ass']}:fontsdir={plan.get('fontsdir','assets/fonts')}")
-    if grain>0: vf.append(f"noise=alls={int(grain*100)}:allf=t")
-    if vig>0: vf.append(f"vignette=angle={vig}")
+    # The look - paper/ink anchor, vignette, halation, grain - lives in tools/grade.py, which also
+    # measures every one of those numbers on a finished reel (grade.py measure) and on a test chart
+    # (grade.py probe). A plan opts out of the grade with "grade": false.
+    vf += grade.look_chain(plan)
     vf.append("format=yuv420p")
     cmd=["ffmpeg","-v","error","-y","-i",joined]
     if plan.get("audio"): cmd+=["-ss",str(plan.get("audio_start",0)),"-i",plan["audio"]]
