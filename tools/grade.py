@@ -415,6 +415,27 @@ def cmd_measure(a):
     ink = np.median(np.array([s["ink"] for s in st]), axis=0)
     cr = float(np.median([s["contrast"] for s in st]))
     spread = max(de76(to_lab(np.array(s["paper"]) / 255.0), plab) for s in st)
+    # Name the outliers. One number for the spread cannot tell a panel on the wrong tone from a white
+    # cloud crossing the frame, so every frame keeps its paper hue, its distance from the reel median and
+    # the shot it belongs to, worst first.
+    spans, t0 = [], 0.0
+    if plan:
+        for i, sh in enumerate(plan.get("shots", [])):
+            d = sh.get("dur") or (sh.get("end", 0) - sh.get("start", 0))
+            spans.append((i, t0, t0 + d, str(sh.get("image", "")).rsplit("/", 1)[-1]))
+            t0 += d
+    def shot_at(t):
+        for i, a0, a1, name in spans:
+            if a0 <= t < a1:
+                return i, name
+        return None, ""
+    per_frame = []
+    for idx, s in enumerate(st):
+        rgb = [int(x) for x in s["paper"]]
+        d = float(de76(to_lab(np.array(s["paper"]) / 255.0), plab))
+        i, name = shot_at(float(idx))
+        per_frame.append(dict(frame=idx, t=idx, shot=i, panel=name, paper=rgb, dE=round(d, 2)))
+    per_frame.sort(key=lambda r: r["dE"], reverse=True)
     vig = float(np.median([vignette_drop(f) for f in fr]))
     dur = len(fr)
     g = grain_std(read_frames(a.video, n=16, ss=max(0.2, dur * 0.3)))
@@ -425,6 +446,7 @@ def cmd_measure(a):
     rep = dict(video=a.video, frames=len(st), duration=round(dur, 2),
                paper=[int(x) for x in paper.round()], paper_lab=[round(float(x), 2) for x in plab],
                paper_dE=round(de76(plab, target_lab), 2), hue_spread_dE=round(spread, 2),
+               paper_per_frame=per_frame,
                ink=[int(x) for x in ink.round()], ink_L=round(ink_L, 2), contrast=round(cr, 2),
                paper_share=round(float(np.mean([s["paper_share"] for s in st])), 3),
                ink_share=round(float(np.mean([s["ink_share"] for s in st])), 3),
@@ -477,6 +499,12 @@ def cmd_measure(a):
         print(f"  ink     #{''.join('%02X' % c for c in rep['ink'])}  L*{rep['ink_L']}   contrast "
               f"{rep['contrast']}:1  (reference {TARGET['contrast_ratio']}:1, floor {BANDS['contrast_min']})")
         print(f"  hue spread across frames {rep['hue_spread_dE']} dE76 (limit {BANDS['hue_spread_dE']})")
+        for r in rep.get("paper_per_frame", [])[:5]:
+            if r["dE"] <= 0.5:
+                break
+            print(f"    worst frame {r['frame']:2d} at {r['t']:4.1f}s  shot {r['shot']} "
+                  f"{r['panel']:18s} paper #{r['paper'][0]:02X}{r['paper'][1]:02X}{r['paper'][2]:02X} "
+                  f"dE {r['dE']:.2f}")
         print(f"  paper share {rep['paper_share'] * 100:.0f}%  ink share {rep['ink_share'] * 100:.0f}%  "
               f"clipped {rep['clip'] * 100:.1f}%   (bible video bands: paper "
               f"{TARGET['paper_share'][0] * 100:.0f}-{TARGET['paper_share'][1] * 100:.0f}%, ink "
