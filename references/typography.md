@@ -171,6 +171,40 @@ reel carries two voices (serif hero, condensed support). The outline is a 5 px b
 colour with a transparent fill: at 3 px the hollow disappeared when the frame was shown at half
 size, which is how a feed shows it.
 
+### Per-line size and anchor overrides
+
+A lyric line may carry explicit overrides in fields 6+ of `lyrics.txt`, `key=value`:
+
+```
+0.11|1.27|Maine tujhko|dekha|mr|hero_em=104|rest_em=52
+```
+
+Keys: `hero_em`, `rest_em`, `tracking_hero`, `tracking_rest`, `zone` (or `anchor`), `rot`. They
+change that line only; the reel defaults and the global sizing are untouched.
+
+**Where the box comes from.** The override decision reads the box back out of the events that
+will be written - the same `\fs`, `\fsp`, `\pos`, `\an`, `\frz` tags, parsed by the same reader
+`typo_check.py` uses - not from a second estimate of the layout. `--trace FILE` records it with
+`"box_source": "rendered ASS"`.
+
+**Two bars, named separately.** `check_zones.py` gates placement at **0.28** ink under the box.
+An explicit override has to clear a stricter **0.12**. The trace reports both per shot
+(`placement_ok`, `override_ok`, `placement_bar`, `override_bar`), so a line at 0.20 ink reads as
+passing placement and failing the override, and neither verdict is silently reused for the other.
+
+**A line is not bound to a picture cut.** Its sung span decides where it is; the trace reports
+which shots it covers and for how long. An override is applied only when every shot the line
+really sits on (>= 120 ms of overlap) clears the override bar; otherwise the whole line falls
+back to the reel defaults and the warning names the shot that vetoed it. A shot the line only
+clips for a few milliseconds is reported with `veto: false` and does not decide.
+
+**This is a complement to re-timing, not the fix.** If lines land on panels drawn for other
+lines, `plan_from_lyrics.py` is the lever: on example-05's public plan, whose shot durations
+equal the lyric spans and so cannot carry the gaps between phrases, 12 of 13 lines end up over
+two shots and 5 pairs fail even the 0.28 placement bar. Per-line overrides do not repair a
+panel that has art where the words go; they only let a line that is already over the right panel
+take a different size or side.
+
 `typo_check.py` fails on: ink outside the 8% safe area (tilt included), more than 2% of a text
 box on a labelled face, a tier outside its band, tracking outside its band, a lyric line with
 no text, an entry edge outside -30..+100 ms, and a stack gap under 1 px or over 0.45 hero em.

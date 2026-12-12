@@ -20,6 +20,7 @@ import sys, json, argparse, random, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import typo_metrics as tm          # noqa: E402
 import kinetic_text as kt          # noqa: E402
+import typo_check as tc            # noqa: E402  (its box reader is the one the gate uses)
 from PIL import Image, ImageFilter  # noqa: E402
 
 # The support face is Cormorant Garamond **Light** - that is the family recorded inside the
@@ -142,6 +143,70 @@ def mask_at(masks, t):
     return None, None, []
 
 
+def shots_covered(masks, start, end):
+    """Every shot the line is on screen for. A line is NOT bound to a picture cut - its sung
+    timing decides its span, and the box it needs must be safe in every shot it crosses."""
+    if not masks:
+        return []
+    return [i for i, row in enumerate(masks) if row[0] < end - 1e-6 and row[1] > start + 1e-6]
+
+
+PLACEMENT_INK = 0.28     # the bar check_zones.py gates placement on
+OVERRIDE_INK = 0.12      # the stricter bar an explicit per-line override has to clear
+MAX_FACE = 0.02
+
+
+def eval_shots(masks, start, end, rect, w, h, max_ink=OVERRIDE_INK, max_face=MAX_FACE,
+               min_overlap=0.12, placement_ink=PLACEMENT_INK):
+    """Per-shot verdict for one rendered box: ink under it, face overlap, inside the safe area.
+
+    A line can be on screen across a picture cut. Each shot gets its verdict and the time the
+    line is actually over it; a shot the line only clips for a few milliseconds is reported but
+    does not veto an override, while any shot it really sits on does.
+    """
+    out = []
+    for i in shots_covered(masks, start, end):
+        a0, b0, subj, _zone, faces = masks[i]
+        ink = ink_under(subj, rect, w, h)
+        fv = tm.face_share(rect, faces, w, h)
+        ov = round(min(b0, end) - max(a0, start), 3)
+        inside = tm.inside_safe(rect, w, h)
+        out.append(dict(shot=i, start=round(a0, 2), end=round(b0, 2), overlap=ov, ink=round(ink, 3),
+                        face=round(fv, 3),
+                        # two separate verdicts, named for the two bars: a line at 0.20 ink
+                        # passes placement and still fails an override, and the trace says so
+                        placement_ok=bool(ink <= placement_ink and fv <= max_face and inside),
+                        override_ok=bool(ink <= max_ink and fv <= max_face and inside),
+                        placement_bar=placement_ink, override_bar=max_ink,
+                        veto=bool(ov >= min_overlap)))
+    return out
+
+
+def rendered_box(events, w, h):
+    """The box the WRITTEN events occupy, read back the way typo_check.py reads the file.
+
+    The override decision must not use a recomputed estimate: it uses the same override tags
+    that go into the ASS (\\fs, \\fsp, \\pos, \\an, \\frz) turned into a box by the same
+    reader the ship gate uses, so the ink is measured under the glyphs that will be burnt in.
+    """
+    rects = []
+    for e in events:
+        ov = tc.parse_override(e["text"])
+        if not ov["pos"] or None in ov["pos"]:
+            continue
+        st = e.get("_style") or {}
+        size = ov["fs"] or int(float(st.get("Fontsize", 128)))
+        tracking = ov["fsp"] if ov["fsp"] is not None else float(st.get("Spacing", 0))
+        an = ov["an"] or int(float(st.get("Alignment", 5)))
+        rect, _em, _w, _up = tc.ink_box(e["_family"], ov["body"], size, tracking, an,
+                                        ov["pos"], ov["frz"])
+        rects.append(rect)
+    if not rects:
+        return None
+    return (min(r[0] for r in rects), min(r[1] for r in rects),
+            max(r[2] for r in rects), max(r[3] for r in rects))
+
+
 def ink_under(subj, rect, w, h):
     """Share of the text box that sits on drawn ink (0 when there is no mask)."""
     if subj is None:
@@ -196,6 +261,7 @@ def main():
     ap.add_argument("--display", default=None, choices=sorted(DISPLAY),
                     help="hero/support face pair (default serif)")
     ap.add_argument("--stats", action="store_true", help="print the behaviour numbers as JSON")
+    ap.add_argument("--trace", default="", help="write the per-line box, sizes and per-shot verdicts as JSON")
     ap.add_argument("--kinetic", default=None, choices=["pop", "word", "sweep"],
                     help="how a line arrives (default pop)")
     ap.add_argument("--typography", default="", help="json file of typography settings")
@@ -247,8 +313,26 @@ def main():
         p = [x.strip() for x in ln.split("|")]
         if len(p) < 4:
             raise SystemExit("bad line: " + ln)
+        # field 5 is the zone; fields 6+ are explicit per-line overrides, key=value:
+        #   hero_em=150  rest_em=60  tracking_hero=0  tracking_rest=6  zone=tr  rot=2
+        # They change THIS line only - the defaults and the global sizing are untouched.
+        zone = p[4] if len(p) > 4 and p[4] in tm.ZONES else None
+        over = {}
+        for f in p[4 if zone is None else 5:]:
+            if "=" not in f:
+                continue
+            k, v = (x.strip() for x in f.split("=", 1))
+            if k in ("zone", "anchor"):
+                if v in tm.ZONES:
+                    zone = v
+                else:
+                    raise SystemExit(f"bad zone {v!r} on line {ln!r}")
+            elif k in ("hero_em", "rest_em", "tracking_hero", "tracking_rest", "rot"):
+                over[k] = float(v)
+            else:
+                raise SystemExit(f"unknown override {k!r} on line {ln!r}")
         lines.append(dict(start=float(p[0]), end=float(p[1]), hero=p[2], rest=p[3],
-                          zone=p[4] if len(p) > 4 and p[4] in tm.ZONES else None))
+                          zone=zone, over=over))
 
     hero_size = tm.size_of(st["hero_font"], cfg.get("hero_em") or tiers["hero_em"])
     rest_size = tm.size_of(st["rest_font"], cfg.get("rest_em") or tiers["rest_em"])
@@ -286,32 +370,26 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             zone = list(tm.ZONES)[i % len(tm.ZONES)]
 
         rot_choices = cfg.get("rot_choices") or [0]
-        cfg_line = dict(cfg, rot=random.choice(rot_choices))
+        base_cfg = dict(cfg, rot=random.choice(rot_choices))
         # Devanagari: its own face, and no tracking - letter-spacing is applied between shaped
-        # glyphs and pulls matras off their consonants. Detected per line, so a reel can mix.
+        # glyphs and pulls matras off their consonants. Detected per line, so a reel can mix
+        # (and kept per line: a Latin line after a Devanagari one goes back to the reel's faces).
         deva = bool(DEVANAGARI.search(hero) or DEVANAGARI.search(rest))
+        st_line = st
         if deva:
-            st = dict(st, hero_font="Tiro Devanagari Hindi", rest_font="Tiro Devanagari Hindi")
-            cfg_line.update(tracking_hero=0, tracking_rest=0)
-        geo = tm.layout(zone, hero, rest, w, h, cfg_line, st["hero_font"], st["rest_font"],
-                        faces=faces, subj=subj)
-        warns.extend(f"line {i} ({zone}): {m}" for m in geo["warn"])
+            st_line = dict(st, hero_font="Tiro Devanagari Hindi", rest_font="Tiro Devanagari Hindi")
 
-        rect = union_rect(geo)
-        frac = geo.get("ink_share", ink_under(subj, rect, w, h))
-        # halo: paper-coloured glyph outline when the words must cross art. This used to be
-        # decided from a variable that stayed 0 whenever the zone was declared, so it never fired.
-        halo = ""
-        if frac > float(cfg.get("halo_over", 0.30)):
-            bord = max(2, int(round(0.04 * geo["hero"]["em"])))
-            halo = f"\\bord{bord}\\3c{st['halo']}"
+        def build(ov, zone_name):
+            cl = dict(base_cfg)
+            cl.update({k: float(v) for k, v in ov.items()
+                       if k in ("hero_em", "rest_em", "tracking_hero", "tracking_rest")})
+            if deva:
+                cl.update(tracking_hero=0, tracking_rest=0)
+            g = tm.layout(zone_name, hero, rest, w, h, cl, st_line["hero_font"],
+                          st_line["rest_font"], faces=faces, subj=subj)
+            return g, cl
 
-        hero_extra = disp.get("hero_extra")
-        style = "Accent" if (accent_every and i % accent_every == 2) else "Hero"
-        # C22: the gap to the next line is a property of the track, but the type layer can leave
-        # one where the track has room. `min_gap_ms` holds the line short of the next line's
-        # start, `hold_cap_ms` caps a long hold, and both are bounded by `max_early_exit_ms` so
-        # the words never leave the voice by more than qc.py tolerates.
+        # hold / gap, bounded by the voice lock
         end = l["end"]
         nxt = lines[i + 1]["start"] if i + 1 < len(lines) else None
         early = float(cfg.get("max_early_exit_ms", 30)) / 1000.0
@@ -326,20 +404,71 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if cap > 0:
             end = min(end, l["start"] + cap)
         end = max(floor_end, end)
-        events = kt.line_events(geo, l["start"], end, style, "Rest", cfg_line)
+
+        hero_extra = disp.get("hero_extra")
+        style = "Accent" if (accent_every and i % accent_every == 2) else "Hero"
+
+        def emit_for(g, cl):
+            """Build the events, then read the box back out of the text that will be written."""
+            evs = kt.line_events(g, l["start"], end, style, "Rest", cl)
+            rect = union_rect(g)
+            frac = g.get("ink_share", ink_under(subj, rect, w, h))
+            halo = ""
+            if frac > float(cfg.get("halo_over", 0.30)):
+                bord = max(2, int(round(0.04 * g["hero"]["em"])))
+                halo = f"\\bord{bord}\\3c{st['halo']}"
+            for e in evs:
+                p = g["hero"] if e["style"] in ("Hero", "Accent") else g["rest"]
+                extra = ""
+                if hero_extra and e["style"] in ("Hero", "Accent"):
+                    extra = hero_extra.replace("{ink}", st["ink"])
+                e["tags"] = e["tags"] + f"\\fs{p['size']}\\fsp{p['tracking']:g}" + halo + extra
+                e["family"] = p["family"]
+                e["field"] = "{" + e["tags"] + "}" + e["text"]
+            box = rendered_box(evs, w, h) or rect
+            tr = eval_shots(masks, l["start"], l["end"], box, w, h) if masks else []
+            return evs, box, tr, frac, bool(halo)
+
+        over = l.get("over") or {}
+        geo, cfg_line = build(over, zone)
+        events, box_r, trace, frac, halo = emit_for(geo, cfg_line)
+        applied = bool(over)
+        if applied and trace and not all(t["override_ok"] for t in trace if t["veto"]):
+            bad = [t for t in trace if t["veto"] and not t["override_ok"]]
+            # An override is used only where it clears the override bar in EVERY shot the line
+            # really sits on. The line cannot move per cut, so one failing shot fails the line.
+            geo, cfg_line = build({}, zone)
+            events, box_r, trace, frac, halo = emit_for(geo, cfg_line)
+            applied = False
+            warns.append(f"line {i} ({zone}): per-line override rejected - over the "
+                         f"{OVERRIDE_INK} ink bar (or a face) in shot(s) "
+                         f"{', '.join(str(t['shot']) for t in bad)}; reel defaults used")
+        elif applied and not masks:
+            warns.append(f"line {i} ({zone}): per-line override applied without a plan, so it "
+                         f"could not be traced to a shot")
+        warns.extend(f"line {i} ({zone}): {m}" for m in geo["warn"])
+
         for e in events:
-            p = geo["hero"] if e["style"] in ("Hero", "Accent") else geo["rest"]
-            extra = ""
-            if hero_extra and e["style"] in ("Hero", "Accent"):
-                extra = hero_extra.replace("{ink}", st["ink"])
-            tags = e["tags"] + f"\\fs{p['size']}\\fsp{p['tracking']:g}" + (halo if halo else "") + extra
-            ev.append(f"Dialogue: 1,{ts(e['start'])},{ts(e['end'])},{e['style']},,0,0,0,,{{{tags}}}{e['text']}")
+            ev.append(f"Dialogue: 1,{ts(e['start'])},{ts(e['end'])},{e['style']},,0,0,0,,{e['field']}")
+        capf = tm.face(st_line["hero_font"])["cap_frac"]
+        capr = tm.face(st_line["rest_font"])["cap_frac"]
         rows.append(dict(line=i, zone=zone, rot=geo["rot"], ink=round(frac, 3),
                          hero_em=round(geo["hero"]["em"], 1), rest_em=round(geo.get("rest", {}).get("em", 0), 1),
+                         hero_cap=round(geo["hero"]["em"] * capf, 1),
+                         rest_cap=round(geo.get("rest", {}).get("em", 0) * capr, 1),
                          hero_px=geo["hero"]["size"], rest_px=geo.get("rest", {}).get("size", 0),
-                         events=len(events), halo=bool(halo), desc=tm.describe(geo, w, h)))
+                         events=len(events), halo=halo, desc=tm.describe(geo, w, h),
+                         overrides=over, override_applied=applied,
+                         box=[round(v, 1) for v in box_r], box_source="rendered ASS",
+                         placement_bar=PLACEMENT_INK, override_bar=OVERRIDE_INK,
+                         shots=trace,
+                         hero_font=st_line["hero_font"], rest_font=st_line["rest_font"]))
 
     open(a.out, "w", encoding="utf-8").write(head + "\n".join(ev) + "\n")
+    if a.trace:
+        json.dump(dict(canvas=[w, h], style=a.style, display=cfg.get("display"),
+                       kinetic=cfg.get("kinetic"), lines=rows), open(a.trace, "w"), indent=1)
+        print(f"{a.trace}: trace for {len(rows)} lines")
     if a.stats:
         import statistics as _st
         spans = [(r["line"], l["end"] - l["start"]) for r, l in zip(rows, lines)]
@@ -375,7 +504,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if a.report:
         for r in rows:
             print(f"line {r['line']:2d} {r['zone']:2s} rot{r['rot']:+g} ink {r['ink']:.2f} "
-                  f"{r['desc']} events {r['events']}{' halo' if r['halo'] else ''}")
+                  f"hero {r['hero_em']:.0f}em/{r['hero_cap']:.0f}cap  rest {r['rest_em']:.0f}em/{r['rest_cap']:.0f}cap  "
+                  f"box [{r['box'][0]:.0f},{r['box'][1]:.0f},{r['box'][2]:.0f},{r['box'][3]:.0f}] "
+                  f"events {r['events']}{' halo' if r['halo'] else ''}"
+                  f"{' OVERRIDE' + str(r['overrides']) + (' applied' if r['override_applied'] else ' REJECTED') if r['overrides'] else ''}"
+                  + "  shots " + str([(t['shot'], t['overlap'], t['ink'],
+                                        'place ok' if t['placement_ok'] else 'PLACEMENT FAIL',
+                                        'override ok' if t['override_ok'] else 'override fail')
+                                       for t in r['shots']]))
     for m in warns:
         print("WARN " + m, file=sys.stderr)
     print(f"{a.out}: {len(lines)} lines")
