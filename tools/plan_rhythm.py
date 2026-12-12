@@ -168,14 +168,13 @@ def main():
     # A fast hit needs a panel that is not already carrying a line: reusing a line's panel for a hit shows
     # the same picture twice, and a hit placed between two lines shifts the panel that follows it. Cap the
     # hits at the number of spare panels and say so, rather than colliding.
+    # A fast hit carries no caption, so it can show a panel a line uses elsewhere in the reel: the two never
+    # share a moment. Only a line-bearing shot needs its own composed panel.
     line_panel_count = min(len(base), len(lines))
     spare_panels = max(0, len(base) - line_panel_count)
     hits = [k for k, (_st, ln) in enumerate(events) if ln < 0]
-    if len(hits) > spare_panels:
-        for k in reversed(hits[spare_panels:]):
-            events.pop(k)
-        print(f"note: {len(hits)} fast hits wanted, {spare_panels} spare panel(s) available - kept "
-              f"{spare_panels}")
+    print(f"note: {len(hits)} fast hit(s) wanted, {spare_panels} spare panel(s); "
+          f"{'using spare panels' if spare_panels else 'reusing panels a line uses elsewhere'}")
     events.sort()
     end = total + 0.30
     shots = []
