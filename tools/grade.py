@@ -438,6 +438,16 @@ def cmd_measure(a):
     else:
         fr = read_frames(a.video, vf="fps=1")
     st = [frame_palette(f) for f in fr]
+    # Picture statistics are about the VIDEO, so they are sampled by TIME, not one frame per shot. One
+    # frame per shot gives a 0.3s fast cut the same weight as a 1.6s shot, so cutting nine fast hits into a
+    # reel moved the saturation median from 0.549 to 0.591 without changing the picture at all (measured on
+    # the same reel at the same hash: every frame at 5fps gives 0.531 with the cuts and 0.536 without, and
+    # per-frame p10/p90 identical to three decimals). Time-weighted, the number means what it says and two
+    # cuts of the same reel are comparable.
+    if paper_ss:
+        stp = [frame_palette(f) for f in read_frames(a.video, vf="fps=4")]
+    else:
+        stp = st
     paper = np.mean([s["paper"] for s in st], axis=0)
     plab = to_lab(paper / 255.0)
     target_lab = to_lab(hex_rgb(TARGET["paper"]))
@@ -497,22 +507,28 @@ def cmd_measure(a):
                paper_dE=round(de76(plab, target_lab), 2), hue_spread_dE=round(spread, 2),
                paper_per_frame=per_frame, paper_sampling=paper_note,
                ink=[int(x) for x in ink.round()], ink_L=round(ink_L, 2), contrast=round(cr, 2),
-               paper_share=round(float(np.mean([s["paper_share"] for s in st])), 3),
-               ink_share=round(float(np.mean([s["ink_share"] for s in st])), 3),
-               clip=round(float(np.mean([s["clip"] for s in st])), 4),
+               paper_share=round(float(np.mean([s["paper_share"] for s in stp])), 3),
+               ink_share=round(float(np.mean([s["ink_share"] for s in stp])), 3),
+               clip=round(float(np.mean([s["clip"] for s in stp])), 4),
                vignette_drop=round(vig, 3), grain_std=round(g, 2), grain_declared=grain_decl,
-               shoulder_p99=round(float(np.median([s["shoulder_p99"] for s in st])), 3),
+               shoulder_p99=round(float(np.median([s["shoulder_p99"] for s in stp])), 3),
                shoulder_p99_max=round(float(max(s["shoulder_p99"] for s in st)), 3),
                shoulder_p999_max=round(float(max(s["shoulder_p999"] for s in st)), 3),
-               shoulder_p999_median=round(float(np.median([s["shoulder_p999"] for s in st])), 3),
+               shoulder_p999_median=round(float(np.median([s["shoulder_p999"] for s in stp])), 3),
                shoulder_p99_min=round(float(min(s["shoulder_p99"] for s in st)), 3),
-               shoulder_frames_over=sum(1 for s in st
+               shoulder_frames_over=sum(1 for s in stp
                                         if s["shoulder_p99"] >= TARGET["shoulder_p99"][0]),
-               shoulder_frames=len(st),
-               sat_mean=round(float(np.median([s["sat_mean"] for s in st])), 3),
-               sat_p90=round(float(np.median([s["sat_p90"] for s in st])), 3),
-               hue_sd=round(float(np.median([s["hue_sd"] for s in st])), 1),
-               accent_share=round(float(np.mean([s["accent"] for s in st])), 4))
+               shoulder_frames=len(stp),
+               picture_sampling=f"every frame at 4fps ({len(stp)} frames) for the video statistics",
+               # The mean, not the median: per-frame saturation on these reels is bimodal (paper ~0.59,
+               # paper-and-figure frames ~0.46), so the median jumps between clusters when the cut pattern
+               # changes. Measured on one reel at one hash: p10 0.457/0.458, p90 0.601/0.601, mean
+               # 0.5397/0.5453, median 0.549/0.590 - with and without nine fast cuts. The mean is stable to
+               # 0.006, the median moved 0.041 on identical art.
+               sat_mean=round(float(np.mean([s["sat_mean"] for s in stp])), 3),
+               sat_p90=round(float(np.median([s["sat_p90"] for s in stp])), 3),
+               hue_sd=round(float(np.median([s["hue_sd"] for s in stp])), 1),
+               accent_share=round(float(np.mean([s["accent"] for s in stp])), 4))
     fails = []
     if rep["paper_dE"] > BANDS["paper_dE"]:
         fails.append(f"paper is {rep['paper_dE']} dE76 from {TARGET['paper']} (limit {BANDS['paper_dE']})")
