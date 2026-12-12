@@ -75,3 +75,53 @@ def test_a_reel_with_no_ass_at_all_does_not_pass(media, tmp_path):
     assert a.returncode == 0, a.stdout + a.stderr
     r = run_tool("picture_gate.py", out, "--plan", plan, "--ass", "")
     assert r.returncode != 0, "a reel with no text track passed the picture gate"
+
+
+def _small_reel(tmp_path, media, shot, ass=None, name="reel"):
+    plan = write_plan(str(tmp_path / f"{name}.json"), [shot], audio=media.song_take,
+                      ass=ass or "", fixture=True)
+    out = str(tmp_path / f"{name}.mp4")
+    a = run_tool("assemble.py", plan, "--out", out)
+    assert a.returncode == 0, a.stdout + a.stderr
+    return plan, out
+
+
+def test_a_black_frame_in_the_middle_of_the_reel_fails_qc(tmp_path, media):
+    """C29: blackdetect has to be read at a log level that keeps its report."""
+    from fixtures_media import make_flat_panel
+    img = str(tmp_path / "flat.jpg"); make_flat_panel(img, w=640, h=360)
+    plan, base = _small_reel(tmp_path, media,
+                             dict(image=img, dur=1.2, move="push", zoom=0.05, text_zone="ml"))
+    bad = str(tmp_path / "black.mp4")
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                        "-i", "color=c=black:s=640x360:d=0.6:r=30", "-i", base,
+                        "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]",
+                        "-c:v", "libx264", "-crf", "20", bad], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-800:]
+    q = run_tool("qc.py", bad, "--plan", plan)
+    assert q.returncode != 0, q.stdout
+    assert "black frames" in q.stdout
+
+
+@pytest.mark.xfail(reason="the face test only runs on panels that declare faces, so a plan with no "
+                          "faces declared passes with the words over a face", strict=False)
+def test_words_over_an_undeclared_face_do_not_pass(tmp_path, media):
+    from fixtures_media import make_panel
+    img = str(tmp_path / "face.jpg"); make_panel(img, w=640, h=360, ink_side="right")
+    shot = dict(image=img, dur=1.5, move="push", zoom=0.05, text_zone="mr")   # no "faces" key
+    plan, out = _small_reel(tmp_path, media, shot, name="noface")
+    g = run_tool("picture_gate.py", out, "--plan", plan, "--ass", "")
+    assert g.returncode != 0, "a caption over an undeclared face passed the picture gate"
+
+
+@pytest.mark.skip(reason="needs a beat grid the fixture track does not provide a gate for yet; the "
+                         "uniform-grid and no-shot-under-0.7s controls belong with rhythm_gate's "
+                         "policy, which is integration's file")
+def test_a_uniform_grid_is_not_a_rhythm():
+    pass
+
+
+@pytest.mark.skip(reason="no palette gate exists yet, so a cool blue recolour of the paper passes "
+                         "every current check; the control lands with the palette gate")
+def test_a_cool_blue_recolour_does_not_pass():
+    pass
