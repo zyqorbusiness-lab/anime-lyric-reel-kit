@@ -22,13 +22,13 @@ def test_it_writes_the_track_hash_back_into_the_plan(pipeline_take):
 
 def test_a_busy_zone_stops_the_run_before_anything_is_rendered(tmp_path, media):
     shots = []
-    for i in range(10):
+    for i, dur in enumerate(media.shots_durs):
         img = str(tmp_path / f"p{i}.jpg")
         if i == 3:
             F.make_hatch_panel(img, w=640, h=360)
         else:
-            F.make_panel(img, w=640, h=360, ink_side="right")
-        shots.append(dict(image=img, dur=1.6, move="push", zoom=0.07, text_zone="tl"))
+            F.make_panel(img, w=640, h=360, ink_side="right", variant=i)
+        shots.append(dict(image=img, dur=dur, move="push", zoom=0.07, text_zone="tl"))
     plan = write_plan(tmp_path / "plan.json", shots, audio=media.song_take,
                       ass=str(tmp_path / "l.ass"),
                       lyrics=dict(file=str(tmp_path / "l.txt"), audio_sha256="PENDING", title="t"))
@@ -41,11 +41,11 @@ def test_a_busy_zone_stops_the_run_before_anything_is_rendered(tmp_path, media):
 
 
 def test_a_wrong_line_count_stops_at_the_aligner(tmp_path, media):
-    shots = [dict(image=media.panel, dur=1.6) for _ in range(10)]
+    shots = [dict(image=media.panel, dur=d) for d in media.shots_durs]
     plan = write_plan(tmp_path / "plan.json", shots, audio=media.song_take,
                       ass=str(tmp_path / "l.ass"),
                       lyrics=dict(file=str(tmp_path / "l.txt"), audio_sha256="PENDING", title="t"))
-    wrong = write_lyrics(tmp_path / "wrong.txt", [f"Line {i} of eleven" for i in range(11)])
+    wrong = write_lyrics(tmp_path / "wrong.txt", [f"Line {i} of seventeen" for i in range(17)])
     p = run_tool("make_reel.py", plan, "--lines", wrong, "--out", tmp_path / "reel.mp4",
                  "--beatmap", str(tmp_path / "bm.json"))
     assert p.returncode != 0

@@ -64,8 +64,13 @@ def plan_take(tmp_path_factory, media):
     shots = []
     for i in range(10):
         img = str(d / f"p{i}.jpg")
+<<<<<<< HEAD
         F.make_panel(img, w=640, h=360, ink_side="right")
         shots.append(dict(image=img, dur=1.6, move="push", zoom=0.07, text_zone="ml"))
+=======
+        F.make_panel(img, w=640, h=360, ink_side="right", variant=i)
+        shots.append(dict(image=img, dur=dur, move="push", zoom=0.07, text_zone="ml"))
+>>>>>>> Cycle 18d (lane QA/CI): picture_gate.py - the rendered pixels against the panels and the words
     plan = str(d / "plan.json")
     write_plan(plan, shots, audio=media.song_take, ass=str(d / "lyrics.ass"),
                lyrics=dict(file=str(d / "lyrics.txt"), audio_sha256="PENDING", title="fixture"))

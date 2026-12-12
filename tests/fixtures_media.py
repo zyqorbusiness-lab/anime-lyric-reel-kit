@@ -94,12 +94,16 @@ def quiet_then_loud(path, sr=22050, quiet=12.0, loud=16.0):
 
 
 # ---------------------------------------------------------------- images
-def make_panel(path, w=640, h=360, ink_side="right", busy=0.0):
-    """Paper with an ink subject on one side and clean paper on the other."""
+def make_panel(path, w=640, h=360, ink_side="right", busy=0.0, variant=0):
+    """Paper with an ink subject on one side and clean paper on the other.
+
+    variant shifts and sizes the subject, so every panel in a fixture is a different picture: a
+    picture gate that cannot tell panel 3 from panel 7 is not testing anything.
+    """
     im = Image.new("RGB", (w, h), PAPER)
     d = ImageDraw.Draw(im)
     x0 = 0 if ink_side == "left" else w // 2
-    cx = x0 + w // 4
+    cx = x0 + w // 4 + (variant % 5) * (w // 20) - (w // 40)
     d.ellipse([cx - w // 10, h // 6, cx + w // 10, h // 2], fill=(250, 245, 238), outline=INK, width=3)
     d.ellipse([cx - w // 14, h // 4, cx + w // 14, h // 2 + h // 6], fill=PAPER, outline=INK, width=3)
     for i in range(28):
@@ -108,6 +112,10 @@ def make_panel(path, w=640, h=360, ink_side="right", busy=0.0):
     for i in range(10):
         xx = cx - w // 12 + i * (w // 6) // 10
         d.line([xx, h // 3, xx, h // 2 + h // 8], fill=INK, width=1)
+    if variant:
+        for k in range(3 + variant % 4):          # kept on the subject's side, off the text zone
+            yy = h // 2 + (k + 1) * (h // 14)
+            d.line([2 * w // 3, yy, w, yy], fill=INK, width=2)
     for i in range(int(busy * 400)):
         yy = (i * 37) % h
         d.line([0, yy, w, yy], fill=INK, width=1)

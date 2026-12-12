@@ -27,6 +27,7 @@ model you already have (Gemini/Veo, Imagen, local).
 | `tools/check_zones.py` | Pre-render check: is each shot's declared `text_zone` actually empty? |
 | `tools/captions_ass.py` | The typography engine: lyric lines → styled ASS subtitles. |
 | `tools/assemble.py` | Beat-synced assembly: panels + motion + overlays + text + grade. |
+| `tools/picture_gate.py` | Looks at the pixels: each shot's frame must be its own panel (not blank, not another panel), and each lyric line must have glyphs in the box the ASS claims. Motion is a diagnostic. |
 | `tools/qc.py` | Automated checks on the finished file. |
 | `examples/example-01/` | First worked reel: 12 panels, no composed text space, manual zones. |
 | `examples/example-04/` | A real song with its real lyrics: `lyrics_source.txt` -> `vocal_align.py` -> timed lines on the vocal, gated. |

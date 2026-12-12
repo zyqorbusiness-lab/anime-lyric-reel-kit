@@ -9,8 +9,9 @@ Stages, each one stopping the run if it fails:
   3. check_zones  every declared text_zone is actually empty
   4. captions     timed lines -> styled ASS
   5. assemble     panels + motion + text + grade -> the reel
-  6. qc           the ship gate, including the lyric gate
-  7. grade        the look gate: paper/ink on the reference values, vignette, grain (tools/grade.py)
+  6. picture      the rendered picture is the panels it claims, and the words are on screen
+  7. qc           the ship gate, including the lyric gate
+  8. grade        the look gate: paper/ink on the reference values, vignette, grain (tools/grade.py)
 
 Nothing is rendered until the words are on the vocal and the zones are clean, so a bad plan fails in
 seconds instead of after a render you then have to inspect by eye.
@@ -87,6 +88,9 @@ def main():
     plan["audio_master_file"] = mix_out
     json.dump(plan, open(a.plan, "w"), indent=1)
 
+    # the rendered pixels: are they the panels the plan claims, and are the words actually on screen?
+    # This is a pixel heuristic, not word verification.
+    run("picture_gate", [a.py, f"{here}/picture_gate.py", a.out, "--plan", a.plan])
     run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", a.plan])
     # lane/lyric-accuracy: does the text on screen match what is actually sung? qc.py proves the timing
     # is on the vocal; this proves the words are the ones in the audio.
