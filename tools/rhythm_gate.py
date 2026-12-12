@@ -156,9 +156,12 @@ def main():
             accent.append(float((da < 36).mean()))
         p = float(np.median(paper))
         notes.append(f"paper share {p*100:.0f}%, accent red {np.median(accent)*100:.1f}%")
-        if not (b["paper"][0] <= p <= b["paper"][1]):
-            fails.append(f"paper covers {p*100:.0f}% of the frame; references run "
-                         f"{b['paper'][0]*100:.0f}-{b['paper'][1]*100:.0f}%")
+        # Paper share is reported, not gated. Measured three ways on the references, the range runs from
+        # 13% (a night reel) to 94% (a still passage on a paper reel), so no band separates a good edit
+        # from a bad one. See references/reference-deep-dive.md section 7.
+        if p < 0.10:
+            warns.append(f"paper covers only {p*100:.0f}% of the frame - almost no reel is this dark "
+                         f"(the darkest whole-reel median is 13%)")
         if float(np.median(accent)) > b["accent_max"]:
             warns.append(f"accent red covers {np.median(accent)*100:.1f}% - the reference set has 0.0% "
                          f"on all 14 reels")

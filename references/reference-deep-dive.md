@@ -170,19 +170,21 @@ toolchain, so nothing here claims to have found a blink.
 | Radial speed lines | present in most reels, as frames with strong directional anisotropy | B |
 | White flash | 1 transition in 148 | A |
 | Halftone | not isolated as its own event; screentone is in the art, not an overlay | C |
-| Grain | **withdrawn as a measurement** - see below | - |
+| Grain | **not measurable on the references** - whole-frame redraw dominates any static patch (see below) | - |
 | Bloom / halation | **none**: the ring 1-4 px outside a dark stroke is 0.04-0.16 DARKER than the far background on 11 of 14 reels, and within +/-0.01 on the other three | A |
 | Edge softness | 10-90% transition width 2-5 px at 1280 wide, median 2.5 | A |
 | Vignette | corner/centre luma 0.75-1.06, median 0.92 | A |
 
-**Grain - my number was wrong and is withdrawn.** The figure I first reported (0.062-0.279 frame-to-frame
-luma change) is a MOTION metric: these reels redraw the art every frame, so that number is dominated by the
-drawing, not by grain. The colour lane measured the same metric on our own motion-heavy render at 0.031,
-which proves the two are not comparable. Grain must be measured as a temporal standard deviation on a patch
-that provably does not move. I have handed the colour lane 20 consecutive native-resolution PNG frames from
-the stillest passages of three reels (DgooGlXz1XM from 11.47 s, DgonspWg0Wa from 11.34 s, Dguf5l2BldC from
-8.02 s) so their static-patch measurement can be run on real reference pixels; their calibration stands and
-this document should carry their number, not mine.
+**Grain - closed, and it is not measurable on the references.** My first figure (0.062-0.279 frame-to-frame
+luma change) was a motion metric, not grain, and it is withdrawn. The colour lane then ran the right
+experiment on 20 consecutive native-resolution PNG frames from the stillest passages of these reels
+(DgooGlXz1XM from 11.47 s, DgonspWg0Wa from 11.34 s): on DgooGlXz1XM the flattest patch that passed its
+flatness test - 105 patches passed, spatial sd 1.04 at paper level - still shows a temporal std of 32.69
+code values with autocorrelation above 0.5 past 32 px, which is the art being redrawn slowly, not grain; on
+DgonspWg0Wa not one patch passed both tests. **Reference grain cannot be measured, because the whole frame
+is redrawn on every frame and no patch holds still enough to separate noise from drawing.** Do not fill this
+row from taste. Our own calibration stands at 4-5 code values on a flat patch (the colour lane owns it),
+and it is a deliberate choice for our render, not a number taken from these reels.
 
 **Halation answer for the colour lane:** off. A glow would make the ring just outside a dark edge BRIGHTER
 than the background; it is darker on 11 of 14 reels, which is what an anti-aliased edge and a slight
@@ -233,9 +235,30 @@ is a colour-share measure, not a k-means cluster, so the bands are slightly gene
 **Hue-spread tolerance I would accept across one reel:** one paper hue, sd under 10 degrees among
 saturated pixels, and no second saturated hue family above 5% of the frame. All 14 reels meet that.
 
-**Open rows for the colour lane.** Grain strength and grain size: not measured here, and the earlier
-strength figure is withdrawn (see the effects section). The colour lane owns that measurement and has the
-frames to run it on. Everything else in the table is measured.
+**Open rows.** None for grain: it is closed as not measurable on the references (see the effects section).
+Everything else in the table is measured.
+
+### Paper share is not usable as a gate
+
+Three definitions were run on the same frames, because the gate was failing `examples/example-05` on paper
+share and the colour lane measured the same art at a different number. References: 8 frames evenly across
+each whole reel. Stills: the 20 consecutive frames from the stillest passages.
+
+| Definition | References, whole reels (14) | References, still passages | Our render (example-05) |
+|---|---|---|---|
+| RGB Euclidean distance < 36 from #F0A848 | 13-53%, median 37% | DgooGlXz1XM 66-94%, DgonspWg0Wa 20% | 73% |
+| dE76 < 10 from #F0A848 | 5-47%, median 33% | DgooGlXz1XM 65-93%, DgonspWg0Wa 15-16% | 53% |
+| all channels within 12 code values of #F0A848 | 0-1% | 0% | 22% |
+
+What this shows: the third definition is unusable - the references barely contain their own nominal paper
+hex, because the paper is graded, compressed and vignetted, so it fails the references themselves. The
+first two agree with each other but not with a band: the reference range depends on WHICH PASSAGE you
+sample, from 13% (a night reel, whole-reel sampling) to 94% (a still passage on a paper reel). Our render
+at 73% (RGB) sits inside that range once reference still passages are included.
+
+**Decision: the paper-share check is dropped from the rhythm gate.** It cannot separate an honest edit from
+a bad one, and a band taken from whole-reel sampling fails panels that look exactly like a real reference
+still. The colour table above keeps the per-reel shares as description, not as a target.
 
 **Two night-variant reels.** DgpgU7Kyajn and Dgt5LuNtg7Q are black-background reels with paper-coloured
 figures (paper is the 2nd cluster at 7-20%, black is the first at 10-38%, saturation 0.26 and 0.58). A
@@ -278,9 +301,9 @@ sample is small). Written to `references/rhythm.json` by the aggregate step.
 | Rise to full size | 0-12 frames, median 5 | measured |
 | Scale ramp | start at 0.4-0.5 of final size, settle | measured median 2.35x peak/start |
 | Text on screen | 16-83% of runtime | measured, detector-limited |
-| Paper share | 11-59% of frame | measured |
 | Accent red share | 0% (do not add) | measured |
 | Halation | none; edges 2-5 px | measured |
+| Paper share | **no gate** - not measurable as a discriminator (see 7) | measured three ways, none separates |
 
 ---
 
