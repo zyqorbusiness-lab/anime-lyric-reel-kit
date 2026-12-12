@@ -81,6 +81,12 @@ def main():
     # end: a hook cut from a reel often carries a second of quiet after the last word, and keeping it
     # is dead air at the tail (the audio gate catches exactly that).
     target = min(track, end + 0.30) if track else end + 0.30
+    # Invariant, not a one-off edit: the reel must cover every caption it carries. A reel shorter than
+    # the last sung phrase cuts that phrase off, which is what the committed example did (16.96 s of
+    # reel against a 17.44 s lyric track). Refuse to write a plan that would clip the last line.
+    if end and target + 1e-6 < end:
+        sys.exit(f"refusing to write {a.plan}: the reel would run {target:.2f}s but the last caption ends "
+                 f"{end:.2f}s, so the closing line would be cut off")
     if new:
         delta = round(target - sum(x["dur"] for x in new), 2)
         if abs(delta) >= 0.01:
