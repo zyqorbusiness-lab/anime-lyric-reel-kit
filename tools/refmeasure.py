@@ -813,6 +813,7 @@ def aggregate(files, rules_path):
         shot_len=dict(n=len(shot), min=round(min(shot), 3), p10=pct(shot, 10), median=pct(shot, 50),
                       p90=pct(shot, 90), max=round(max(shot), 3),
                       share_under_1_3=round(float(np.mean(np.array(shot) < 1.3)), 3),
+                      share_under_0_7=round(float(np.mean(np.array(shot) < 0.7)), 3),
                       gate=[0.5, 2.6], median_gate=[1.1, 1.9]),
         cuts=dict(n=len(kinds), on_beat_share=round(float(np.mean(on_beat)), 3) if on_beat else None,
                   abs_offset_ms=dict(median=pct(off_ms, 50), p90=pct(off_ms, 90)),

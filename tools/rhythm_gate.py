@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_RULES = os.path.join(HERE, "..", "references", "rhythm.json")
 
 FALLBACK = dict(
-    shot_median=(0.8, 1.6), shot_short_share=0.30, shot_max=6.0, shot_min=0.12,
+    shot_median=(0.8, 1.6), shot_short_share=0.176, shot_max=6.0, shot_min=0.12,
     smear_share=0.10, flash_max=2,
     hold=(0.40, 3.40), gap=(0.090, 2.200), gap_warn=0.150,
     up_share=(0.16, 0.83), paper=(0.11, 0.59), accent_max=0.03,
@@ -38,8 +38,11 @@ def load_bands(path):
             s = r.get("shot_len", {})
             if s.get("median_gate"):
                 b["shot_median"] = tuple(s["median_gate"])
-            if s.get("share_under_1_3") is not None:
-                b["shot_short_share"] = max(0.20, min(0.50, s["share_under_1_3"] * 0.45))
+            # Fast hits: the references run 35% of shots under 0.7 s. The floor is HALF that, because the
+            # cut detector over-splits long smears (a documented bias, see reference-deep-dive.md 3), so a
+            # plan should not be asked to match a number the detector inflated.
+            if s.get("share_under_0_7") is not None:
+                b["shot_short_share"] = round(s["share_under_0_7"] * 0.5, 3)
             if s.get("max"):
                 b["shot_max"] = max(3.0, min(8.0, s["max"]))
             t = r.get("transitions", {})

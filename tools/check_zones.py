@@ -77,7 +77,8 @@ def main():
         if not zone or zone not in ZONES:
             rows.append(dict(shot=i, zone=None, score=None, verdict="no zone declared"))
         else:
-            ln = lines[i] if i < len(lines) else None
+            li = s.get("line", i)          # a held take covers several lines; its first one is what plays
+            ln = lines[li] if 0 <= li < len(lines) else None
             hero = ln[2] if ln else "Mai tere"
             rest = ln[3] if ln else "deewane"
             m = subject_mask(s["image"], float(s.get("zoom", 0.08)), s.get("move", "drift"))

@@ -47,11 +47,24 @@ def main():
     notes.append(f"{w}x{h} {v.get('avg_frame_rate')} {dur:.2f}s")
     if a.plan:
         plan=json.load(open(a.plan))
+        # Shot bounds: the style bible's 0.5-2.6 s band came from contact sheets. The frame-level study of
+        # the same 14 reels (references/reference-deep-dive.md) measures fast hits at 0.12 s and held takes
+        # up to 15.9 s, so when the study is present the gate uses ITS rails and the shape is checked by
+        # rhythm_gate.py (median and fast-hit share) instead of a single band.
+        lo_d, hi_d = 0.5, 2.6
+        rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "references", "rhythm.json")
+        if os.path.exists(rp):
+            try:
+                _r = json.load(open(rp))["shot_len"]
+                lo_d = max(0.12, float(_r["min"]))
+                hi_d = min(16.0, max(2.6, float(_r["max"])))
+            except Exception:
+                pass
         for i,s in enumerate(plan["shots"]):
             # Measured across 120 cut intervals in 14 references: median 1.33 s, 47% under 1.3 s, and
             # holds up to 6.7 s. A single narrow band would reject a faithful copy, so gate the shape:
             # every shot inside 0.5-2.6 s and the MEDIAN inside 1.1-1.9 s.
-            if not (0.5<=s["dur"]<=2.6): fails.append(f"shot {i} dur {s['dur']}s outside 0.5-2.6s")
+            if not (lo_d<=s["dur"]<=hi_d): fails.append(f"shot {i} dur {s['dur']}s outside {lo_d}-{hi_d}s")
             if not s.get("image"): fails.append(f"shot {i} has no image")
         durs=sorted(sh["dur"] for sh in plan["shots"])
         if durs:
