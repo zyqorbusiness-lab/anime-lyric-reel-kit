@@ -51,3 +51,23 @@ gets the flash. Much closer to the reference than test 1.
   panels are stills moved by camera only. The model route (image-to-video per panel) is the real fix and is
   not wired in yet.
 - Song audio in the test is the reference's own track, private test only.
+
+## Cycle 3 — 2026-12-12
+
+**Changed.** Automatic text placement rewritten in `captions_ass.py`. The emptiness test now scores
+saturation-defined paper instead of ink density, scores the framing the video actually shows (shot `zoom`
+and the 1.12 `drift` scale applied before scoring), shrinks a line until it fits between its anchor and the
+frame edge, and haloes glyphs in paper colour on shots with no calm cell. SKILL.md Step 6 documents the
+three rules; traps 19-20 added.
+
+**Test 3 (out/test-13.mp4).** 15.66 s, 11 shots at 1.42 s, 8 lyric lines, GATE: PASS. Placement is now
+correct on 9 of 11 shots: "Mai tere" sits in clean paper at the top right, "aisi / vaisi baatein" moved from
+the shirt to empty paper at bottom left, "Dil ye mera" and "Mai tera" on the closing wide are in the sky.
+No line runs off the frame any more.
+
+**What still fails (cycle 4).**
+- Two shots still put words on pale hair: the two-shot at 0-1.4 s (top-right corner clips the girl's hair)
+  and the long-hair close-up. When a panel is 80% subject there is no calm cell, and the halo keeps the text
+  readable but it still sits on hair. Real fix: a subject mask (segment the line art, then score the
+  remaining paper) instead of a 12-cell grid.
+- Camera-only motion still. The image-to-video route in the prompt library is not wired into `assemble.py`.

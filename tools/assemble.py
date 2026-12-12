@@ -7,7 +7,8 @@ def run(cmd):
     if p.returncode!=0: raise SystemExit("FAILED: "+" ".join(cmd[:8])+"\n"+p.stderr[-1500:])
     return p
 
-MOVES={"in":"z='min({zmax},1+{amt}*on/{frames})'",
+MOVES={"drift":"z='min({zmax},1+{amt}*on/{frames})'",
+       "in":"z='min({zmax},1+{amt}*on/{frames})'",
        "out":"z='max(1.0,{zmax}-{amt}*on/{frames})'",
        "pan_l":"z='1.06'",
        "none":"z='1.0'"}
@@ -23,6 +24,9 @@ def shot_clip(s,i,td):
         x="iw/2-(iw/zoom/2)"; y="ih/2-(ih/zoom/2)"
     vf=(f"scale={w*2}:{h*2}:force_original_aspect_ratio=increase,crop={w*2}:{h*2},"
         f"zoompan={z}:x='{x}':y='{y}':d=1:s={w}x{h}:fps={fps},setsar=1")
+    if mv=="drift":
+        vf+=(f",scale={int(w*1.12)}:{int(h*1.12)},rotate='0.006*sin(2*PI*t/3.4)':fillcolor=black@0,"
+             f"crop={w}:{h}:(iw-{w})/2+2*sin(t*1.3):(ih-{h})/2+2*cos(t*1.1)")
     if s.get("shake"): vf+=f",crop={w-8}:{h-8}:8+3*sin(n*1.7):8+3*cos(n*2.3),scale={w}:{h}"
     fx=s.get("fx","")
     if "whip" in fx:

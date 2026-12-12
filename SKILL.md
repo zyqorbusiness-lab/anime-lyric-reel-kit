@@ -83,6 +83,25 @@ python3 tools/captions_ass.py build/beatmap.json lyrics.txt --style paper --out 
 Two tiers per line (`hero` + `rest`), jitter, 80 ms pop-in, safe margins. Then check every line against the
 frame it lands on: no word over a face, no word off the edge, no line longer than 3 words at hero size.
 
+**Automatic placement.** Add `--zones-from examples/example-01/plan.json` and each line goes to the calmest
+paper region of the shot it plays on: a 4x3 grid is scored per shot and the best cell wins.
+
+- The mask is **saturation**, not brightness. Paper `#F0A860` is the only strongly saturated colour in the
+  frame; pale hair, white shirts and eye whites are near-neutral. A brightness or "ink density" test treats
+  all three as empty and parks lyrics on a head. This is the single biggest placement bug.
+- Score the **framing the video shows**, not the panel file. `assemble.py` zooms (`zoom`, default 1.08) and
+  the `drift` move scales 1.12 before cropping, which drags edge subjects inward under the text. The tool
+  applies the same crop before scoring.
+- Hard shots (close-ups where nothing scores calm) get a paper-coloured glyph halo so ink text stays legible
+  on top of art instead of vanishing into a tie.
+- **Override per line** when a shot has no good cell: put a zone name in the 5th field of the lyric line
+  (`start|end|hero|rest|tr`), zones `tl tc tr ml mr bl bc br`. Judge it on a rendered frame, not on the panel.
+
+```
+python3 tools/captions_ass.py build/beatmap.json lyrics.txt --style paper \
+  --zones-from examples/example-01/plan.json --out build/lyrics.ass
+```
+
 ### Step 7 — Assemble and gate
 ```
 python3 tools/assemble.py build/plan.json --out out/reel.mp4

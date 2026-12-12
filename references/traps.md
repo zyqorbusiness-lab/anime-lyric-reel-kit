@@ -28,3 +28,8 @@
 17. **Fake "hand-drawn" texture.** A grain overlay on a 3D render does not make it line art. Fix: the art
     itself must be ink on paper.
 18. **Skipping the gate.** Every failure above is caught by `qc.py` before upload. Run it.
+19. **Words on a head.** Auto-placement parks a lyric on hair or a shirt. Cause: the emptiness test reads
+    brightness, and pale hair and white shirts are as bright as paper. Fix: score paper by saturation
+    (`captions_ass.py`), and score the cropped framing, not the panel.
+20. **Words under the crop.** A zone is empty in the panel but the zoom/drift crop pulls a head into it. Fix:
+    apply the shot's effective zoom before scoring, or override the zone for that line.
