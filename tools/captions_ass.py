@@ -156,6 +156,17 @@ OVERRIDE_INK = 0.12      # the stricter bar an explicit per-line override has to
 MAX_FACE = 0.02
 
 
+def worst_cell(reg):
+    """Worst 3x3 cell of a box. zone_ink.py scores max(mean, worst cell): a line can sit on 5%
+    mean ink and still put a whole word across an eye, and the mean alone hides that."""
+    h, w = reg.shape
+    if h < 3 or w < 3:
+        return float(reg.mean())
+    return max(float(reg[int(gy * h / 3):int((gy + 1) * h / 3),
+                          int(gx * w / 3):int((gx + 1) * w / 3)].mean())
+               for gy in range(3) for gx in range(3))
+
+
 def eval_shots(masks, start, end, rect, w, h, max_ink=OVERRIDE_INK, max_face=MAX_FACE,
                min_overlap=0.12, placement_ink=PLACEMENT_INK):
     """Per-shot verdict for one rendered box: ink under it, face overlap, inside the safe area.
@@ -167,11 +178,13 @@ def eval_shots(masks, start, end, rect, w, h, max_ink=OVERRIDE_INK, max_face=MAX
     out = []
     for i in shots_covered(masks, start, end):
         a0, b0, subj, _zone, faces = masks[i]
-        ink = ink_under(subj, rect, w, h)
+        mean = ink_under(subj, rect, w, h)
+        ink = max(mean, ink_under_worst(subj, rect, w, h))
         fv = tm.face_share(rect, faces, w, h)
         ov = round(min(b0, end) - max(a0, start), 3)
         inside = tm.inside_safe(rect, w, h)
-        out.append(dict(shot=i, start=round(a0, 2), end=round(b0, 2), overlap=ov, ink=round(ink, 3),
+        out.append(dict(shot=i, start=round(a0, 2), end=round(b0, 2), overlap=ov,
+                        ink=round(ink, 3), ink_mean=round(mean, 3), ink_worst=round(ink, 3),
                         face=round(fv, 3),
                         # two separate verdicts, named for the two bars: a line at 0.20 ink
                         # passes placement and still fails an override, and the trace says so
@@ -205,6 +218,18 @@ def rendered_box(events, w, h):
         return None
     return (min(r[0] for r in rects), min(r[1] for r in rects),
             max(r[2] for r in rects), max(r[3] for r in rects))
+
+
+def ink_under_worst(subj, rect, w, h):
+    """Worst 3x3 cell of the box - the same statistic zone_ink.py applies."""
+    if subj is None:
+        return 0.0
+    H, W = subj.shape
+    x0, y0, x1, y1 = rect
+    c0, c1 = max(0, int(x0 / w * W)), max(int(x1 / w * W), int(x0 / w * W) + 1)
+    r0, r1 = max(0, int(y0 / h * H)), max(int(y1 / h * H), int(y0 / h * H) + 1)
+    reg = subj[r0:min(H, r1), c0:min(W, c1)]
+    return worst_cell(reg) if reg.size else 1.0
 
 
 def ink_under(subj, rect, w, h):

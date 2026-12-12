@@ -187,6 +187,15 @@ will be written - the same `\fs`, `\fsp`, `\pos`, `\an`, `\frz` tags, parsed by 
 `typo_check.py` uses - not from a second estimate of the layout. `--trace FILE` records it with
 `"box_source": "rendered ASS"`.
 
+**The ink statistic is zone_ink's.** A box is scored as `max(mean, worst 3x3 cell)`, the same
+statistic `tools/zone_ink.py` applies: a line can sit on 5% mean ink and still put a whole word
+across an eye, and the mean alone hides it. The mean is kept beside it as `ink_mean` in the
+trace. Measured against zone_ink on the integration tree (13 shots, 17.67 s), the two readers
+now agree to +/-0.001 on the eleven clean lines and to -0.028 / +0.012 on the two busy ones; the
+residual is the box, not the statistic - this reader takes the rotated AABB of the ink box,
+zone_ink takes the pixel AABB of the drawn glyphs at the caption's mid instant, which differ by
+2-6 px upright and 7-19 px tilted.
+
 **Two bars, named separately.** `check_zones.py` gates placement at **0.28** ink under the box.
 An explicit override has to clear a stricter **0.12**. The trace reports both per shot
 (`placement_ok`, `override_ok`, `placement_bar`, `override_bar`), so a line at 0.20 ink reads as
