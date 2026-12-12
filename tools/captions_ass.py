@@ -42,7 +42,18 @@ STYLES = {
                   halo="&H00000000&"),
 }
 
-DEFAULTS = dict(hero_em=None, rest_em=None, tracking_hero=None, tracking_rest=None,
+# Display modes, all built from the six faces already in assets/fonts. The reference set mixes a
+# high-contrast serif, a heavy condensed display, a condensed sans and an inscriptional serif,
+# sometimes inside one reel (reference-deep-dive.md §1.4), so the look is a per-reel choice.
+DISPLAY = {
+    "serif":     dict(hero_font="Playfair Display",       rest_font="Cormorant Garamond Light"),
+    "heavy":     dict(hero_font="Anton",                  rest_font="Inter"),
+    "condensed": dict(hero_font="Teko Light",             rest_font="Inter"),
+    "roman":     dict(hero_font="Marcellus",              rest_font="Cormorant Garamond Light"),
+}
+
+DEFAULTS = dict(display="serif", min_gap_ms=0, hold_cap_ms=0, max_early_exit_ms=30,
+hero_em=None, rest_em=None, tracking_hero=None, tracking_rest=None,
                 hero_font=None, rest_font=None,
                 kinetic="pop", pop_ms=170, pop_from=43, fade_in=0,
                 word_stagger_ms=55, sweep_ms=140, sweep_steps=4, sweep_first=0.18,
@@ -63,6 +74,8 @@ def load_cfg(args, plan_path):
         cfg.update({k: v for k, v in json.load(open(args.typography)).items() if k in DEFAULTS})
     if args.kinetic:
         cfg["kinetic"] = args.kinetic
+    if getattr(args, "display", None):
+        cfg["display"] = args.display
     if args.fade_in is not None:
         cfg["fade_in"] = args.fade_in
     if args.seed is not None:
@@ -172,6 +185,9 @@ def main():
                     help="ms of fade-in on each line; 0 puts the word up with the voice")
     ap.add_argument("--zones-from", default="",
                     help="plan.json: use each shot's declared text_zone, else place the line in the emptiest region")
+    ap.add_argument("--display", default=None, choices=sorted(DISPLAY),
+                    help="hero/support face pair (default serif)")
+    ap.add_argument("--stats", action="store_true", help="print the behaviour numbers as JSON")
     ap.add_argument("--kinetic", default=None, choices=["pop", "word", "sweep"],
                     help="how a line arrives (default pop)")
     ap.add_argument("--typography", default="", help="json file of typography settings")
@@ -182,6 +198,11 @@ def main():
     tm.set_fonts_dir(a.fontsdir)
     cfg = load_cfg(a, a.zones_from)
     # a plan or --typography file may name its own faces; keep the style's other fields
+    disp = DISPLAY.get((cfg.get("display") or "serif").lower())
+    if disp is None:
+        print(f"WARN display {cfg.get('display')!r} unknown - using 'serif'", file=sys.stderr)
+        disp = DISPLAY["serif"]
+    st = dict(st, hero_font=disp["hero_font"], rest_font=disp["rest_font"])
     st = dict(st, hero_font=cfg.get("hero_font") or st["hero_font"],
                   rest_font=cfg.get("rest_font") or st["rest_font"])
     # A real Bold / SemiBold cut beats libass's synthetic embolden, which thickens the strokes
@@ -264,7 +285,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             halo = f"\\bord{bord}\\3c{st['halo']}"
 
         style = "Accent" if (accent_every and i % accent_every == 2) else "Hero"
-        events = kt.line_events(geo, l["start"], l["end"], style, "Rest", cfg_line)
+        # C22: the gap to the next line is a property of the track, but the type layer can leave
+        # one where the track has room. `min_gap_ms` holds the line short of the next line's
+        # start, `hold_cap_ms` caps a long hold, and both are bounded by `max_early_exit_ms` so
+        # the words never leave the voice by more than qc.py tolerates.
+        end = l["end"]
+        nxt = lines[i + 1]["start"] if i + 1 < len(lines) else None
+        early = float(cfg.get("max_early_exit_ms", 30)) / 1000.0
+        floor_end = l["end"] - early
+        if nxt is not None:
+            end = min(end, nxt - float(cfg.get("min_gap_ms", 0) or 0) / 1000.0)
+        cap = float(cfg.get("hold_cap_ms", 0) or 0) / 1000.0
+        if cap > 0:
+            end = min(end, l["start"] + cap)
+        end = max(floor_end, end)
+        events = kt.line_events(geo, l["start"], end, style, "Rest", cfg_line)
         for e in events:
             p = geo["hero"] if e["style"] in ("Hero", "Accent") else geo["rest"]
             tags = e["tags"] + f"\\fs{p['size']}\\fsp{p['tracking']:g}" + (halo if halo else "")
@@ -275,6 +310,38 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                          events=len(events), halo=bool(halo), desc=tm.describe(geo, w, h)))
 
     open(a.out, "w", encoding="utf-8").write(head + "\n".join(ev) + "\n")
+    if a.stats:
+        import statistics as _st
+        spans = [(r["line"], l["end"] - l["start"]) for r, l in zip(rows, lines)]
+        # on-screen share: the union of the emitted event spans over the reel
+        iv = sorted((e["start"], e["end"]) for e in [dict(start=x[0], end=x[1]) for x in
+                    [(float(ln.split(",")[1].strip().split(":")[0]) * 0 + 0, 0)]]) if False else None
+        import re as _re
+        def _ts(x):
+            hh, mm, ss = x.split(":"); return int(hh) * 3600 + int(mm) * 60 + float(ss)
+        spans2 = []
+        for line in ev:
+            f = line.split(",", 3)
+            spans2.append((_ts(f[1]), _ts(f[2])))
+        spans2.sort()
+        merged = []
+        for s0, s1 in spans2:
+            if merged and s0 <= merged[-1][1] + 1e-6:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], s1))
+            else:
+                merged.append((s0, s1))
+        covered = sum(b - a0 for a0, b in merged)
+        reel = max(b for _, b in merged) - min(a0 for a0, _ in merged)
+        gaps = [lines[k + 1]["start"] - lines[k]["end"] for k in range(len(lines) - 1)]
+        print(json.dumps(dict(
+            lines=len(lines), events=len(ev),
+            on_screen_share=round(covered / reel, 3) if reel else 0,
+            hold_s_median=round(_st.median([b - a0 for a0, b in merged]), 2),
+            gap_ms_median=round(_st.median(gaps) * 1000) if gaps else None,
+            gap_ms_min=round(min(gaps) * 1000) if gaps else None,
+            pop_ms=cfg.get("pop_ms"), pop_from=cfg.get("pop_from"),
+            ramp_ratio=round(100.0 / float(cfg.get("pop_from") or 100), 2),
+            display=cfg.get("display"), kinetic=cfg.get("kinetic"))))
     if a.report:
         for r in rows:
             print(f"line {r['line']:2d} {r['zone']:2s} rot{r['rot']:+g} ink {r['ink']:.2f} "

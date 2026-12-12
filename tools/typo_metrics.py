@@ -72,6 +72,10 @@ HERO_EM = (90.0, 170.0)      # hero word: 90-170 px
 REST_EM = (40.0, 70.0)       # support words: 40-70 px
 HERO_TARGET = 128.0          # what the style has always asked for, now actually delivered
 REST_TARGET = 54.0
+# The reference study measures the hero band as glyph INK (cap height): 62-120 px at 720p,
+# support 18-60 px. That is the band the gate checks, alongside the em band the bible quotes.
+CAP_HERO = (62.0, 120.0)
+CAP_REST = (18.0, 60.0)
 GAP_FRAC = 0.16              # ink-to-ink gap between the two tiers, as a share of hero em
 
 _font_cache, _adv_cache = {}, {}
@@ -116,6 +120,8 @@ def face(family, fontsdir=""):
     d["em_factor"] = spec["upem"] / float(total)
     d["asc_frac"] = spec["win_asc"] / float(total)
     d["font"] = ImageFont.truetype(path, 200)   # one reference size; all maths is proportional
+    b = d["font"].getbbox("H")
+    d["cap_frac"] = (b[3] - b[1]) / 200.0       # cap height as a share of em, from the file
     _font_cache[key] = d
     return d
 
