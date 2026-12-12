@@ -410,7 +410,22 @@ def cmd_calibrate(a):
 
 def cmd_measure(a):
     plan = json.load(open(a.plan)) if a.plan else None
-    fr = read_frames(a.video, vf="fps=1")
+    # Paper must be sampled on a stable frame INSIDE each shot, not at fixed 1 s offsets. A 1 fps sample
+    # lands exactly on a cut whenever a cut sits near a whole second, and a transition frame is a blend of
+    # two panels: that is where the 5.0 s and 10.0 s "outliers" came from, not from the art.
+    paper_ss, paper_note = [], "1 fps fixed offsets (no plan supplied)"
+    if plan and plan.get("shots"):
+        t0 = 0.0
+        for sh in plan["shots"]:
+            d = sh.get("dur") or (sh.get("end", 0) - sh.get("start", 0))
+            if d > 0.12:
+                paper_ss.append((t0 + d * 0.5, str(sh.get("image", "")).rsplit("/", 1)[-1]))
+            t0 += d
+        paper_note = f"mid-shot frame for each of {len(paper_ss)} shots"
+    if paper_ss:
+        fr = np.stack([read_frames(a.video, n=1, ss=t)[0] for t, _ in paper_ss])
+    else:
+        fr = read_frames(a.video, vf="fps=1")
     st = [frame_palette(f) for f in fr]
     paper = np.mean([s["paper"] for s in st], axis=0)
     plab = to_lab(paper / 255.0)
@@ -434,11 +449,16 @@ def cmd_measure(a):
                 return i, name
         return None, ""
     per_frame = []
-    for idx, s in enumerate(st):
+    for idx, s in (enumerate(st) if not paper_ss else []):
         rgb = [int(x) for x in s["paper"]]
         d = float(de76(to_lab(np.array(s["paper"]) / 255.0), plab))
         i, name = shot_at(float(idx))
         per_frame.append(dict(frame=idx, t=idx, shot=i, panel=name, paper=rgb, dE=round(d, 2)))
+    if paper_ss:
+        per_frame = [dict(frame=k, t=round(t, 2), shot=k, panel=name,
+                          paper=[int(x) for x in st[k]["paper"]],
+                          dE=round(float(de76(to_lab(np.array(st[k]["paper"]) / 255.0), plab)), 2))
+                     for k, (t, name) in enumerate(paper_ss)]
     per_frame.sort(key=lambda r: r["dE"], reverse=True)
     vig = float(np.median([vignette_drop(f) for f in fr]))
     dur = len(fr)
@@ -464,7 +484,7 @@ def cmd_measure(a):
     rep = dict(video=a.video, frames=len(st), duration=round(dur, 2),
                paper=[int(x) for x in paper.round()], paper_lab=[round(float(x), 2) for x in plab],
                paper_dE=round(de76(plab, target_lab), 2), hue_spread_dE=round(spread, 2),
-               paper_per_frame=per_frame,
+               paper_per_frame=per_frame, paper_sampling=paper_note,
                ink=[int(x) for x in ink.round()], ink_L=round(ink_L, 2), contrast=round(cr, 2),
                paper_share=round(float(np.mean([s["paper_share"] for s in st])), 3),
                ink_share=round(float(np.mean([s["ink_share"] for s in st])), 3),
@@ -528,6 +548,7 @@ def cmd_measure(a):
               f"{rep['paper_dE']}  (limit {BANDS['paper_dE']})")
         print(f"  ink     #{''.join('%02X' % c for c in rep['ink'])}  L*{rep['ink_L']}   contrast "
               f"{rep['contrast']}:1  (reference {TARGET['contrast_ratio']}:1, floor {BANDS['contrast_min']})")
+        print(f"  paper sampled: {rep.get('paper_sampling','')}")
         print(f"  hue spread across frames {rep['hue_spread_dE']} dE76 (limit {BANDS['hue_spread_dE']})")
         for r in rep.get("paper_per_frame", [])[:5]:
             if r["dE"] <= 0.5:
