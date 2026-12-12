@@ -53,3 +53,41 @@ mass, which is right on close shots and wrong on wide ones - on p13_wide the roa
 box starts at the knees and leaves the heads out. A head is the top of a figure, not the densest cell of a
 frame. What it needs is a head detector, then the same draw-and-look proof panel by panel. Until then the
 nine are unverified, and that is stated rather than assumed.
+
+## The 13 failures and 1 error, each with its cause
+
+Named, not fixed: every one of these is a mechanism question and several are test fixtures that no longer
+describe the code. The failure set is identical at 2862133 (verified by running the suite in a worktree at
+each hash), so none of it is new.
+
+- `test_check_zones::test_without_an_ass_it_refuses_to_guess` and `test_the_fallback_refuses_to_score_without_zone_ink`:
+  check_zones now refuses at plan load through plan_guard, so its own "cannot verify placement" and
+  "refuses to score without zone_ink" messages are unreachable. Two refusal paths, one dead. Same treatment
+  as the eight deleted tests: re-point at the guard's message or delete.
+- `test_docs_contract::test_every_zone_the_tools_accept_is_documented`: the test reads `captions_ass.ZONES`;
+  the zone vocabulary lives in `typo_metrics.ZONES` now. The module moved, the test did not.
+- `test_every_tool_is_mentioned_somewhere_in_the_docs`: `assemble_vertical.py` (the 9:16 lane) is in neither
+  SKILL.md nor README.md.
+- `test_every_tool_usage_line_advertises_only_flags_it_has`: grade.py's docstring usage line advertises
+  `--plan` in a form the top-level parser does not accept, because `--plan` belongs to the `measure`
+  subcommand. The contract test parses the docstring against the top-level parser.
+- `test_gates::test_c30_unknown_zone_fails`: plan_guard names the unknown zone, but it exits before the JSON
+  report exists, and the test reads the report. The zone IS named, on stderr.
+- `test_make_reel::test_a_busy_zone_stops_the_run_before_anything_is_rendered` and
+  `test_a_wrong_line_count_stops_at_the_aligner`: both die on `Media.shots_durs`, an attribute the conftest
+  fixture no longer has. Fixture API drift; the tests never reach the behaviour they name.
+- `test_make_reel::test_one_command_runs_the_whole_chain`: the pipeline runs and then grade rejects the
+  fixture reel on two numbers - grain 0.0 (band 2.5-5.5) and saturation 0.596 (band top 0.58). The fixture's
+  panels are synthetic flat fills: no grain to measure and one saturation mode across every panel. A
+  synthetic fixture cannot satisfy gates that describe the style, so the test's "the whole chain passes"
+  needs either a fixture that carries grain and the right paper, or a documented exemption.
+- `test_picture_gate::test_a_real_reel_passes_and_every_shot_shows_its_panel` and
+  `test_a_reel_with_the_words_never_drawn_fails`: both pin the exact string "16 of 16 shots show their own
+  panel"; the pipeline fixture now produces 19 shots because make_reel re-cuts at the lyric lines. Count in a
+  message, same class as the two already rewritten to assert the property.
+- `test_qc::test_audio_start_shifts_the_vocal_into_reel_time` and `test_lyric_gate_passes_a_track_timed_by_the_aligner`:
+  qc rejects lyric line 0 at -0.4s with "does not sit inside the shot(s) drawn for it". The fixture's hook
+  starts mid-phrase, so the first line legitimately begins before reel time. Open question, not a
+  test-only issue: should qc clamp a line that starts before the reel to 0 rather than fail it?
+- `test_golden::test_pipeline_numbers_match_the_committed_baseline` (error): it needs the pipeline's numbers,
+  and the pipeline fixture fails at grade for the reason above.
