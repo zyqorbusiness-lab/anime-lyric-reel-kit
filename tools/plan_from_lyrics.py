@@ -67,7 +67,10 @@ def main():
     # The reel must be exactly as long as the audio it carries, and must cover the last caption.
     # Reconciliation, not a blind trailing shot: the last shot absorbs the difference, so there is no
     # dead air at the tail and no clipped closing line.
-    target = max(track, end + 0.10) if track else end + 0.10
+    # The reel ends where the SUNG PHRASE ends plus a short tail, not where the audio file happens to
+    # end: a hook cut from a reel often carries a second of quiet after the last word, and keeping it
+    # is dead air at the tail (the audio gate catches exactly that).
+    target = min(track, end + 0.30) if track else end + 0.30
     if new:
         delta = round(target - sum(x["dur"] for x in new), 2)
         if abs(delta) >= 0.01:
