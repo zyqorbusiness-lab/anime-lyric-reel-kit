@@ -59,18 +59,18 @@ def media(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def plan_take(tmp_path_factory, media):
-    """A 10-shot 640x360 plan whose zones are clean and whose audio has 10 sung phrases."""
+    """A 10-shot 640x360 plan whose zones are clean and whose audio has 10 sung phrases.
+
+    Each panel is drawn with variant=i so no two shots are the same picture, and each shot
+    takes its length from the fixture audio (media.durs_take) so the cuts land on the sung
+    phrases the lyric file describes.
+    """
     d = tmp_path_factory.mktemp("tinyplan")
     shots = []
     for i in range(10):
         img = str(d / f"p{i}.jpg")
-<<<<<<< HEAD
-        F.make_panel(img, w=640, h=360, ink_side="right")
-        shots.append(dict(image=img, dur=1.6, move="push", zoom=0.07, text_zone="ml"))
-=======
         F.make_panel(img, w=640, h=360, ink_side="right", variant=i)
-        shots.append(dict(image=img, dur=dur, move="push", zoom=0.07, text_zone="ml"))
->>>>>>> Cycle 18d (lane QA/CI): picture_gate.py - the rendered pixels against the panels and the words
+        shots.append(dict(image=img, dur=media.durs_take[i], move="push", zoom=0.07, text_zone="ml"))
     plan = str(d / "plan.json")
     write_plan(plan, shots, audio=media.song_take, ass=str(d / "lyrics.ass"),
                lyrics=dict(file=str(d / "lyrics.txt"), audio_sha256="PENDING", title="fixture"))
