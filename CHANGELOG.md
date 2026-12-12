@@ -297,3 +297,18 @@ two smear frames mid-blur, which is what a three-frame effect looks like when sa
 **What still fails.**
 - Motion is still camera-only. The smear fixes the transition, not the character animation.
 - The gate cannot read words: timing against this track is proven, lyric correctness is not.
+
+## Cycle 15 — 2026-12-12
+
+**Changed.** New `tools/make_reel.py`: one command runs vocal_align -> beatmap -> check_zones -> captions ->
+assemble -> qc, stopping at the first failure. It rewrites `plan.lyrics` with the fresh track hash after
+aligning, so the lyric gate is always checking the audio that was actually used. SKILL.md and the README now
+lead with it; the stage-by-stage commands stay for iterating.
+
+**Test 15.** Ran it end to end on example-05 with the real lyric source: all six stages, GATE: PASS, 16.63 s,
+"13 lines, 13 phrases, covers 18.1s of the track, hash ok". Then the negative case - the same plan with only
+8 of the 13 lyric lines: it stops at vocal_align, prints the 13 detected phrases, and writes no video at all.
+
+**What still fails.**
+- Motion is camera-only; the smear fixed transitions, not character animation.
+- The gate cannot read words.

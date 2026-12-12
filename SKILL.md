@@ -41,6 +41,17 @@ Deviating from a rule is allowed only if you say which rule and why in the run l
 
 ## Pipeline
 
+One command runs the whole chain with the gates in the way:
+
+```
+python3 tools/make_reel.py examples/example-05/plan.json \
+  --lines examples/example-04/lyrics_source.txt --out out/reel.mp4
+```
+Stages: vocal_align (real lines on the real vocal) → beatmap → check_zones → captions → assemble → qc. A
+failure stops the run before anything is rendered, so a wrong line list or a busy text zone costs seconds,
+not a render you then have to inspect. The steps below are what each stage does; use them individually when
+you are iterating on one of them.
+
 ### Step 1 — Song
 Pick the hook first, then design. `tools/hook_finder.py song.wav` scores every 15–18 s window for energy,
 lift and dead air and prints the ffmpeg cut; use it to find the window, then judge it by ear. `references/song-hook-and-lyrics.md` has the search patterns and the

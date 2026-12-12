@@ -23,6 +23,7 @@ model you already have (Gemini/Veo, Imagen, local).
 | `tools/hook_finder.py` | Finds the best 15–18 s hook window in a full song, offline: energy, lift, dead air, beat-snapped. |
 | `tools/beatmap.py` | Song → bpm, beat grid, section energy, suggested cut plan. |
 | `tools/texture.py` | Procedural manga speed lines, halftone, paper grain, flash frames. |
+| `tools/make_reel.py` | Runs the whole chain in order with the gates in the way; stops before rendering on a bad line list or busy zone. |
 | `tools/check_zones.py` | Pre-render check: is each shot's declared `text_zone` actually empty? |
 | `tools/captions_ass.py` | The typography engine: lyric lines → styled ASS subtitles. |
 | `tools/assemble.py` | Beat-synced assembly: panels + motion + overlays + text + grade. |
@@ -34,6 +35,11 @@ model you already have (Gemini/Veo, Imagen, local).
 ## Quick start
 
 ```bash
+# the whole chain, gated, in one command
+python3 tools/make_reel.py examples/example-05/plan.json \
+  --lines examples/example-04/lyrics_source.txt --out out/reel.mp4
+
+# or stage by stage:
 # 1. study a new reference
 python3 tools/reference_study.py ref.mp4 --out study/ref
 
