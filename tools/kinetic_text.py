@@ -4,12 +4,12 @@
 Three behaviours, all inside what the references actually do (the words land on the voice and
 stay put; the movement is in the arrival, not in a drifting line):
 
-  pop    the whole line lands at once, 80 ms scale 0.94 -> 1.0. The default, and what
-         captions_ass.py always meant to do - the old tag pair was written in the wrong order,
-         so libass applied the 0.94 as a permanent state and the line never reached full size
-         (measured on the old output: 552 px wide at 120 ms, 521 px at 1200 ms - the pop ran
-         backwards and the line ended 6% small).
-  word   the support line arrives word by word, each word popping on its own stagger. Words
+  pop    the whole line lands in one gesture: 170 ms scale 0.43 -> 1.0. The default, because
+         that is what the 14 reels do (reference-deep-dive.md §4: rise to full size median 5
+         frames, peak/start height ratio median 2.35x). The old tag pair was written in the
+         wrong order, so libass applied the 0.94 as a permanent state and the line never
+         reached full size (552 px wide at 120 ms, 521 px at 1200 ms on the old output).
+  word   the support line arrives in two groups, each popping on its own stagger. Words
          are positioned by their measured advances, so the line never reflows; the hero word
          still lands whole, on the syllable.
   sweep  a mask sweep: the line is revealed left to right in four clip steps over ~140 ms.
@@ -69,6 +69,11 @@ def word_events(geo, start, end, hero_style, rest_style, cfg, rest_delay=0.06):
     if not r:
         return out
     words = r["text"].split()
+    # The study's "per-word vs per-line" row: when a build happens it is two groups, not four or
+    # five (median 1 size step per line). Fold the words into at most two groups.
+    if len(words) > 2:
+        half = (len(words) + 1) // 2
+        words = [" ".join(words[:half]), " ".join(words[half:])]
     if len(words) < 2:
         out.append(_ev(start + rest_delay, end, rest_style, _base(r, geo["rot"]) + f"\\fad({fade_in},20)", r["text"]))
         return out
