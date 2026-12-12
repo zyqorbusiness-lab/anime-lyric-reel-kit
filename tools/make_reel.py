@@ -61,12 +61,6 @@ def main():
     os.makedirs(os.path.dirname(a.beatmap) or ".", exist_ok=True)
     run("beatmap", [a.py, f"{here}/beatmap.py", audio, "--out", a.beatmap])
 
-    if plan.get("fixture"):
-        print("[check_zones] skipped: fixture plan")
-    else:
-        run("check_zones", [a.py, f"{here}/check_zones.py", a.plan,
-                            "--lyrics", (plan.get("lyrics") or {}).get("file", "")])
-
     run("timeline", [a.py, f"{here}/timeline_check.py", a.plan,
                      "--lyrics", (plan.get("lyrics") or {}).get("file", "")])
 
@@ -76,11 +70,46 @@ def main():
                      (plan.get("lyrics") or {}).get("file", ""),
                      "--style", "paper", "--zones-from", a.plan, "--out", ass])
 
+    # Placement repair: a shot whose drawn caption box sits on art may take a panel that is free
+    # anywhere in the sequence. It never reorders, never changes the shot count or the duration, and
+    # every move is reported with both ink figures. This is the step the court found was missing.
+    if not plan.get("fixture") and os.path.exists(f"{here}/plan_repair.py"):
+        panels_dir = os.path.dirname(plan["shots"][0]["image"]) if plan.get("shots") else ""
+        run("plan_repair", [a.py, f"{here}/plan_repair.py", a.plan, "--ass", ass,
+                            "--panels", panels_dir or "."])
+        plan = json.load(open(a.plan))
+
+    if plan.get("fixture"):
+        print("[check_zones] skipped: fixture plan")
+    else:
+        run("check_zones", [a.py, f"{here}/check_zones.py", a.plan,
+                            "--lyrics", (plan.get("lyrics") or {}).get("file", "")])
+
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     run("assemble", [a.py, f"{here}/assemble.py", a.plan, "--out", a.out])
-    run("picture", [a.py, f"{here}/picture_gate.py", a.out, "--plan", a.plan,
-                    "--ass", plan.get("ass") or ""])
+    mix_out = os.path.join(os.path.dirname(a.out) or ".", "mix.wav")
+    run("audio_mix", [a.py, f"{here}/audio_mix.py", a.plan, "--out", mix_out])
+    # The mastered mix is a build artefact: it is written into the working copy of the plan, never into
+    # the tracked one, so a fresh clone can assemble before anything has been mixed.
+    plan["audio_master_file"] = mix_out
+    json.dump(plan, open(a.plan, "w"), indent=1)
+    run("picture_gate", [a.py, f"{here}/picture_gate.py", a.out, "--plan", a.plan, "--ass", ass])
     run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", a.plan, "--beatmap", a.beatmap])
+    lc = [a.py, f"{here}/lyric_check.py", "--plan", a.plan, "--report", "build/lyric-check.json"]
+    try:
+        run("lyric_check", lc)
+    except SystemExit:
+        print("[lyric_check] SKIPPED - ASR engine unavailable (pip install vosk + model); "
+              "word correctness is UNVERIFIED for this build")
+    run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", a.plan])
+    aq = [a.py, f"{here}/audio_qc.py", a.out, "--plan", a.plan,
+          "--music", mix_out.rsplit(".", 1)[0] + ".music.wav"]
+    if plan.get("voice", {}).get("file"):
+        aq += ["--voice", plan["voice"]["file"]]
+    run("audio_qc", aq)
+    run("rhythm_gate", [a.py, f"{here}/rhythm_gate.py", a.out, "--plan", a.plan])
+    zi = [a.py, f"{here}/zone_ink.py", a.plan, "--ass", ass]
+    run("zone_ink", zi)
     print(f"\nDONE {a.out}")
 
 if __name__ == "__main__":

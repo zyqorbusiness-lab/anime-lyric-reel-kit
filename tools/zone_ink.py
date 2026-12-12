@@ -68,7 +68,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
     ap.add_argument("--ass", default="")
-    ap.add_argument("--max", type=float, default=0.28)
+    ap.add_argument("--max", "--bar", dest="max", type=float, default=0.28,
+                    help="placement bar: busiest a drawn caption box may be")
+    ap.add_argument("--override-bar", dest="override_bar", type=float, default=0.12,
+                    help="the override safety bar, reported beside the placement bar, not used to pass/fail")
+    ap.add_argument("--lyrics", default="", help="accepted for CLI symmetry with check_zones; boxes come from the ASS")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
 

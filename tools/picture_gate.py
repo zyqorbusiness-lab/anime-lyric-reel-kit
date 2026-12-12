@@ -229,7 +229,9 @@ def main():
                 fails.append(f"{len(bad)} of {len(trows)} lyric lines are missing where the ASS mask puts "
                              f"them (first: {bad[0]['text']!r} at {bad[0]['start']}s)")
     else:
-        notes.append("text pixels: skipped, no ASS track to read")
+        # A plan that declares no ASS cannot prove its words were drawn. Skipping was a hole: the gate
+        # printed PASS on a reel whose captions it never looked at.
+        fails.append("the plan declares no ASS track, so the words on screen cannot be checked")
     out = dict(rows=rows, text=trows, motion=motion, fails=fails)
     if a.json:
         print(json.dumps(out, indent=1))
