@@ -54,13 +54,13 @@ DISPLAY = {
     # references use outlined type as an accent, and this is the honest ASS way to do it - no
     # extra file, and the letterforms stay Playfair's.
     "outline":   dict(hero_font="Playfair Display",       rest_font="Cormorant Garamond Light",
-                      hero_extra="\\1a&HFF&\\bord3\\3c{ink}"),
+                      hero_extra="\\1a&HFF&\\bord5\\3c{ink}"),
     "devanagari": dict(hero_font="Tiro Devanagari Hindi",  rest_font="Tiro Devanagari Hindi",
                        tracking_zero=True),
 }
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
 
-DEFAULTS = dict(display="serif", min_gap_ms=0, hold_cap_ms=0, max_early_exit_ms=30,
+DEFAULTS = dict(display="serif", support_display=None, min_gap_ms=0, hold_cap_ms=0, max_early_exit_ms=30,
 hero_em=None, rest_em=None, tracking_hero=None, tracking_rest=None,
                 hero_font=None, rest_font=None,
                 kinetic="pop", pop_ms=170, pop_from=43, fade_in=0,
@@ -211,6 +211,14 @@ def main():
         print(f"WARN display {cfg.get('display')!r} unknown - using 'serif'", file=sys.stderr)
         disp = DISPLAY["serif"]
     st = dict(st, hero_font=disp["hero_font"], rest_font=disp["rest_font"])
+    # one reel, more than one voice: the reference set mixes a display hero with a different
+    # support face inside a single reel, so the support tier can name its own mode.
+    sd = cfg.get("support_display")
+    if sd:
+        if sd in DISPLAY:
+            st["rest_font"] = DISPLAY[sd]["rest_font"]
+        else:
+            print(f"WARN support_display {sd!r} unknown - ignored", file=sys.stderr)
     st = dict(st, hero_font=cfg.get("hero_font") or st["hero_font"],
                   rest_font=cfg.get("rest_font") or st["rest_font"])
     # A real Bold / SemiBold cut beats libass's synthetic embolden, which thickens the strokes
