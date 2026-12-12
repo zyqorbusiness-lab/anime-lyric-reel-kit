@@ -16,7 +16,7 @@
  "shots": [
   {
    "image": "examples/example-05/p1_twoshot.jpg",
-   "dur": 1.16,
+   "dur": 1.29,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "mr",
@@ -32,7 +32,7 @@
   },
   {
    "image": "examples/example-05/p2_glasses.jpg",
-   "dur": 1.22,
+   "dur": 1.24,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "ml",
@@ -48,7 +48,7 @@
   },
   {
    "image": "examples/example-05/p3_lookup.jpg",
-   "dur": 0.95,
+   "dur": 0.97,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "ml",
@@ -64,7 +64,7 @@
   },
   {
    "image": "examples/example-05/p4_eyes.jpg",
-   "dur": 1.08,
+   "dur": 1.24,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "bc",
@@ -80,7 +80,7 @@
   },
   {
    "image": "examples/example-05/p5_apart.jpg",
-   "dur": 0.9,
+   "dur": 0.91,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "br",
@@ -98,7 +98,7 @@
   },
   {
    "image": "examples/example-05/p6_laugh.jpg",
-   "dur": 1.06,
+   "dur": 1.08,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "br",
@@ -114,7 +114,7 @@
   },
   {
    "image": "examples/example-05/p7_reach.jpg",
-   "dur": 1.34,
+   "dur": 1.36,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "bl",
@@ -130,7 +130,7 @@
   },
   {
    "image": "examples/example-05/p8_wall.jpg",
-   "dur": 1.57,
+   "dur": 1.59,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "tl",
@@ -146,7 +146,7 @@
   },
   {
    "image": "examples/example-05/p9_charm.jpg",
-   "dur": 1.58,
+   "dur": 1.6,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "ml",
@@ -162,10 +162,10 @@
   },
   {
    "image": "examples/example-05/p10_walk.jpg",
-   "dur": 1.6,
+   "dur": 1.62,
    "move": "push",
    "zoom": 0.07,
-   "text_zone": "bl",
+   "text_zone": "tr",
    "faces": [
     [
      0.19,
@@ -178,7 +178,7 @@
   },
   {
    "image": "examples/example-05/p11_walk.jpg",
-   "dur": 1.29,
+   "dur": 1.31,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "tr",
@@ -196,7 +196,7 @@
   },
   {
    "image": "examples/example-05/p12_eye.jpg",
-   "dur": 1.36,
+   "dur": 1.38,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "tl",
@@ -212,7 +212,7 @@
   },
   {
    "image": "examples/example-05/p13_wide.jpg",
-   "dur": 1.85,
+   "dur": 1.37,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "tc",
@@ -224,7 +224,27 @@
      0.12
     ]
    ],
-   "line": 12
+   "line": 12,
+   "part": 1,
+   "of": 2
+  },
+  {
+   "image": "examples/example-05/p1_twoshot.jpg",
+   "dur": 1.37,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "mr",
+   "faces": [
+    [
+     0.02,
+     0.02,
+     0.26,
+     0.28
+    ]
+   ],
+   "line": 12,
+   "part": 2,
+   "of": 2
   }
  ]
 }

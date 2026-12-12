@@ -111,16 +111,21 @@ def main():
                     fails.append(f"{len(rows)} lyric lines but {len(onsets)+1} sung phrases - a line is "
                                  f"missing, doubled or not tied to the vocal")
                 # C1: each line must fall inside the shot that carries it
-                t0=0.0; bounds=[]
-                for sh in plan["shots"]:
-                    bounds.append((t0, t0+sh["dur"])); t0+=sh["dur"]
+                # a line may be carried by more than one shot when a long line is split, so a line is
+                # covered if its span sits inside the union of the shots that name it
+                t0=0.0; cover={}
+                for k,sh in enumerate(plan["shots"]):
+                    li=sh.get("line", k)
+                    lo,hi=cover.get(li,(t0,t0+sh["dur"]))
+                    cover[li]=(min(lo,t0), max(hi,t0+sh["dur"]))
+                    t0+=sh["dur"]
                 for i,r in enumerate(rows):
-                    if i >= len(bounds):
+                    if i not in cover:
                         fails.append(f"lyric line {i} has no shot to play over")
                         continue
-                    a0_,b0_=bounds[i]
+                    a0_,b0_=cover[i]
                     if float(r[0]) < a0_-0.001 or float(r[1]) > b0_+0.001:
-                        fails.append(f"lyric line {i} ({r[0]}-{r[1]}s) straddles its shot "
+                        fails.append(f"lyric line {i} ({r[0]}-{r[1]}s) straddles its shots "
                                      f"({a0_:.2f}-{b0_:.2f}s)")
                 # C2: nothing may print past the end of the video
                 vid_end=dur

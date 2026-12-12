@@ -39,11 +39,14 @@ def main():
         audio_end = float(lines[-1][1]) + 0.25
     new = []
     for i, ln in enumerate(lines):
-        start = float(ln[0])
+        # shot 0 starts at t=0 (it carries the lead-in before the first word), every later shot
+        # starts where its own line starts - otherwise every shot is short by the lead-in
+        start = 0.0 if i == 0 else float(ln[0])
         nxt = float(lines[i + 1][0]) if i + 1 < len(lines) else max(audio_end, float(ln[1]) + 0.10)
         span = nxt - start
         if span > a.max:          # a long line still needs cuts inside it
-            parts = int(round(span / a.max))
+            import math
+            parts = max(2, int(math.ceil(span / a.max)))
             for k in range(parts):
                 src = old[(i + k) % len(old)]
                 new.append(dict(src, dur=round(span / parts, 2), line=i, part=k + 1, of=parts))
