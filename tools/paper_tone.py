@@ -47,7 +47,9 @@ def masks(a):
     hue[c2] = ((b - r)[c2] / d[c2]) + 2
     hue[c3] = ((r - g)[c3] / d[c3]) + 4
     hue *= 60
-    hard = (sat > 0.45) & (val > 0.55) & (hue > 12) & (hue < 50)
+    # val < 0.96 keeps a near-white highlight fill (the lit clouds sit at (251,239,225),
+    # saturation 0.104) out of the paper mask even if a future fill were more saturated
+    hard = (sat > 0.45) & (val > 0.55) & (val < 0.96) & (hue > 12) & (hue < 50)
     ramp = (np.clip((sat - 0.35) / 0.15, 0, 1) * np.clip((val - 0.45) / 0.15, 0, 1)
             * np.clip((hue - 8) / 6, 0, 1) * np.clip((56 - hue) / 6, 0, 1))
     return hard, ramp.astype(np.float32)
@@ -68,6 +70,10 @@ def cream_stats(a):
     return dict(median=[round(float(x), 1) for x in np.median(v, axis=0)],
                 clipped=round(float((v >= 254.5).any(1).mean()), 4),
                 share=round(float(cream.mean()), 3))
+
+def p99(a):
+    lum = a @ np.array([0.299, 0.587, 0.114]) / 255.0
+    return round(float(np.percentile(lum, 99)), 3)
 
 def ink_stats(a):
     lum = a @ np.array([0.299, 0.587, 0.114])
@@ -104,7 +110,8 @@ def main():
         row = dict(panel=os.path.basename(p),
                    paper_before=[round(float(x), 1) for x in med],
                    de76_before=round(de76(med, target), 2),
-                   paper_share=round(float(hard.mean()), 3))
+                   paper_share=round(float(hard.mean()), 3),
+                   p99_before=p99(arr))
         if a.compare:
             g_out, gain = retone(arr, hard, ramp, target, "global")
             h2, _, m2 = measure_arr(g_out)
@@ -120,6 +127,7 @@ def main():
             row.update(paper_after=[round(float(x), 1) for x in m3],
                        de76_after=round(de76(m3, target), 2),
                        gain=[round(float(g), 3) for g in gain],
+                       p99_after=p99(arr2),
                        cream_before=cream_stats(arr), cream_after=cream_stats(arr2),
                        ink_before=ink_stats(arr), ink_after=ink_stats(arr2))
         rows.append(row)
@@ -132,11 +140,12 @@ def main():
     for r in rows:
         if "skipped" in r:
             print("%-18s skipped (%s)" % (r["panel"], r["skipped"])); continue
-        line = "%-18s %-18s dE76 %6.2f  share %.2f" % (
-            r["panel"], str(r["paper_before"]), r["de76_before"], r["paper_share"])
+        line = "%-18s %-18s dE76 %6.2f  share %.2f  p99 %.3f" % (
+            r["panel"], str(r["paper_before"]), r["de76_before"], r["paper_share"], r["p99_before"])
         if "de76_after" in r:
-            line += "  -> %-18s dE76 %5.2f  gain %s" % (
-                str(r["paper_after"]), r["de76_after"], r["gain"])
+            line += "  -> %-18s dE76 %5.2f  gain %s  p99 %.3f -> %.3f" % (
+                str(r["paper_after"]), r["de76_after"], r["gain"],
+                r["p99_before"], r["p99_after"])
         print(line)
         if a.compare and "global_mode" in r:
             g = r["global_mode"]
