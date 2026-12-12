@@ -1,6 +1,7 @@
 """check_zones.py: the pre-render gate. It must pass clean paper and fail ink and faces."""
 import json
 
+import numpy as np
 import pytest
 
 from kit import load_tool, parse_zones, run_tool, write_lyrics, write_plan
@@ -85,3 +86,25 @@ def test_report_lists_one_row_per_shot(tmp_path, media):
     assert p.returncode == 0
     assert "0 of 3 zones" in p.stdout
     assert len([l for l in p.stdout.splitlines() if l.startswith("shot")]) == 3
+
+
+def test_the_mask_is_scored_on_the_framing_the_video_shows(mod, media):
+    """zoom is a travel of zoom x frame, so 0.07 must crop to 1.07, not to 0.07."""
+    with_zoom = mod.subject_mask(media.panel, zoom=0.07, move="in")
+    without = mod.subject_mask(media.panel, zoom=0.0, move="in")
+    assert not np.allclose(with_zoom, without), "the zoom never reached the mask"
+
+
+def test_the_scored_box_is_the_box_that_gets_drawn(mod):
+    """On a canvas narrower than the line, the gate must shrink like captions_ass.py does."""
+    ca = load_tool("captions_ass.py")
+    st = ca.STYLES["paper"]
+    w, h, hero, rest, zone = 320, 180, "Test line", "alpha beta", "tl"
+    x0, x1, y0, y1 = mod.box(zone, hero, rest, w, h)
+    x = mod.ZONES[zone][0] / 100.0 * w
+    avail = w - x - 16
+    hs = ca._fit(hero, int(st["hero_size"] * min(1.0, 10.0 / max(4, len(hero)))), avail)
+    rs = ca._fit(rest, int(st["rest_size"] * min(1.0, 22.0 / max(6, len(rest)))), avail)
+    drawn = max(ca._est(hero, hs), ca._est(rest, rs)) / w
+    assert (x1 - x0) == pytest.approx(drawn, abs=0.03)
+    assert mod.box(zone, hero, rest, 1280, 720)

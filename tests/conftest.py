@@ -34,15 +34,16 @@ def media(tmp_path_factory):
     with open(m.lines13_path, "w") as f:
         f.write("\n".join(m.lines13) + "\n")
 
-    # 8 sung phrases for the small end-to-end reel
-    m.durs8 = [1.5] * 8
-    m.spans8 = F.phrase_spans(m.durs8, gap=0.15)
-    m.song8 = str(d / "song8.wav")
-    F.synth_song(m.song8, m.spans8)
-    m.lines8 = F.LINES8
-    m.lines8_path = str(d / "lines8.txt")
-    with open(m.lines8_path, "w") as f:
-        f.write("\n".join(m.lines8) + "\n")
+    # 10 sung phrases at 1.5 s for the small end-to-end reel: long enough for the documented
+    # 15-20 s band, and a phrase length the valley detector reads cleanly (1.6 s splits in two)
+    m.durs_take = [1.5] * 10
+    m.spans_take = F.phrase_spans(m.durs_take, gap=0.15)
+    m.song_take = str(d / "song_take.wav")
+    F.synth_song(m.song_take, m.spans_take)
+    m.lines_take = F.LINES_TAKE
+    m.lines_take_path = str(d / "lines_take.txt")
+    with open(m.lines_take_path, "w") as f:
+        f.write("\n".join(m.lines_take) + "\n")
 
     m.click120 = str(d / "click120.wav"); F.click_track(m.click120, bpm=120.0, dur=8.0)
     m.ql = str(d / "quiet_loud.wav"); m.ql_info = F.quiet_then_loud(m.ql)
@@ -57,26 +58,26 @@ def media(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def tiny_plan(tmp_path_factory, media):
-    """An 8-shot 640x360 plan whose zones are clean and whose audio has 8 sung phrases."""
+def plan_take(tmp_path_factory, media):
+    """A 10-shot 640x360 plan whose zones are clean and whose audio has 10 sung phrases."""
     d = tmp_path_factory.mktemp("tinyplan")
     shots = []
-    for i in range(8):
+    for i in range(10):
         img = str(d / f"p{i}.jpg")
         F.make_panel(img, w=640, h=360, ink_side="right")
-        shots.append(dict(image=img, dur=1.5, move="push", zoom=0.07, text_zone="ml"))
+        shots.append(dict(image=img, dur=1.6, move="push", zoom=0.07, text_zone="ml"))
     plan = str(d / "plan.json")
-    write_plan(plan, shots, audio=media.song8, ass=str(d / "lyrics.ass"),
+    write_plan(plan, shots, audio=media.song_take, ass=str(d / "lyrics.ass"),
                lyrics=dict(file=str(d / "lyrics.txt"), audio_sha256="PENDING", title="fixture"))
     return plan
 
 
 @pytest.fixture(scope="session")
-def pipeline8(tmp_path_factory, media, tiny_plan):
-    """The whole documented chain on the 8-shot plan: one command, gated, rendered, qc'd."""
-    d = tmp_path_factory.mktemp("pipeline8")
+def pipeline_take(tmp_path_factory, media, plan_take):
+    """The whole documented chain on the 10-shot plan: one command, gated, rendered, qc'd."""
+    d = tmp_path_factory.mktemp("pipeline_take")
     out = str(d / "reel.mp4")
-    p = run_tool("make_reel.py", tiny_plan, "--lines", media.lines8_path, "--out", out,
+    p = run_tool("make_reel.py", plan_take, "--lines", media.lines_take_path, "--out", out,
                  "--beatmap", str(d / "beatmap.json"))
-    return dict(plan=tiny_plan, out=out, rc=p.returncode, stdout=p.stdout, stderr=p.stderr,
+    return dict(plan=plan_take, out=out, rc=p.returncode, stdout=p.stdout, stderr=p.stderr,
                 qc=parse_qc(p.stdout), exists=os.path.exists(out))

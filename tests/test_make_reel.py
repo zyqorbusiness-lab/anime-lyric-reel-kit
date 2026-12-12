@@ -5,8 +5,8 @@ import fixtures_media as F
 from kit import run_tool, sha256, write_lyrics, write_plan
 
 
-def test_one_command_runs_the_whole_chain(pipeline8):
-    p = pipeline8
+def test_one_command_runs_the_whole_chain(pipeline_take):
+    p = pipeline_take
     assert p["rc"] == 0, p["stdout"][-2000:] + p["stderr"][-2000:]
     assert p["exists"] and p["qc"]["gate"] == "PASS"
     for stage in ("[vocal_align]", "[beatmap]", "[check_zones]", "[captions]", "[assemble]", "[qc]"):
@@ -14,26 +14,26 @@ def test_one_command_runs_the_whole_chain(pipeline8):
     assert "DONE" in p["stdout"]
 
 
-def test_it_writes_the_track_hash_back_into_the_plan(pipeline8):
-    plan = json.loads(open(pipeline8["plan"]).read())
+def test_it_writes_the_track_hash_back_into_the_plan(pipeline_take):
+    plan = json.loads(open(pipeline_take["plan"]).read())
     assert plan["lyrics"]["audio_sha256"] == sha256(plan["audio"])
     assert os.path.exists(plan["lyrics"]["file"])
 
 
 def test_a_busy_zone_stops_the_run_before_anything_is_rendered(tmp_path, media):
     shots = []
-    for i in range(8):
+    for i in range(10):
         img = str(tmp_path / f"p{i}.jpg")
         if i == 3:
             F.make_hatch_panel(img, w=640, h=360)
         else:
             F.make_panel(img, w=640, h=360, ink_side="right")
-        shots.append(dict(image=img, dur=1.5, move="push", zoom=0.07, text_zone="tl"))
-    plan = write_plan(tmp_path / "plan.json", shots, audio=media.song8,
+        shots.append(dict(image=img, dur=1.6, move="push", zoom=0.07, text_zone="tl"))
+    plan = write_plan(tmp_path / "plan.json", shots, audio=media.song_take,
                       ass=str(tmp_path / "l.ass"),
                       lyrics=dict(file=str(tmp_path / "l.txt"), audio_sha256="PENDING", title="t"))
     out = tmp_path / "reel.mp4"
-    p = run_tool("make_reel.py", plan, "--lines", media.lines8_path, "--out", out,
+    p = run_tool("make_reel.py", plan, "--lines", media.lines_take_path, "--out", out,
                  "--beatmap", str(tmp_path / "bm.json"))
     assert p.returncode != 0
     assert "FAILED at check_zones" in p.stdout + p.stderr, (p.stdout + p.stderr)[-1500:]
@@ -41,11 +41,11 @@ def test_a_busy_zone_stops_the_run_before_anything_is_rendered(tmp_path, media):
 
 
 def test_a_wrong_line_count_stops_at_the_aligner(tmp_path, media):
-    shots = [dict(image=media.panel, dur=1.5) for _ in range(8)]
-    plan = write_plan(tmp_path / "plan.json", shots, audio=media.song8,
+    shots = [dict(image=media.panel, dur=1.6) for _ in range(10)]
+    plan = write_plan(tmp_path / "plan.json", shots, audio=media.song_take,
                       ass=str(tmp_path / "l.ass"),
                       lyrics=dict(file=str(tmp_path / "l.txt"), audio_sha256="PENDING", title="t"))
-    wrong = write_lyrics(tmp_path / "wrong.txt", [f"Line {i} of nine" for i in range(9)])
+    wrong = write_lyrics(tmp_path / "wrong.txt", [f"Line {i} of eleven" for i in range(11)])
     p = run_tool("make_reel.py", plan, "--lines", wrong, "--out", tmp_path / "reel.mp4",
                  "--beatmap", str(tmp_path / "bm.json"))
     assert p.returncode != 0

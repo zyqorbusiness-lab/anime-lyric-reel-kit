@@ -16,7 +16,7 @@ What it cannot do: it cannot read the words. If the line list is wrong, out of o
 song, the timings will still be self-consistent and the render will still be wrong. qc.py catches a swapped
 track; only a human or an ASR pass can catch wrong words.
 """
-import sys, json, wave, hashlib, argparse
+import sys, os, json, wave, hashlib, argparse
 import numpy as np
 
 def load(path):
@@ -155,7 +155,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("song"); ap.add_argument("lines")
     ap.add_argument("--out", required=True); ap.add_argument("--meta", default="")
-    ap.add_argument("--song", default="")
+    ap.add_argument("--song", dest="title", default="",
+                    help="song title to record in the meta file")
     ap.add_argument("--lead", type=float, default=0.0,
                     help="seconds of deliberate lead before the vocal onset (default 0 - word and text together)")
     ap.add_argument("--tail", type=float, default=0.06,
@@ -193,7 +194,7 @@ def main():
     open(a.out, "w", encoding="utf-8").write("\n".join(out) + "\n")
 
     h = hashlib.sha256(open(a.song, "rb").read()).hexdigest()
-    meta = dict(song=a.song, title=a.song_title if hasattr(a, "song_title") else a.song,
+    meta = dict(song=a.song, title=a.title or os.path.basename(a.song),
                 audio_sha256=h, phrases=len(ph), lines=len(lines),
                 method="energy-valley phrase boundaries, one line per phrase, in order",
                 boundaries=[round(c, 2) for c in cuts],

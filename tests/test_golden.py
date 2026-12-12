@@ -19,16 +19,16 @@ TOLERANCE = dict(duration=0.05, median=0.001, lufs=0.6, tp=0.8,
                  onset_err_ms=15, offset_err_ms=15)
 
 
-def _zones_busy(pipeline8):
-    for line in pipeline8["stdout"].splitlines():
+def _zones_busy(pipeline_take):
+    for line in pipeline_take["stdout"].splitlines():
         if "zones over the" in line:
             return int(line.split()[0])
     return None
 
 
-def _facts(pipeline8, media, tmp_path):
-    q = pipeline8["qc"]
-    info = stream_info(pipeline8["out"])
+def _facts(pipeline_take, media, tmp_path):
+    q = pipeline_take["qc"]
+    info = stream_info(pipeline_take["out"])
     out = tmp_path / "l.txt"
     meta = tmp_path / "l.json"
     p = run_tool("vocal_align.py", media.song13, media.lines13_path, "--out", out, "--meta", meta)
@@ -36,14 +36,14 @@ def _facts(pipeline8, media, tmp_path):
     m = json.loads(meta.read_text())
     return {
         "pipeline": {
-            "rc": pipeline8["rc"], "gate": q["gate"],
+            "rc": pipeline_take["rc"], "gate": q["gate"],
             "width": info["width"], "height": info["height"], "fps": info["fps"],
             "duration": round(q["duration"], 2), "shots": q["shots"], "median": q["median"],
             "lyric_lines": q["lyric_lines"], "phrases": q["phrases"],
             "entry_min_ms": q["entry_min_ms"], "entry_max_ms": q["entry_max_ms"],
             "exit_min_ms": q["exit_min_ms"], "exit_max_ms": q["exit_max_ms"],
             "lufs": round(q["lufs"], 1), "tp": round(q["tp"], 1),
-            "zones_busy": _zones_busy(pipeline8),
+            "zones_busy": _zones_busy(pipeline_take),
         },
         "align": {
             "phrases": m["phrases"], "lines": m["lines"],
@@ -56,8 +56,8 @@ def _facts(pipeline8, media, tmp_path):
 
 
 @pytest.fixture(scope="module")
-def facts(pipeline8, media, tmp_path_factory):
-    return _facts(pipeline8, media, tmp_path_factory.mktemp("golden"))
+def facts(pipeline_take, media, tmp_path_factory):
+    return _facts(pipeline_take, media, tmp_path_factory.mktemp("golden"))
 
 
 def test_pipeline_numbers_match_the_committed_baseline(facts):

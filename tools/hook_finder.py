@@ -84,6 +84,9 @@ def main():
         if best is None or score > best[0]:
             best = (score, float(start), energy, lift, quiet)
 
+    if best is None:
+        sys.exit(f"{a.song}: {dur:.2f}s of audio is shorter than the {L:.0f}s hook window - "
+                 f"give it the full song, or pass --len {max(1, int(dur))}")
     score, start, energy, lift, quiet = best
     if beat:  # snap to the nearest beat so the cut lands on a downbeat
         start = round(start / beat) * beat

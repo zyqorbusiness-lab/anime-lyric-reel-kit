@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the whole pipeline in order, with the gates in the way.
 
-usage: make_reel.py plan.json [--lines lyrics_source.txt] [--out out/reel.mp4] [--skip-study]
+usage: make_reel.py plan.json [--lines lyrics_source.txt] [--out out/reel.mp4] [--beatmap build/beatmap.json]
 
 Stages, each one stopping the run if it fails:
   1. vocal_align  real lyric lines + real audio -> timed lyrics.txt + lyrics.json  (only with --lines)

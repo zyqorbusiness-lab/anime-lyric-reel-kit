@@ -10,7 +10,7 @@ audio runs past the last line.
 
 Shots whose line is longer than --max are split into two shots with the same panel, so a 4 s line still cuts.
 """
-import json, argparse, sys
+import json, argparse, math, os, sys, wave
 
 def main():
     ap = argparse.ArgumentParser()
@@ -39,22 +39,35 @@ def main():
         audio_end = float(lines[-1][1]) + 0.25
     new = []
     for i, ln in enumerate(lines):
-        # shot 0 starts at t=0 (it carries the lead-in before the first word), every later shot
-        # starts where its own line starts - otherwise every shot is short by the lead-in
+        # Kept from the integrator's fix: shot 0 starts at t=0 so it carries the lead-in, and every
+        # later shot starts where its own line starts - otherwise each shot is short by the lead-in and
+        # the drift accumulates down the reel. Kept from lane QA/CI: a line longer than --max is split
+        # with ceil so a 4 s line cuts in two, durations are clamped, and the last part absorbs rounding.
         start = 0.0 if i == 0 else float(ln[0])
         nxt = float(lines[i + 1][0]) if i + 1 < len(lines) else max(audio_end, float(ln[1]) + 0.10)
-        span = nxt - start
-        if span > a.max:          # a long line still needs cuts inside it
-            import math
-            parts = max(2, int(math.ceil(span / a.max)))
-            for k in range(parts):
-                src = old[(i + k) % len(old)]
-                new.append(dict(src, dur=round(span / parts, 2), line=i, part=k + 1, of=parts))
-            continue
+        span = max(a.min, nxt - start)
         src = old[i % len(old)]
-        new.append(dict(src, dur=round(max(a.min, span), 2), line=i))
+        parts = max(1, int(math.ceil(span / a.max - 1e-9)))
+        step = round(span / parts, 2)
+        for k in range(parts):
+            dur = step if k + 1 < parts else round(span - step * (parts - 1), 2)
+            new.append(dict(src, dur=round(max(a.min, min(a.max, dur)), 2),
+                            line=i, part=k + 1, of=parts))
     if len(new) > len(old):
-        print(f"note: {len(new)} lines but {len(old)} panels - panels are reused in order")
+        print(f"note: {len(new)} shots from {len(lines)} lines but {len(old)} panels - panels are reused in order")
+    end = float(lines[-1][1]) if lines else 0.0
+    audio = plan.get("audio") or ""
+    total = 0.0
+    if audio and os.path.exists(audio):
+        try:
+            with wave.open(audio) as w:
+                total = w.getnframes() / w.getframerate()
+        except Exception:
+            total = 0.0
+    if total - end > 0.05 and new:
+        tail = round(max(a.min, min(a.max, total - end)), 2)
+        new.append(dict(new[-1], dur=tail, line=None))
+        print(f"note: audio runs {total:.2f}s and the last line ends {end:.2f}s - added a {tail:.2f}s shot")
     plan["shots"] = new
     json.dump(plan, open(a.plan, "w"), indent=1)
     print(f"{a.plan}: {len(new)} shots, {sum(s['dur'] for s in new):.2f}s, audio {audio_end:.2f}s, "

@@ -3,7 +3,7 @@
 The synthetic fixture has known phrase spans, so these tests check the tool's output against the
 answer rather than against the tool's own idea of the answer.
 """
-import json
+import json, os
 
 from kit import run_tool, write_lyrics
 
@@ -85,3 +85,21 @@ def test_lead_and_tail_are_the_only_deliberate_offsets(tmp_path, media):
                 f"line {i} runs into the next line"
         else:
             assert abs(float(r[1]) - (off + 0.20)) <= 0.011, f"last line end ignores --tail"
+
+
+def test_the_song_flag_becomes_the_meta_title(tmp_path, media):
+    """--song used to be dead: meta.title was always the file path, whatever was passed."""
+    out, meta = tmp_path / "l.txt", tmp_path / "l.json"
+    p = run_tool("vocal_align.py", media.song13, media.lines13_path, "--out", out,
+                 "--meta", meta, "--song", "Maine Tujhko Dekha")
+    assert p.returncode == 0, p.stderr
+    m = json.loads(meta.read_text())
+    assert m["title"] == "Maine Tujhko Dekha"
+    assert m["song"] == media.song13, "the flag must not clobber the track path"
+
+
+def test_the_title_falls_back_to_the_track_name(tmp_path, media):
+    out, meta = tmp_path / "l.txt", tmp_path / "l.json"
+    p = run_tool("vocal_align.py", media.song13, media.lines13_path, "--out", out, "--meta", meta)
+    assert p.returncode == 0, p.stderr
+    assert json.loads(meta.read_text())["title"] == os.path.basename(media.song13)

@@ -1,6 +1,7 @@
 """hook_finder.py: the hook window is the loud part of the song, snapped and in range."""
 import json
 
+import fixtures_media as F
 from kit import run_tool
 
 
@@ -34,3 +35,14 @@ def test_prints_the_ffmpeg_cut_for_the_window(tmp_path, media):
 def test_missing_file_exits_nonzero(tmp_path):
     p = run_tool("hook_finder.py", tmp_path / "nope.wav")
     assert p.returncode != 0
+
+
+def test_audio_shorter_than_the_window_says_so(tmp_path):
+    """best=None used to unpack into a TypeError traceback instead of a message."""
+    short = str(tmp_path / "short.wav")
+    F.click_track(short, bpm=100.0, dur=4.0)
+    p = run_tool("hook_finder.py", short)
+    assert p.returncode != 0
+    assert "shorter than the" in p.stderr, p.stderr
+    assert "--len" in p.stderr, "it should say how to ask for a shorter window"
+    assert "Traceback" not in p.stderr

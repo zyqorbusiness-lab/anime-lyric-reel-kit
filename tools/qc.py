@@ -43,7 +43,7 @@ def main():
     fails=[]; notes=[]
     d=probe(a.video); v=[s for s in d["streams"] if s["codec_type"]=="video"][0]
     dur=float(d["format"]["duration"]); w,h=v["width"],v["height"]
-    if not (10<=dur<=21): fails.append(f"duration {dur:.2f}s outside 10-21s")
+    if not (15<=dur<=20): fails.append(f"duration {dur:.2f}s outside 15-20s")
     notes.append(f"{w}x{h} {v.get('avg_frame_rate')} {dur:.2f}s")
     if a.plan:
         plan=json.load(open(a.plan))
@@ -143,7 +143,10 @@ def main():
                 notes.append(f"lyric gate: {len(rows)} lines, {len(onsets)+1} phrases, covers {span:.1f}s "
                              f"of the track, hash ok")
     # black frame detection
-    o=subprocess.run(["ffmpeg","-v","error","-i",a.video,"-vf","blackdetect=d=0.15:pix_th=0.10","-f","null","-"],capture_output=True,text=True).stderr
+    # blackdetect reports black_start at info level, so -v error swallowed every line and this
+    # check could never fail. -hide_banner -nostats keeps the report and drops the noise, the same
+    # way the loudness gate below is read.
+    o=subprocess.run(["ffmpeg","-hide_banner","-nostats","-i",a.video,"-vf","blackdetect=d=0.15:pix_th=0.10","-f","null","-"],capture_output=True,text=True).stderr
     blacks=[l for l in o.splitlines() if "black_start" in l]
     if blacks: fails.append(f"black frames: {len(blacks)}")
     # loudness

@@ -205,4 +205,4 @@ LINES13 = [
     "Terahvi baat shaam ko",
 ]
 
-LINES8 = [f"Aa bb {i} cc dd" for i in range(8)]
+LINES_TAKE = [f"Aa bb {i} cc dd" for i in range(10)]

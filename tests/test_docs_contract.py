@@ -42,3 +42,23 @@ def test_the_style_bible_palette_matches_the_engine():
     assert "B5342A" in BIBLE.upper()
     mod = load_tool("captions_ass.py")
     assert "141D2A" in mod.STYLES["paper"]["ink"].upper()
+
+
+def test_every_tool_usage_line_advertises_only_flags_it_has():
+    """make_reel.py used to document [--skip-study], a stage the chain does not have."""
+    import re
+    from kit import run_tool
+    for f in sorted(os.listdir(TOOLS)):
+        if not f.endswith(".py"):
+            continue
+        doc = open(os.path.join(TOOLS, f), encoding="utf-8").read().split('"""')
+        if len(doc) < 2:
+            continue
+        flags = set(re.findall(r"--[a-z][a-z0-9-]+", doc[1]))
+        if not flags:
+            continue
+        help_text = run_tool(f, "--help")
+        if help_text.returncode != 0:
+            continue                      # texture.py takes no arguments at all
+        for flag in flags:
+            assert flag in help_text.stdout, f"{f} documents {flag} but does not accept it"

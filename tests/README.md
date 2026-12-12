@@ -18,9 +18,11 @@ Rewrite the baseline deliberately, never casually:
 UPDATE_GOLDEN=1 python -m pytest tests/test_golden.py
 ```
 
-`tests/test_known_defects.py` holds the defects this suite found, written as the behaviour the docs
-promise and marked `xfail` with the file and line that causes each one. A fix turns the marker into
-XPASS, which is the signal to delete it and keep the assertion.
+The defects this suite found are fixed and their tests are plain assertions now: the black-frame
+gate reads blackdetect's report, the zone gate scores the framing the video shows and the box the
+glyphs occupy, the duration gate matches the documented 15-20 s, `plan_from_lyrics` splits a long
+line and covers audio past the last word, `vocal_align --song` reaches the meta title, `hook_finder`
+explains a clip shorter than the window, and every usage line advertises only flags that exist.
 
 What this suite cannot check: whether the lyric words are the song's real words (no ASR pass here),
 how the artwork looks, or the real song's mix. Those stay human checks - see

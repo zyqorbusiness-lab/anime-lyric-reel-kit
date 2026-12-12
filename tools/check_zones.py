@@ -22,7 +22,7 @@ LEFT = ("an7", "an1", "an4")
 
 def subject_mask(path, zoom=1.08, move="drift"):
     im = Image.open(path).convert("RGB")
-    eff = max(zoom, 1.12 if move == "drift" else 1.0)
+    eff = max(1.0 + zoom, 1.12 if move == "drift" else 1.0)
     if eff > 1.001:
         W0, H0 = im.size
         cw, ch = int(W0 / eff), int(H0 / eff)
@@ -39,12 +39,20 @@ def subject_mask(path, zoom=1.08, move="drift"):
     ref = np.percentile(mb, 95) or 1.0
     return np.clip(mb / (ref * 0.6), 0.0, 1.0)
 
+def est(text, size):
+    return len(text) * size * 0.52
+
+def fit(text, size, avail):
+    """The same shrink captions_ass.py applies, so the gate scores the box that will be drawn."""
+    e = est(text, size)
+    return max(18, int(size * (avail / e))) if e > avail else size
+
 def box(zone, hero, rest, w, h, hero_px=128, rest_px=54):
     px, py, an = ZONES[zone]
     x = px / 100.0 * w
     avail = (x - 16) if an in RIGHT else ((w - x - 16) if an in LEFT else 2 * min(x, w - x) - 16)
-    hs = min(hero_px, int(hero_px * 10 / max(4, len(hero))))
-    rs = min(rest_px, int(rest_px * 22 / max(6, len(rest)))) if rest else 0
+    hs = fit(hero, min(hero_px, int(hero_px * 10 / max(4, len(hero)))), avail)
+    rs = fit(rest, min(rest_px, int(rest_px * 22 / max(6, len(rest)))), avail) if rest else 0
     bw = max(len(hero) * hs * 0.52, len(rest) * rs * 0.52 if rest else 0)
     bh = hs + (rs + 18 if rest else 0)
     x0 = (x - bw) / w if an in RIGHT else (x / w if an in LEFT else (x - bw / 2) / w)
