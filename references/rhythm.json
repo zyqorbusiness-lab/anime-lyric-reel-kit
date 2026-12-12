@@ -1,0 +1,124 @@
+{
+ "source": {
+  "reels": 14,
+  "ids": [
+   "DghPs1vuSZl",
+   "DgjY2NNBLHS",
+   "Dgm7p75ppue",
+   "DgmDNkuPcLN",
+   "DgonspWg0Wa",
+   "DgooGlXz1XM",
+   "DgpgBrVBKI9",
+   "DgpgU7Kyajn",
+   "Dgr2jUjhzmR",
+   "Dgt5LuNtg7Q",
+   "Dgt6ZK1gU2D",
+   "Dguf5l2BldC",
+   "DgwVMuiSYMa",
+   "Dgy_j0qJ4vo"
+  ]
+ },
+ "shot_len": {
+  "n": 162,
+  "min": 0.12,
+  "p10": 0.235,
+  "median": 0.97,
+  "p90": 2.726,
+  "max": 15.887,
+  "share_under_1_3": 0.648,
+  "gate": [
+   0.5,
+   2.6
+  ],
+  "median_gate": [
+   1.1,
+   1.9
+  ]
+ },
+ "cuts": {
+  "n": 148,
+  "on_beat_share": 0.297,
+  "abs_offset_ms": {
+   "median": 125.0,
+   "p90": 243.3
+  },
+  "gate_min_on_beat_share": 0.55
+ },
+ "transitions": {
+  "hard": 0.439,
+  "whip_smear": 0.209,
+  "white_flash": 0.007,
+  "text_zoom": 0.007,
+  "smear_frames": {
+   "median": 3.0,
+   "max": 7
+  },
+  "flash_frames": {
+   "median": 1.0,
+   "max": 1
+  },
+  "gate_min_whip_share": 0.1
+ },
+ "text": {
+  "lines_per_reel": {
+   "min": 1,
+   "median": 6.0,
+   "max": 9
+  },
+  "up_share": {
+   "min": 0.163,
+   "median": 0.519,
+   "max": 0.828
+  },
+  "entry_gap_ms": {
+   "n": 69,
+   "p10": -1090.2,
+   "median": -132.0,
+   "p90": 732.2,
+   "min": -3902,
+   "max": 1037
+  },
+  "exit_gap_ms": {
+   "n": 69,
+   "p10": -822.8,
+   "median": -5.0,
+   "p90": 894.6,
+   "min": -1890,
+   "max": 9150
+  },
+  "hold_s": {
+   "p10": 0.403,
+   "median": 1.236,
+   "p90": 3.358
+  },
+  "gap_to_next_ms": {
+   "p10": 96.0,
+   "median": 561.0,
+   "p90": 2210.0
+  },
+  "rise_frames": {
+   "p10": 0.0,
+   "median": 5.0,
+   "p90": 12.0
+  },
+  "steps_median": 1.0,
+  "scale_span": {
+   "median": 2.35,
+   "p90": 10.248
+  },
+  "slide": {
+   "median": 0.15,
+   "p90": 0.382
+  },
+  "hero_px": {
+   "p10": 62.0,
+   "median": 72.0,
+   "p90": 109.6
+  },
+  "rest_px": {
+   "p10": 18.0,
+   "median": 28.0,
+   "p90": 46.0
+  }
+ }
+}
