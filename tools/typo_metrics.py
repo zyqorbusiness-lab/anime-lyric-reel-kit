@@ -46,6 +46,11 @@ FACES = {
     "Anton":                    dict(file="Anton.ttf",            upem=2048, win_asc=2876, win_desc=674),
     "Teko Light":               dict(file="Teko.ttf",             upem=1000, win_asc=958,  win_desc=475),
     "Inter":                    dict(file="Inter.ttf",            upem=2048, win_asc=2269, win_desc=660),
+    # optional static cuts of the two variable faces, made by tools/make_weight_cuts.py. Same
+    # vertical metrics as their source (instancing does not change them), one family per weight
+    # so libass can ask for exactly these glyphs. Absent until the script is run.
+    "Playfair Display Bold":       dict(file="PlayfairDisplay-Bold.ttf",       upem=1000, win_asc=1159, win_desc=251),
+    "Cormorant Garamond SemiBold": dict(file="CormorantGaramond-SemiBold.ttf", upem=1000, win_asc=1097, win_desc=283),
 }
 FALLBACK_FAMILY = "Playfair Display"
 
@@ -113,6 +118,12 @@ def face(family, fontsdir=""):
     d["font"] = ImageFont.truetype(path, 200)   # one reference size; all maths is proportional
     _font_cache[key] = d
     return d
+
+
+def has_face(family, fontsdir=""):
+    """True when the family is in the table AND its file is on disk."""
+    spec = FACES.get(family)
+    return bool(spec) and os.path.exists(os.path.join(fonts_dir(fontsdir), spec["file"]))
 
 
 def em_of(fam, size):
