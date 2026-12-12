@@ -424,3 +424,9 @@ take, which is the other half of the study's shape. Accenting every second gap i
 leaves both halves reachable, and the two fixtures then divide the work: the dense one proves the pipeline
 survives a song where the shape is impossible without cutting a phrase (it stays red on rhythm_gate, by
 design), and the gappy one shows the shape itself.
+
+The gappy fixture's 33% needs the same qualifier as its accents: those six fast hits are 0.30 s filler shots
+with no lyric sitting in instrumental gaps, while a reference fast hit is a cut under a continuous vocal with
+the words running across it. The fixture shows the machinery reaches the band's shape when the track offers
+percussive moments; it does not show the references' fast cutting under a running vocal, which the planner
+cannot do yet.

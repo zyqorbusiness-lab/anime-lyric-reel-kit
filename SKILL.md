@@ -74,6 +74,14 @@ There are two fixtures because the study's shape has two halves, and no single t
   18 shots, median 1.26 s, 6 fast hits (33%), one 2.77 s held take, 0 captions across a cut. The hold is a
   gate, so if no panel can host every line of the run the run stops and names the run and the panel.
 
+What that 33% is not: those six fast hits are 0.30 s filler shots with no lyric (`line: -1`) sitting in
+instrumental gaps, while in the references a fast hit is a cut under a CONTINUOUS vocal, where the words keep
+running across it. "33% of shots under 0.7 s" here therefore means "33% of shots are gap fillers", which is
+not the same object as the study's fast cutting, and it should not be quoted as fidelity. The claim it does
+support is real and narrower: the machinery reaches the band's shape when the track offers percussive
+moments, and the planner cannot yet demonstrate the references' rhythm on a real song. That gap - fast cuts
+under a running vocal - is the next thing to build, not something this fixture proves.
+
 Pick the hook first, then design. `tools/hook_finder.py song.wav` scores every 15–18 s window for energy,
 lift and dead air and prints the ffmpeg cut; use it to find the window, then judge it by ear. `references/song-hook-and-lyrics.md` has the search patterns and the
 selection test (is the phrase short, is it singable, does it name a feeling the drawing can act out).
