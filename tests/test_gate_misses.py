@@ -51,14 +51,18 @@ def test_a_lyric_line_running_past_its_shot_end_is_caught(plan_take, media, tmp_
     assert "fall outside" in r.stdout
 
 
-def test_the_committed_plan_fails_the_timeline_gate(media):
-    """The real bug the court found by hand, pinned so it cannot come back."""
+def test_the_committed_plan_covers_its_lyric_track():
+    """The bug the court found by hand, pinned as an invariant.
+
+    The shipped plan used to render 16.96 s against a 17.44 s lyric track, cutting the closing line
+    off. plan_from_lyrics now refuses to write such a plan, so the shipped example passes this gate;
+    the short-plan control above keeps the gate itself honest.
+    """
     r = subprocess.run([PY, os.path.join(TOOLS, "timeline_check.py"),
                         os.path.join(ROOT, "examples", "example-05", "plan.json")],
                        capture_output=True, text=True)
-    assert r.returncode != 0, r.stdout
-    assert "1 of 13 lyric lines" in r.stdout
-    assert "16.96" in r.stdout and "17.44" in r.stdout
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "0 of 13 lyric lines fall outside" in r.stdout
 
 
 @pytest.mark.xfail(reason="picture_gate treats text as one global track, so a reel with the ASS "

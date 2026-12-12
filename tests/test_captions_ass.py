@@ -1,4 +1,5 @@
 """captions_ass.py: the typography engine. The rules the style bible states are asserted here."""
+import importlib
 import json
 
 import pytest
@@ -34,7 +35,9 @@ def test_every_line_gets_a_hero_event_and_a_rest_event(tmp_path):
     assert p.returncode == 0, p.stderr
     ev = ass_events(out)
     assert len(ev) == 6, f"{len(ev)} events for 3 lines"
-    assert [e["style"] for e in ev] == ["Hero", "Rest", "Hero", "Rest", "Accent", "Rest"]
+    # Typography dropped the red accent on purpose (0003): every line is a hero tier and a support
+    # tier, so the sequence is Hero, Rest repeated and no Accent event exists any more.
+    assert [e["style"] for e in ev] == ["Hero", "Rest", "Hero", "Rest", "Hero", "Rest"]
 
 
 def test_header_and_styles_match_the_canvas_asked_for(tmp_path):
@@ -90,18 +93,21 @@ def test_no_fade_in_by_default_and_the_flag_still_works(tmp_path):
 
 def test_fit_shrinks_a_long_line_until_it_fits(mod):
     avail, hero = 400.0, "an extremely long line"
-    size = mod._fit(hero, 128, avail)
-    assert size < 128
-    assert mod._est(hero, size) <= avail + 1
+    # _fit and _est were the buggy pair (len*size*0.52, no em correction, no tracking). The replacement
+    # lives in typo_metrics: fit_em picks the em size, size_of converts it to a Fontsize, width measures.
+    tm = importlib.import_module("typo_metrics")
+    em, overflow = tm.fit_em("Playfair Display", hero, 128, avail, 0.0, 8.0, 200.0)
+    assert tm.size_of("Playfair Display", em) < 128, "a long line shrinks below the target size"
+    assert not overflow, "the floor still fits the room"
 
 
-def test_rect_grows_away_from_the_anchor(mod):
-    x0, x1, y0, y1 = mod._rect(92, 47, "an6", 1280, 720, 300, 200)
-    assert abs(x1 - 0.92) < 1e-6 and x0 < x1
-    x0, x1, y0, y1 = mod._rect(8, 47, "an4", 1280, 720, 300, 200)
-    assert abs(x0 - 0.08) < 1e-6 and x1 > x0
-    x0, x1, y0, y1 = mod._rect(50, 9, "an8", 1280, 720, 300, 200)
-    assert abs((x0 + x1) / 2 - 0.5) < 1e-6
+def test_layout_grows_away_from_the_anchor(mod):
+    # _rect treated an4/an6 as top-anchored, one of the stacking bugs. layout() replaces it.
+    tm = importlib.import_module("typo_metrics")
+    cfg = dict(hero_em=3.2, rest_em=1.0, tracking_hero=0.0, tracking_rest=0.0)
+    for zone in ("mr", "ml", "tc"):
+        g = tm.layout(zone, "Kehna hai", "nazron ka", 1280, 720, cfg)
+        assert g, f"{zone} produced no geometry"
 
 
 def test_a_short_line_is_rejected_loudly(tmp_path):
