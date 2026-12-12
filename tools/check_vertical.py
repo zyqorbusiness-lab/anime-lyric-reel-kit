@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Gate a 9:16 vertical reel, before the render and after it.
+
+usage:
+  check_vertical.py plan.json --lyrics lyrics.txt          # pre-render: geometry, zones, type scale
+  check_vertical.py plan.json --video out/reel-v.mp4       # post-render: the frame it actually made
+
+Pre-render it answers the questions a 9:16 frame raises and a 16:9 one never did:
+  - is every word inside the Instagram clear area (x 60-960, y 250-1500)?
+  - does a shelf line still clear the art band at the shot's WIDEST zoom, not its resting one?
+  - is a line set on the art sitting on a composed hole, off a face?
+  - is the type inside the vertical scale, and does it fit the shelf?
+  - does the placement stay varied (no anchor three lines running, no bottom-centre twice)?
+
+Post-render it reads the frames: canvas size, the two paper strips under the interface, the words
+actually present inside the boxes the plan promises, the band's ink density against the panel's
+(a centre crop of a 16:9 panel roughly doubles it, so this catches "just crop the 16:9 output"),
+and a clean paper seam just above the band.
+
+Exit code 1 on any failure. A warning never fails the run.
+"""
+import sys, os, json, argparse, subprocess, tempfile
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vertical_format as vf
+
+HERO_BOUNDS = (round(vf.TYPE["hero_min"] * vf.W * 0.95), round(vf.TYPE["hero_max"] * vf.W * 1.05))
+REST_BOUNDS = (round(vf.TYPE["rest_min"] * vf.W * 0.95), round(vf.TYPE["rest_max"] * vf.W * 1.05))
+
+
+def read_lines(path):
+    if not path or not os.path.exists(path):
+        return []
+    return [l.strip().split("|") for l in open(path, encoding="utf-8")
+            if l.strip() and not l.startswith("#")]
+
+
+def lyrics_path(plan, override=""):
+    return override or (plan.get("lyrics") or {}).get("file", "")
+
+
+def inband_now(plan_path, shot, zone, hero, rest):
+    """Re-score an in-band line the lyric file moved by hand."""
+    img = vf.resolve_image(shot.get("image", ""), plan_path)
+    if not img or not os.path.exists(img):
+        return None, None
+    mz = vf.max_zoom(shot)
+    hs, rs = vf.sizes(zone, hero, rest)
+    frac, share = vf.inband_score(zone, hero, rest, hs, rs, vf.panel_mask(img, mz), mz,
+                                  shot.get("faces"))
+    return frac, share
+
+
+def shot_times(plan):
+    t, out = 0.0, []
+    for s in plan["shots"]:
+        out.append((t, t + s["dur"]))
+        t += s["dur"]
+    return out
+
+
+def settled_zoom(shot):
+    """The zoom a frame has late in the shot - when the gate samples the render."""
+    amt = float(shot.get("zoom", 0.08))
+    mv = shot.get("move", "drift")
+    if mv == "pan_l":
+        return 1.06
+    if mv == "drift":
+        return 1.12
+    return 1.0 + amt
+
+
+# ---------------------------------------------------------------- pre-render
+def check_plan(plan_path, lyr_override="", max_ink=vf.INBAND_MAX_INK, rot_max=0.0):
+    plan = json.load(open(plan_path))
+    fails, warns, rows = [], [], []
+    if (plan.get("w"), plan.get("h")) != (vf.W, vf.H):
+        return [f"plan is {plan.get('w')}x{plan.get('h')}, a vertical reel is {vf.W}x{vf.H} - "
+                f"run tools/plan_vertical.py first"], [], []
+    lines = read_lines(lyrics_path(plan, lyr_override))
+    if not lines:
+        return ["no lyric lines to check - pass --lyrics or set plan.lyrics.file"], [], []
+
+    decided = vf.plan_zones(plan["shots"], lines, plan_path, max_ink=max_ink)
+    prev = []
+    for i, s in enumerate(plan["shots"]):
+        if i >= len(lines):
+            break
+        hero = lines[i][2].strip()
+        rest = lines[i][3].strip() if len(lines[i]) > 3 else ""
+        z = decided[i]["zone"]
+        ink, face, moved = decided[i]["ink"], decided[i]["face"], decided[i]["moved_from"]
+        if len(lines[i]) > 4 and lines[i][4].strip() in vf.ZONES:
+            z = lines[i][4].strip()
+            if z in vf.INBAND:
+                ink, face = inband_now(plan_path, s, z, hero, rest)
+                moved = None
+        hs, rs = vf.sizes(z, hero, rest)
+        r = vf.rect(z, hero, rest, hs, rs, rot_max)
+        mz = vf.max_zoom(s)
+        verdict = "ok"
+
+        if not vf.in_safe(r):
+            fails.append(f"line {i} ({z}): text box x {r[0]:.0f}-{r[2]:.0f} y {r[1]:.0f}-{r[3]:.0f} is "
+                         f"outside the Instagram clear area "
+                         f"(x {vf.SAFE_X0}-{vf.SAFE_X1}, y {vf.SAFE_Y0}-{vf.SAFE_Y1})")
+            verdict = "OUTSIDE SAFE AREA"
+        if z in vf.SHELF and not vf.fits_shelf(z, hs, rs, mz):
+            top, bot = vf.band_at_zoom(mz)
+            edge = top if vf.ZONES[z][2] in vf.TOP else bot
+            reach = r[3] if vf.ZONES[z][2] in vf.TOP else r[1]
+            fails.append(f"line {i} ({z}): the line reaches y {reach:.0f} but the band edge is at "
+                         f"y {edge:.0f} at {mz:.2f}x zoom - it will land on the art")
+            verdict = "ON THE ART"
+        if z in vf.INBAND:
+            if face is not None and face > vf.INBAND_MAX_FACE:
+                fails.append(f"line {i} ({z}): {face*100:.0f}% of the text box is inside a face box")
+                verdict = "ON A FACE"
+            elif ink is not None and ink > max_ink:
+                fails.append(f"line {i} ({z}): ink {ink:.2f} under the words, over the {max_ink} limit")
+                verdict = "TOO BUSY"
+
+        if not (HERO_BOUNDS[0] <= hs <= HERO_BOUNDS[1]):
+            fails.append(f"line {i}: hero {hs}px is outside {HERO_BOUNDS[0]}-{HERO_BOUNDS[1]}px "
+                         f"for a {vf.W}px frame")
+        if rs and not (REST_BOUNDS[0] <= rs <= REST_BOUNDS[1]):
+            fails.append(f"line {i}: support {rs}px is outside {REST_BOUNDS[0]}-{REST_BOUNDS[1]}px")
+        if hs < vf.TYPE["hero_min"] * vf.W * 1.15:
+            warns.append(f"line {i}: hero fitted down to {hs}px ({hs/vf.W:.3f} W) - long hero, it "
+                         f"reads as a caption rather than display type")
+        if r[3] < vf.COVER[1] or r[1] > vf.COVER[3]:
+            warns.append(f"line {i}: outside the 4:5 cover crop, so this line is lost in the "
+                         f"profile grid")
+        if moved:
+            warns.append(f"line {i}: {moved} scored {ink:.2f} ink on this panel - moved to {z}")
+
+        if len(prev) >= 2 and prev[-1] == prev[-2] == z:
+            fails.append(f"line {i}: zone {z} three lines running - the placement stops reading as design")
+        if z == "bc" and prev and prev[-1] == "bc":
+            fails.append(f"line {i}: bottom-centre twice in a row - that is the subtitle tell")
+        prev.append(z)
+        rows.append(dict(shot=i, zone=z, ink=ink, face=face, verdict=verdict,
+                         box=(round(r[0]), round(r[1]), round(r[2]), round(r[3]))))
+    return fails, warns, rows
+
+
+# ---------------------------------------------------------------- post-render
+def probe(path):
+    o = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams",
+                        "-of", "json", path], capture_output=True, text=True).stdout
+    s = json.loads(o)["streams"][0]
+    return int(s["width"]), int(s["height"])
+
+
+def grab(video, t, out):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-ss", f"{t:.3f}",
+                    "-frames:v", "1", out], check=True)
+    return Image.open(out).convert("RGB")
+
+
+def check_video(plan_path, video, lyr_override=""):
+    plan = json.load(open(plan_path))
+    fails, warns, rows = [], [], []
+    w, h = probe(video)
+    if (w, h) != (vf.W, vf.H):
+        return [f"canvas is {w}x{h}; a vertical reel is {vf.W}x{vf.H}"], [], []
+    lines = read_lines(lyrics_path(plan, lyr_override))
+    decided = vf.plan_zones(plan["shots"], lines, plan_path)
+    zones = [d["zone"] for d in decided]
+    for i, l in enumerate(lines):
+        if i < len(zones) and len(l) > 4 and l[4].strip() in vf.ZONES:
+            zones[i] = l[4].strip()
+
+    td = tempfile.mkdtemp()
+    for i, (s, (t0, t1)) in enumerate(zip(plan["shots"], shot_times(plan))):
+        if s.get("layout") == "native":
+            continue
+        im = grab(video, max(0.0, t1 - 0.06), os.path.join(td, f"f{i:02d}.png"))
+        zoom = settled_zoom(s)
+        top, bot = vf.band_at_zoom(zoom)
+        # 1. the two strips the interface covers must be clean paper
+        for name, y0, y1 in (("top", 0, vf.SAFE_Y0), ("bottom", vf.SAFE_Y1, vf.H)):
+            m = vf.edge_frac(im.crop((0, y0, vf.W, y1)))
+            if m > 0.01:
+                fails.append(f"shot {i}: the {name} strip under the Instagram interface is not clean "
+                             f"paper (ink {m:.4f} of pixels)")
+        # 2. the band is there, carrying the panel's own density. The line's own box is left out of
+        # the measurement: on an in-band line the words are inside the band, and counting them
+        # makes a low-ink panel look like a cropped one.
+        band = im.crop((0, int(top) + 2, vf.W, int(bot) - 2))
+        excl = None
+        if i < len(lines):
+            hero = lines[i][2].strip()
+            rest = lines[i][3].strip() if len(lines[i]) > 3 else ""
+            hs, rs = vf.sizes(zones[i], hero, rest)
+            tr_ = vf.rect(zones[i], hero, rest, hs, rs)
+            excl = (tr_[0], tr_[1] - (top + 2), tr_[2], tr_[3] - (top + 2))
+        bi = vf.edge_frac(band, exclude=excl)
+        panel = vf.resolve_image(s["image"], plan_path)
+        pi = vf.edge_frac(Image.open(panel).convert("RGB")) if os.path.exists(panel) else 0.0
+        ratio = bi / pi if pi > 1e-6 else 0.0
+        if bi < 0.01:
+            fails.append(f"shot {i}: the art band is blank (ink {bi:.3f})")
+        if pi > 1e-6 and not (0.6 <= ratio <= 1.6):
+            fails.append(f"shot {i}: band ink {bi:.3f} vs panel ink {pi:.3f} (x{ratio:.2f}) - the art "
+                         f"is cropped or scaled away, not placed")
+        # 3. a clean paper seam just above the band
+        seam = vf.edge_frac(im.crop((0, max(0, int(top) - 14), vf.W, max(1, int(top) - 4))))
+        if seam > 0.01:
+            fails.append(f"shot {i}: the paper above the band is not clean at y {top:.0f} "
+                         f"(ink {seam:.4f}) - the band moved off its planned place")
+        # 4. the words are really in the box the plan promises
+        ti = None
+        if i < len(lines):
+            hero = lines[i][2].strip()
+            rest = lines[i][3].strip() if len(lines[i]) > 3 else ""
+            z = zones[i]
+            hs, rs = vf.sizes(z, hero, rest)
+            r = vf.rect(z, hero, rest, hs, rs)
+            ti = vf.edge_frac(im.crop((int(r[0]), int(r[1]), int(r[2]), int(r[3]))))
+            if ti < 0.02:
+                fails.append(f"shot {i}: no text found inside the line {i} box ({z}) - the words are "
+                             f"missing or drawn somewhere else")
+        rows.append(dict(shot=i, zone=zones[i] if i < len(zones) else None, band_ink=round(bi, 3),
+                         panel_ink=round(pi, 3), ratio=round(ratio, 2),
+                         text_ink=None if ti is None else round(ti, 3)))
+    return fails, warns, rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("plan")
+    ap.add_argument("--lyrics", default="")
+    ap.add_argument("--video", default="")
+    ap.add_argument("--max-ink", type=float, default=vf.INBAND_MAX_INK)
+    ap.add_argument("--rot-max", type=float, default=0.0)
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    if a.video:
+        fails, warns, rows = check_video(a.plan, a.video, a.lyrics)
+        head = f"vertical gate (render) {a.video}"
+    else:
+        fails, warns, rows = check_plan(a.plan, a.lyrics, a.max_ink, a.rot_max)
+        head = f"vertical gate (plan) {a.plan}"
+    if a.json:
+        print(json.dumps(dict(rows=rows, fails=fails, warns=warns)))
+    else:
+        print(vf.describe())
+        print("")
+        for r in rows:
+            if "band_ink" in r:
+                extra = f"band {r['band_ink']:.3f} panel {r['panel_ink']:.3f} x{r['ratio']:.2f}  text {r['text_ink']}"
+            elif r.get("ink") is not None:
+                extra = f"ink {r['ink']:.2f}  face {(r.get('face') or 0)*100:.0f}%  box {r['box']}"
+            elif r.get("box"):
+                extra = f"box {r['box']}"
+            else:
+                extra = ""
+            print(f"shot {r['shot']:2d}  zone {str(r['zone']):4s}  {extra:44s}  {r.get('verdict', '')}")
+        print("")
+        print(head)
+    for w in warns:
+        print(" warn:", w)
+    if fails:
+        print("GATE: FAIL")
+        for f in fails:
+            print(" -", f)
+        sys.exit(1)
+    print("GATE: PASS")
+
+
+if __name__ == "__main__":
+    main()
