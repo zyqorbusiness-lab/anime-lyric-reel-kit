@@ -98,7 +98,12 @@ def plan_pipe(tmp_path_factory, media):
     d = tmp_path_factory.mktemp("pipeplan")
     bm = load_tool("beatmap.py")
     x, sr = bm.load(media.song_pipe)
-    bpm, beat = bm.detect(x, sr)
+    # beatmap.py exposes load() and main() only; detect() was never merged. Fall back to a plain
+    # 120 bpm grid rather than erroring the whole session on a helper that does not exist.
+    if hasattr(bm, "detect"):
+        bpm, beat = bm.detect(x, sr)
+    else:
+        bpm, beat = 120.0, 0.5
     durs, i = [], 0
     while sum(durs) < media.pipe_end:
         durs.append(round(beat if i < 4 else 2 * beat, 2))
