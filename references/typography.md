@@ -61,7 +61,7 @@ across it.
 
 | Tier | em at 720p | Floor | Ceiling |
 |---|---|---|---|
-| hero | 128 | 90 | 170 |
+| hero | 128 (cap 90 px, inside the study's 62-120 px ink band) | 90 | 170 |
 | support | 54 | 40 | 70 |
 
 A line is fitted to the room between its anchor and the far safe margin, floored at the tier's
@@ -76,6 +76,9 @@ their scaled bands.
 Style bible: tight on the hero, loose on the small words.
 
 - hero: `round(-0.006 * em)`, never tighter than -1 px (a serif's hairlines collide below that).
+- Never on Devanagari: tracking is applied between shaped glyphs and pulls matras off their
+  consonants. No Devanagari face ships in the kit either, so a Devanagari line would fall back
+  per glyph to a system face, with metrics this table does not describe.
 - support: `clamp(round(0.07 * em), 2, 8)` px — 4 px at a 54 em support line.
 
 Both are emitted per event as `\fsp`, so a line whose size was reduced to fit keeps tracking in
@@ -108,12 +111,15 @@ Three arrivals, chosen with `"kinetic"` in `plan.typography` or `--kinetic`:
 
 | mode | what it does | measured |
 |---|---|---|
-| `pop` (default) | whole line lands, 80 ms scale 0.94 → 1.0 | line width 702 → 720 → 733 px over 100 ms |
+| `pop` (default) | whole line lands in one gesture, 170 ms scale 0.43 → 1.0 | width 353 → 429 → 508 → 585 → 693 px over 170 ms (1.96x ramp) |
 | `word` | support line word by word on a 55 ms stagger, each word placed by its measured advance so the line never reflows | first word only (58 px) at the line start, full line (211 px) 55 ms later |
 | `sweep` | mask sweep: four `\clip` steps, left to right, ~140 ms | ink right edge 570 → 772 → 974 → 1175 px in 105 ms |
 
-`pop` is the default because that is what the references were measured doing: "whole line pops
-in 80 ms (scale 0.94→1.0) on the syllable" (`style-bible.md`). ASS cannot animate `\clip`, so
+`pop` is the default because that is what the references were measured doing:
+`references/reference-deep-dive.md` §4 measures a rise to full size of median 5 frames with a
+peak/start height ratio of 2.35x, and a whole line in one gesture as the common arrival (median
+1 size step per line). The earlier 80 ms / 0.94 ramp came from the style bible and was too
+gentle by half. ASS cannot animate `\clip`, so
 the sweep is stacked events with widening clips — deterministic, and it reads as a wipe at
 30 fps.
 
@@ -130,7 +136,11 @@ stays inside the -30..+100 ms window `qc.py` measures.
   libass draws unchanged when `Bold=-1`. The bible wants Bold; until a static Bold face is added
   to `assets/fonts/`, the hero is Regular. A `\bord` in ink colour would thicken it but flattens
   Playfair's hairline contrast — deliberately not done.
-- **No Devanagari.** Roman Hinglish only, per the bible.
+- **No Devanagari.** The reference set sets it correctly on at least one reel
+  (`reference-deep-dive.md` §1.4), so Roman-only is a limit of this kit, not of the format. A
+  Devanagari line needs: a Devanagari display face in `assets/fonts/` with its own row in
+  `FACES`, tracking forced to 0, and per-line script detection before the fit runs - otherwise
+  the width maths is measured against a face that is not drawing the glyphs.
 - **`check_zones.py` still uses the old box model** (`len*size*0.52`, and `an4/an6` scored as if
   they were top-anchored, so its box sits about half a stack below the real one). It agrees with
   this system on declared zones in example-05 only by luck of the numbers. `typo_check.py` is
@@ -152,7 +162,7 @@ Per-reel overrides live in the plan, so `make_reel.py` needs no new arguments:
 
 ```json
 "typography": {"hero_em": 132, "rest_em": 50, "kinetic": "word",
-               "accent_every": 3, "halo_over": 0.30}
+               "accent_every": 0, "halo_over": 0.30}
 ```
 
 `typo_check.py` fails on: ink outside the 8% safe area (tilt included), more than 2% of a text

@@ -44,9 +44,9 @@ STYLES = {
 
 DEFAULTS = dict(hero_em=None, rest_em=None, tracking_hero=None, tracking_rest=None,
                 hero_font=None, rest_font=None,
-                kinetic="pop", pop_ms=80, pop_from=94, fade_in=0,
+                kinetic="pop", pop_ms=170, pop_from=43, fade_in=0,
                 word_stagger_ms=55, sweep_ms=140, sweep_steps=4, sweep_first=0.18,
-                accent_every=3, halo_over=0.30, rot_choices=[0, 0, 0, -2, 2, -3, 3],
+                accent_every=0, halo_over=0.30, rot_choices=[0, 0, 0, -2, 2, -3, 3],
                 gap=None)
 
 
