@@ -120,6 +120,16 @@ def main():
         run("rhythm_gate", rg)
     except SystemExit:
         print("[rhythm_gate] reported a deviation - see above; not blocking this cycle")
+    # the real placement gate: the ink under the caption boxes the renderer actually draws, read from the
+    # ASS mask, on every panel each line is on screen over (tools/zone_ink.py). check_zones.py measures a
+    # declared zone with a width model; this measures the drawn glyph box, so it is the one that can see a
+    # line sitting on a face. It runs last so a build still renders and reports everything, and the exit
+    # code still says the placement is not clean.
+    zi = [a.py, f"{here}/zone_ink.py", a.plan]
+    ass_path = plan.get("ass", "")
+    if ass_path and os.path.exists(ass_path):
+        zi += ["--ass", ass_path]
+    run("zone_ink", zi)
     print(f"\nDONE {a.out}")
 
 if __name__ == "__main__":
