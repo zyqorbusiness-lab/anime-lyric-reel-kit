@@ -19,8 +19,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vertical_format as vf
 
 INK = (26, 21, 18)          # #1A1512, style-bible.md ink
-RULE = 2                    # px of ink rule at each band edge
-SHADOW = 10                 # px of paper shadow under the band
+# The band edge is left bare by default. An ink rule at each edge reads as a divider across the
+# frame, which is the letterbox look this layout is trying not to have; with the shelf tiled from
+# the panel's own paper the seam is already invisible wherever the art's edge is paper. --rule and
+# --shadow are still here for a panel whose art runs hard to its edge and needs a stated cut.
+RULE = 0                    # px of ink rule at each band edge
+SHADOW = 0                  # px of paper shadow under the band
 
 
 def run(cmd):
@@ -84,22 +88,24 @@ def paper_field(patch):
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
 
-def stage_band(shot, path):
+def stage_band(shot, path, rule=None, shadow=None):
     """1080x1920 paper stage with the panel as a full-bleed band, every pixel of the art kept."""
     im = Image.open(path).convert("RGB")
     stage = paper_field(paper_patch(im))
     band = im.resize((vf.W, vf.BAND_H), Image.LANCZOS)
     stage.paste(band, (0, vf.BAND_Y0))
-    # the seam is designed, not accidental: an ink rule top and bottom, and a paper shadow under
-    # the lower edge, so the band reads as a panel on a page rather than as a letterbox bar
-    ov = Image.new("RGBA", stage.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(ov)
-    d.rectangle([0, vf.BAND_Y0, vf.W - 1, vf.BAND_Y0 + RULE - 1], fill=INK + (150,))
-    d.rectangle([0, vf.BAND_Y1 - RULE, vf.W - 1, vf.BAND_Y1 - 1], fill=INK + (150,))
-    for i in range(SHADOW):
-        alpha = int(34 * (1 - i / SHADOW) ** 2)
-        d.rectangle([0, vf.BAND_Y1 + i, vf.W - 1, vf.BAND_Y1 + i], fill=INK + (alpha,))
-    stage = Image.alpha_composite(stage.convert("RGBA"), ov).convert("RGB")
+    rule = RULE if rule is None else rule
+    shadow = SHADOW if shadow is None else shadow
+    if rule or shadow:
+        ov = Image.new("RGBA", stage.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(ov)
+        if rule:
+            d.rectangle([0, vf.BAND_Y0, vf.W - 1, vf.BAND_Y0 + rule - 1], fill=INK + (150,))
+            d.rectangle([0, vf.BAND_Y1 - rule, vf.W - 1, vf.BAND_Y1 - 1], fill=INK + (150,))
+        for i in range(shadow):
+            alpha = int(34 * (1 - i / shadow) ** 2)
+            d.rectangle([0, vf.BAND_Y1 + i, vf.W - 1, vf.BAND_Y1 + i], fill=INK + (alpha,))
+        stage = Image.alpha_composite(stage.convert("RGBA"), ov).convert("RGB")
     return stage
 
 
@@ -125,7 +131,8 @@ def shot_clip(s, i, td, plan_path):
             if os.path.exists(cand):
                 img = cand
                 break
-    stage = stage_native(s, img) if s.get("layout") == "native" else stage_band(s, img)
+    stage = stage_native(s, img) if s.get("layout") == "native" else stage_band(
+        s, img, s.get("band_rule"), s.get("band_shadow"))
     stage_path = os.path.join(td["tmp"], f"s{i:02d}.png")
     stage.save(stage_path)
     if td.get("stages"):

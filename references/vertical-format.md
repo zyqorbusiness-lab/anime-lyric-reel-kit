@@ -92,16 +92,16 @@ is the only way to match the reference look, where the art fills 88–99 % of th
 turns a 16:9 panel into a 1080x1920 canvas with its paper continued, to hand to the image model as the
 brief for that repaint.
 
-**The honest cost of the band.** A 16:9 panel at full width is 608 of 1920 px, so 68 % of the frame is not
-art, and the panels are mostly paper themselves: the measured paper share of a band-mode frame is **88 %**
-against a reference band of 11–59 % (median 32 %). The frame reads as a page with a panel on it, which is
-a deliberate look, not the reference look. Native tall art is the fix; the band is the bridge.
+**What the band costs.** A 16:9 panel at full width is 608 of 1920 px, so most of the frame is not art, and
+the frame reads as a page with a panel on it rather than as a full-frame reel. Native tall art is the fix;
+the band is the bridge.
 
-The seam is part of the design, not a leftover: a 2 px ink rule at each band edge and a paper shadow under
-the lower one, so the band reads as a panel on a page. The shelf paper is tiled from the panel's own
-flattest paper patch — a flat fill matches the band's tone to within 4/255 but not its texture, and the
-texture step is what the eye reads as a letterbox bar (shelf pixel sd 2.2 vs band 3.5 with a flat fill,
-3.5 vs 3.5 with the patch).
+**The seam carries no divider.** An ink rule at each band edge reads as a bar across the frame, so the
+default is a bare edge (`band_rule: 0`, `band_shadow: 0`; a shot can ask for either). What is left is
+texture: the shelf paper is tiled from the panel's own flattest paper patch, because a flat fill of its
+median colour matches the band's tone to within 4/255 but not its grain, and the grain step is what the eye
+reads as a letterbox bar (shelf pixel sd 2.2 vs band 3.5 with a flat fill, 3.4-3.5 vs 3.5 with the patch).
+Where the art itself runs hard to its edge, that edge is the drawing's own boundary and stays visible.
 
 ## The gates
 
@@ -124,11 +124,13 @@ Measured on the example: 13 shots, 1080x1920, 17.00 s, shot median 1.29 s, entry
 
 ## What is not verified
 
-- The interface margins are third-party working figures. Nobody has checked this render on a real phone
-  against a current Instagram build, and the numbers move between app versions.
+- The interface margins are third-party working figures. **Nothing here has been checked on a phone against
+  a current Instagram build**, and the numbers move between app versions. Treat phone-UI fit as unverified.
 - The band placement, the shelf heights and the 0.12 in-band limit were tuned on one example (13 panels,
   one paper hue). A night-variant reel has not been rendered.
-- Nothing here renders a natively tall panel from an image model; `layout: native` is exercised only with
-  paper-extended panels.
+- No genuinely drawn 9:16 panel exists in this repo, so `layout: native` has been exercised with a tall
+  frame built from three existing panels stacked at full width (no crop, no distortion, art edge to edge,
+  a 96 px paper strip inside the caption zone) — not with art drawn for the frame. A real tall panel has
+  never been through this path.
 - Type rise (`--rise 2.35` over 170 ms) follows the deep dive's median peak/start ratio. It is visible in
   motion, not in a still, and has not been judged frame by frame.
