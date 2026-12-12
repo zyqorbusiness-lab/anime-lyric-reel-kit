@@ -40,6 +40,10 @@ def main():
     ap.add_argument("--take", type=float, default=4.5, help="target length of the held take")
     ap.add_argument("--max-take", type=float, default=6.0)
     ap.add_argument("--out", default="")
+    ap.add_argument("--min-share", type=float, default=0.0,
+                    help="aim for this share of shots under 0.7s; gap hits first, then the longest "
+                         "line-bearing shots are split at a beat, which puts that line's caption across a "
+                         "cut. The report says how many captions that costs.")
     a = ap.parse_args()
 
     plan = json.load(open(a.plan))
@@ -102,13 +106,53 @@ def main():
     for k, (st, line) in enumerate(events):
         stop = events[k + 1][0] if k + 1 < len(events) else end
         dur = stop - st
-        if dur < 0.12:                 # too short to be a shot: fold it into the one before it
+        if dur < 0.12:
+            # Too short to be a shot: give its time to the shot before it rather than dropping it, which
+            # used to shorten the reel and leave the closing caption hanging past the last cut.
+            if shots:
+                shots[-1]["dur"] = round(shots[-1]["dur"] + dur, 2)
             continue
-        src = dict(base[len(shots) % len(base)])
+        # A line keeps the panel it was composed for; a fast hit with no line takes a panel that carries no
+        # line in this plan, and only then falls back to cycling. Reusing panels by shot index put two
+        # different lines on the same picture and moved a caption onto art it was never composed for.
+        if line >= 0 and line < len(base):
+            src = dict(base[line])
+        else:
+            line_panels = {base[l]["image"] for l in range(min(len(base), len(lines)))}
+            spare = [b for b in base if b["image"] not in line_panels]
+            n_hits = len([sh for sh in shots if sh.get("line", -1) < 0])
+            src = dict(spare[n_hits % len(spare)]) if spare else dict(base[len(shots) % len(base)])
         src["dur"] = round(min(dur, a.max_take), 2)
         src["line"] = line
         src["start"] = round(st, 2)
         shots.append(src)
+
+    want = round(end, 2)
+    have = round(sum(sh["dur"] for sh in shots), 2)
+    if shots and have < want:
+        shots[-1]["dur"] = round(shots[-1]["dur"] + (want - have), 2)
+
+    straddles = 0
+    if a.min_share > 0:
+        def share():
+            d = [s["dur"] for s in shots]
+            return sum(1 for x in d if x < 0.7) / max(1, len(d))
+        guard = 0
+        while share() < a.min_share and guard < 40:
+            guard += 1
+            cand = [i for i, sh in enumerate(shots)
+                    if sh.get("line", -1) >= 0 and sh["dur"] >= 1.0
+                    and sum(1 for t in shots if t.get("line") == sh.get("line")) == 1]
+            if not cand:
+                break
+            i = max(cand, key=lambda k: shots[k]["dur"])
+            st = shots[i].get("start", 0.0)
+            half = 0.5 if not (0.3 <= shots[i]["dur"] / 2 < 0.7) else round(shots[i]["dur"] / 2.0, 2)
+            first = dict(shots[i]); first["dur"] = half
+            second = dict(shots[i]); second["dur"] = round(shots[i]["dur"] - half, 2)
+            second["start"] = round(st + half, 2)
+            shots[i:i + 1] = [first, second]
+            straddles += 1
 
     durs = sorted(s["dur"] for s in shots)
     med = durs[len(durs) // 2]
@@ -117,12 +161,16 @@ def main():
                           fast_hits=sum(1 for d in durs if d < 0.7),
                           held_take=round(take_span, 2) if use_take else 0.0,
                           take_lines=[take_i, take_j] if use_take else [],
-                          shots=len(shots), total=round(sum(durs), 2))
+                          shots=len(shots), total=round(sum(durs), 2),
+                          fast_hit_share=round(sum(1 for d in durs if d < 0.7) / max(1, len(durs)), 3),
+                          caption_straddles=straddles)
     out = a.out or a.plan
     json.dump(plan, open(out, "w"), indent=1)
     print(f"{out}: {len(shots)} shots, median {med:.2f}s, {plan['rhythm']['fast_hits']} under 0.7s, "
           f"held take {plan['rhythm']['held_take']:.2f}s over lines {take_i}-{take_j}, "
-          f"total {sum(durs):.2f}s for {total:.2f}s of lyric")
+          f"total {sum(durs):.2f}s for {total:.2f}s of lyric, "
+          f"fast-hit share {plan['rhythm']['fast_hit_share']*100:.0f}%, "
+          f"captions across a cut {straddles}")
     print("  " + ", ".join(f"{s['dur']:.2f}" + ("" if s.get("line", -1) >= 0 else "*") for s in shots))
     print("  (* = fast hit with no line of its own)")
 

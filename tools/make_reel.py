@@ -38,6 +38,9 @@ def main():
     ap.add_argument("--out", default="out/reel.mp4")
     ap.add_argument("--beatmap", default="build/beatmap.json")
     ap.add_argument("--py", default=sys.executable or "python3")
+    ap.add_argument("--rhythm-share", type=float, default=0.0,
+                    help="ask plan_rhythm for this share of shots under 0.7s; the cost is captions that "
+                         "cross a cut, and it is reported")
     a = ap.parse_args()
 
     plan = json.load(open(a.plan))
@@ -63,6 +66,17 @@ def main():
 
     run("timeline", [a.py, f"{here}/timeline_check.py", a.plan,
                      "--lyrics", (plan.get("lyrics") or {}).get("file", "")])
+
+    # Rhythm before captions: the cut pattern decides where the words land, so the caption pass has to
+    # read the retimed plan. Gap hits cost nothing; --rhythm-share asks for more and pays in captions
+    # that cross a cut, which the report names.
+    if not plan.get("fixture") and os.path.exists(f"{here}/plan_rhythm.py"):
+        rh = [a.py, f"{here}/plan_rhythm.py", a.plan, "--beatmap", a.beatmap,
+              "--lyrics", (plan.get("lyrics") or {}).get("file", "")]
+        if getattr(a, "rhythm_share", 0):
+            rh += ["--min-share", str(a.rhythm_share)]
+        run("plan_rhythm", rh)
+        plan = json.load(open(a.plan))
 
     ass = plan.get("ass") or "build/lyrics.ass"
     os.makedirs(os.path.dirname(ass) or ".", exist_ok=True)
