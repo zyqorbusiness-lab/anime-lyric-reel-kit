@@ -38,6 +38,10 @@ def main():
     ap.add_argument("--out", default="out/reel.mp4")
     ap.add_argument("--beatmap", default="build/beatmap.json")
     ap.add_argument("--py", default=sys.executable or "python3")
+    ap.add_argument("--rhythm", action="store_true",
+                    help="retime the plan to the study's shape before captions. Off by default: on a dense "
+                         "song it has no spare panel or gap to work with, and the shipped example is cut to "
+                         "its lyric lines already")
     ap.add_argument("--rhythm-share", type=float, default=0.0,
                     help="ask plan_rhythm for this share of shots under 0.7s; the cost is captions that "
                          "cross a cut, and it is reported")
@@ -67,22 +71,24 @@ def main():
     run("timeline", [a.py, f"{here}/timeline_check.py", a.plan,
                      "--lyrics", (plan.get("lyrics") or {}).get("file", "")])
 
-    # Rhythm before captions: the cut pattern decides where the words land, so the caption pass has to
-    # read the retimed plan. Gap hits cost nothing; --rhythm-share asks for more and pays in captions
-    # that cross a cut, which the report names.
-    if not plan.get("fixture") and os.path.exists(f"{here}/plan_rhythm.py"):
-        rh = [a.py, f"{here}/plan_rhythm.py", a.plan, "--beatmap", a.beatmap,
-              "--lyrics", (plan.get("lyrics") or {}).get("file", "")]
-        if getattr(a, "rhythm_share", 0):
-            rh += ["--min-share", str(a.rhythm_share)]
-        run("plan_rhythm", rh)
-        plan = json.load(open(a.plan))
-
     ass = plan.get("ass") or "build/lyrics.ass"
     os.makedirs(os.path.dirname(ass) or ".", exist_ok=True)
     run("captions", [a.py, f"{here}/captions_ass.py", a.beatmap,
                      (plan.get("lyrics") or {}).get("file", ""),
                      "--style", "paper", "--zones-from", a.plan, "--out", ass])
+
+    # Rhythm, second pass: a held take needs the ASS, because the panel it shows has to host every line
+    # that plays over it. Build the captions first, retime with that measurement, then rebuild them.
+    if getattr(a, "rhythm", False) and not plan.get("fixture") and os.path.exists(f"{here}/plan_rhythm.py"):
+        rh = [a.py, f"{here}/plan_rhythm.py", a.plan, "--beatmap", a.beatmap,
+              "--lyrics", (plan.get("lyrics") or {}).get("file", ""), "--ass", ass]
+        if getattr(a, "rhythm_share", 0):
+            rh += ["--min-share", str(a.rhythm_share)]
+        run("plan_rhythm", rh)
+        plan = json.load(open(a.plan))
+        run("captions", [a.py, f"{here}/captions_ass.py", a.beatmap,
+                         (plan.get("lyrics") or {}).get("file", ""),
+                         "--style", "paper", "--zones-from", a.plan, "--out", ass])
 
     # Placement repair: a shot whose drawn caption box sits on art may take a panel that is free
     # anywhere in the sequence. It never reorders, never changes the shot count or the duration, and

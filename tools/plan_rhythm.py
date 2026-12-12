@@ -26,6 +26,7 @@ it (-1 for a fast hit with no line), so check_zones and qc can still match words
 """
 import argparse
 import json
+import os
 import sys
 
 
@@ -39,6 +40,16 @@ def main():
     ap.add_argument("--hit-energy", type=float, default=0.55, help="a beat at or above this is percussive")
     ap.add_argument("--take", type=float, default=4.5, help="target length of the held take")
     ap.add_argument("--max-take", type=float, default=6.0)
+    ap.add_argument("--min-take", type=float, default=2.2,
+                    help="shortest run of lines worth merging into one held take")
+    ap.add_argument("--hold", action="store_true",
+                    help="merge the longest run of lines into one held take (needs --ass to prove the panel "
+                         "can host every line in it)")
+    ap.add_argument("--ass", default="",
+                    help="the ASS built from this plan. A held take shows one panel while several lines "
+                         "play over it, so a hold is only kept when that panel can host every one of them; "
+                         "without an ASS no hold is made, because an unmeasured hold puts captions on art "
+                         "drawn for another line.")
     ap.add_argument("--out", default="")
     ap.add_argument("--min-share", type=float, default=0.0,
                     help="aim for this share of shots under 0.7s; gap hits first, then the longest "
@@ -47,6 +58,9 @@ def main():
     a = ap.parse_args()
 
     plan = json.load(open(a.plan))
+    # Idempotent: retiming a plan that was already retimed must start from the ORIGINAL shots, or the
+    # line-to-panel mapping drifts on every pass and captions land on art composed for another line.
+    base = (plan.get("rhythm") or {}).get("source_shots") or plan["shots"]
     bm = json.load(open(a.beatmap))
     beats = [(b["t"], b["rel"]) for b in bm["beats"]]
     rows = [l.strip().split("|") for l in open(a.lyrics, encoding="utf-8")
@@ -79,12 +93,63 @@ def main():
             best = (span, i, j)
         i = j + 1
     take_span, take_i, take_j = best
-    use_take = take_span >= a.take
+    # A held take is what makes the shape bimodal, so a run of two or three lines is enough when the song
+    # has no longer run to offer. Waiting for --take produced a plan with no hold at all and every shot the
+    # same length, which is the one rhythm the study says never appears.
+    # A held take is opt-in: it shows one panel while several lines play, and that only works when the panel
+    # was composed for all of them. Until a plan declares a held panel explicitly, merging lines is the
+    # caller's choice via --hold, not something a default pass does behind their back.
+    use_take = bool(a.hold and a.ass) and take_span >= min(a.take, a.min_take)
     if use_take:
         # trim the take so it does not run past the cap
         while lines[take_j][1] - lines[take_i][0] > a.max_take and take_j > take_i:
             take_j -= 1
         take_span = lines[take_j][1] - lines[take_i][0]
+        # A held take shows ONE panel while several lines play over it, so that panel must host every one of
+        # them. Measure it: shrink the run until a panel in the run can carry all its lines, and drop the hold
+        # if none can. An unmeasured hold is what put three captions on art drawn for one.
+        here = os.path.dirname(os.path.abspath(__file__))
+        import importlib.util
+
+        def _load(name, fname):
+            spec = importlib.util.spec_from_file_location(name, os.path.join(here, fname))
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            return m
+
+        zi = _load("zi", "zone_ink.py")
+        pg = _load("pg", "picture_gate.py")
+        cz = _load("cz", "check_zones.py")
+        _spans, _dur = zi.shot_spans(plan)
+        mask = pg.text_mask(a.ass, plan, _dur)
+        boxes = {}
+        for (_st, _en, _x, _y, _an, text) in pg.ass_boxes(a.ass):
+            b = zi.glyph_box(mask, (_st + _en) / 2, int(plan.get("fps", 30)))
+            if b:
+                boxes.setdefault(text, b)
+
+        def ink_on(panel, box):
+            m = cz.subject_mask(panel, float(plan["shots"][0].get("zoom", 0.08)),
+                                plan["shots"][0].get("move", "drift"))
+            H, W = m.shape
+            reg = m[int(box[2] * H):int(box[3] * H), int(box[0] * W):int(box[1] * W)]
+            return max(float(reg.mean()), zi.worst_cell(reg)) if reg.size else 9.0
+
+        texts = list(boxes)
+        kept = False
+        while take_j >= take_i and not kept:
+            want = texts[take_i:take_j + 1]
+            for cand_i in range(take_i, min(take_j + 1, len(base))):
+                panel = base[cand_i]["image"]
+                if want and all(ink_on(panel, boxes[t]) <= 0.28 for t in want if t in boxes):
+                    kept = True
+                    break
+            if not kept:
+                take_j -= 1
+        if not kept:
+            use_take = False
+        else:
+            take_span = lines[take_j][1] - lines[take_i][0]
 
     # 2. build the shot list as a timeline of STARTS, then take the differences: every shot runs until the
     #    next one starts, so the picture covers the whole track instead of stopping at the last phrase.
@@ -100,6 +165,17 @@ def main():
         g = gap_by_line.get(i)
         if g and g[3] >= a.hit_energy and (g[2] - g[1]) - 0.06 >= a.min_hit:
             events.append((g[1] + 0.03, -1))   # percussive gap: a fast hit with no lyric of its own
+    # A fast hit needs a panel that is not already carrying a line: reusing a line's panel for a hit shows
+    # the same picture twice, and a hit placed between two lines shifts the panel that follows it. Cap the
+    # hits at the number of spare panels and say so, rather than colliding.
+    line_panel_count = min(len(base), len(lines))
+    spare_panels = max(0, len(base) - line_panel_count)
+    hits = [k for k, (_st, ln) in enumerate(events) if ln < 0]
+    if len(hits) > spare_panels:
+        for k in reversed(hits[spare_panels:]):
+            events.pop(k)
+        print(f"note: {len(hits)} fast hits wanted, {spare_panels} spare panel(s) available - kept "
+              f"{spare_panels}")
     events.sort()
     end = total + 0.30
     shots = []
@@ -163,7 +239,7 @@ def main():
                           take_lines=[take_i, take_j] if use_take else [],
                           shots=len(shots), total=round(sum(durs), 2),
                           fast_hit_share=round(sum(1 for d in durs if d < 0.7) / max(1, len(durs)), 3),
-                          caption_straddles=straddles)
+                          caption_straddles=straddles, source_shots=base)
     out = a.out or a.plan
     json.dump(plan, open(out, "w"), indent=1)
     print(f"{out}: {len(shots)} shots, median {med:.2f}s, {plan['rhythm']['fast_hits']} under 0.7s, "

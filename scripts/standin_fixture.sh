@@ -2,7 +2,7 @@
 # Build a runnable example-05 fixture without the private song.
 #
 # The reference song is private and build/ is gitignored, so a clean clone cannot run the pipeline: the
-# first stage needs build/hook04.wav. This makes a stand-in track with the same phrase structure, times the
+# first stage needs build/standin-hook.wav. This makes a stand-in track with the same phrase structure, times the
 # lyrics against it, and writes build/example-05-plan.json - identical to examples/example-05/plan.json
 # except for the audio, the ASS path and the lyric file. It does not touch any tracked file.
 #
@@ -20,13 +20,13 @@ mkdir -p build out
 # clean clone. Derive the duration from the plan rather than hard-coding it.
 PLAN_DUR=$(python3 -c "import json;print(round(sum(s.get('dur') or 0 for s in json.load(open('examples/example-05/plan.json'))['shots']),2))")
 echo "stand-in track: ${PLAN_DUR}s, matching examples/example-05/plan.json"
-python3 tools/standin_hook.py examples/example-04/lyrics.txt --dur "$PLAN_DUR" --out build/hook04.wav
-python3 tools/vocal_align.py build/hook04.wav examples/example-04/lyrics_source.txt \
+python3 tools/standin_hook.py examples/example-04/lyrics.txt --dur "$PLAN_DUR" --out build/standin-hook.wav
+python3 tools/vocal_align.py build/standin-hook.wav examples/example-04/lyrics_source.txt \
   --out build/lyrics-05.txt --meta build/lyrics-05.json
 python3 - <<'PY'
 import json
 p = json.load(open("examples/example-05/plan.json"))
-p["audio"] = "build/hook04.wav"
+p["audio"] = "build/standin-hook.wav"
 p["ass"] = "build/lyrics-05.ass"
 p["lyrics"] = {"file": "build/lyrics-05.txt", "title": "STAND-IN tone (gates only)"}
 json.dump(p, open("build/example-05-plan.json", "w"), indent=1)

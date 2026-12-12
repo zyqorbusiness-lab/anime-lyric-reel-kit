@@ -37,10 +37,20 @@ model you already have (Gemini/Veo, Imagen, local).
 
 ## Quick start
 
+On a fresh clone there is no song and no `build/`, so start by building the stand-in fixture. It makes a
+track the same length as the example plan, times the lyrics against it, and writes a runnable plan; it
+touches no tracked file. The gates then run for real. It proves the machinery, not the song: never ship a
+reel cut to this track.
+
 ```bash
-# the whole chain, gated, in one command
-python3 tools/make_reel.py examples/example-05/plan.json \
-  --lines examples/example-04/lyrics_source.txt --out out/reel.mp4
+# 0. a runnable fixture, then the whole chain, gated, in one command
+sh scripts/standin_fixture.sh
+python3 tools/make_reel.py build/example-05-plan.json \
+  --lines examples/example-04/lyrics_source.txt --out out/reel-05.mp4
+
+# with your own song instead:
+# python3 tools/make_reel.py examples/example-05/plan.json \
+#   --lines examples/example-04/lyrics_source.txt --out out/reel.mp4
 
 # or stage by stage:
 # 1. study a new reference

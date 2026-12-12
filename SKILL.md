@@ -53,6 +53,11 @@ not a render you then have to inspect. The steps below are what each stage does;
 you are iterating on one of them.
 
 ### Step 1 — Song
+If you are trying the kit before you have a song, build the stand-in fixture instead of hunting for audio:
+`sh scripts/standin_fixture.sh` writes a track the same length as `examples/example-05/plan.json`, times the
+lyrics against it, and leaves `build/example-05-plan.json` ready for `make_reel`. It proves the machinery,
+not the song: never ship a reel cut to that track.
+
 Pick the hook first, then design. `tools/hook_finder.py song.wav` scores every 15–18 s window for energy,
 lift and dead air and prints the ffmpeg cut; use it to find the window, then judge it by ear. `references/song-hook-and-lyrics.md` has the search patterns and the
 selection test (is the phrase short, is it singable, does it name a feeling the drawing can act out).

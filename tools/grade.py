@@ -565,9 +565,13 @@ def cmd_measure(a):
               f"{TARGET['vignette_median'] * 100:.0f}%)")
         print(f"  grain   {rep['grain_std']} code values temporal std in flat paper  (band "
               f"{BANDS['grain_std'][0]}-{BANDS['grain_std'][1]})")
-        print(f"  shoulder p99 {rep['shoulder_p99']}  sat mean {rep['sat_mean']} p90 {rep['sat_p90']}  "
-              f"hue sd {rep['hue_sd']} deg  (reference: shoulder "
-              f"{TARGET['shoulder_p99'][0]}-{TARGET['shoulder_p99'][1]}, sat mean {TARGET['sat_mean'][0]}-"
+        # Print the number that was actually judged, next to its band, and keep the pooled figure as
+        # context: a reader should never have to guess which statistic a PASS refers to.
+        print(f"  shoulder p99.9 brightest frame {rep['shoulder_p999_max']}  "
+              f"(GATED: reference {TARGET['shoulder_p99'][0]}-{TARGET['shoulder_p99'][1]})")
+        print(f"  shoulder p99 pooled {rep['shoulder_p99']} (context only; a lit cloud is 0.18% of the "
+              f"pixels, so pooling cannot see it)  sat mean {rep['sat_mean']} p90 {rep['sat_p90']}  "
+              f"hue sd {rep['hue_sd']} deg  (reference: sat mean {TARGET['sat_mean'][0]}-"
               f"{TARGET['sat_mean'][1]}, hue sd under {TARGET['hue_sd_max_deg']})")
         if rep["accent_share"] > 0.0015:
             print(f"  NOTE accent red is {rep['accent_share'] * 100:.2f}% of frame; the reference measures "
