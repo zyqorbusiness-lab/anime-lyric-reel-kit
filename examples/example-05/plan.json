@@ -37,11 +37,24 @@
    "dur": 1.42,
    "move": "slam",
    "zoom": 0.07,
+<<<<<<< HEAD
    "text_zone": "bl",
    "faces": [],
    "line": 1,
    "part": 1,
    "of": 1
+=======
+   "text_zone": "tc",
+   "faces": [
+    [
+     0.2,
+     0.44,
+     0.33,
+     0.32
+    ]
+   ],
+   "line": 1
+>>>>>>> Lane 12: p2_glasses recomposed for the long closing caption, one paper tone across the redrawn panels
   },
   {
    "image": "examples/example-05/p3_lookup.jpg",
