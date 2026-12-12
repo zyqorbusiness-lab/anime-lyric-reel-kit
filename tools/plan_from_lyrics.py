@@ -23,18 +23,40 @@ def main():
     old = plan["shots"]
     if not old:
         sys.exit("plan has no shots")
+    # A shot must COVER its line, including the gap to the next line, or the gaps accumulate and by the
+    # last lines every line is printing over the next panel. So shot k runs from line k's start to line
+    # k+1's start, and the last shot runs to the end of the audio.
+    audio_end = None
+    if plan.get("audio"):
+        import subprocess
+        try:
+            audio_end = float(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", plan["audio"]],
+                capture_output=True, text=True).stdout.strip())
+        except Exception:
+            audio_end = None
+    if audio_end is None:
+        audio_end = float(lines[-1][1]) + 0.25
     new = []
     for i, ln in enumerate(lines):
-        span = float(ln[1]) - float(ln[0])
-        span = max(a.min, min(a.max, span))
+        start = float(ln[0])
+        nxt = float(lines[i + 1][0]) if i + 1 < len(lines) else max(audio_end, float(ln[1]) + 0.10)
+        span = nxt - start
+        if span > a.max:          # a long line still needs cuts inside it
+            parts = int(round(span / a.max))
+            for k in range(parts):
+                src = old[(i + k) % len(old)]
+                new.append(dict(src, dur=round(span / parts, 2), line=i, part=k + 1, of=parts))
+            continue
         src = old[i % len(old)]
-        new.append(dict(src, dur=round(span, 2), line=i))
+        new.append(dict(src, dur=round(max(a.min, span), 2), line=i))
     if len(new) > len(old):
         print(f"note: {len(new)} lines but {len(old)} panels - panels are reused in order")
     plan["shots"] = new
     json.dump(plan, open(a.plan, "w"), indent=1)
-    print(f"{a.plan}: {len(new)} shots, {sum(s['dur'] for s in new):.2f}s, "
-          f"one shot per lyric line ({min(s['dur'] for s in new)}-{max(s['dur'] for s in new)}s)")
+    print(f"{a.plan}: {len(new)} shots, {sum(s['dur'] for s in new):.2f}s, audio {audio_end:.2f}s, "
+          f"each shot covers its line plus the gap to the next "
+          f"({min(s['dur'] for s in new)}-{max(s['dur'] for s in new)}s)")
 
 if __name__ == "__main__":
     main()

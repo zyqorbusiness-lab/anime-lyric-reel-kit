@@ -110,6 +110,24 @@ def main():
                 if len(onsets)+1 != len(rows):
                     fails.append(f"{len(rows)} lyric lines but {len(onsets)+1} sung phrases - a line is "
                                  f"missing, doubled or not tied to the vocal")
+                # C1: each line must fall inside the shot that carries it
+                t0=0.0; bounds=[]
+                for sh in plan["shots"]:
+                    bounds.append((t0, t0+sh["dur"])); t0+=sh["dur"]
+                for i,r in enumerate(rows):
+                    if i >= len(bounds):
+                        fails.append(f"lyric line {i} has no shot to play over")
+                        continue
+                    a0_,b0_=bounds[i]
+                    if float(r[0]) < a0_-0.001 or float(r[1]) > b0_+0.001:
+                        fails.append(f"lyric line {i} ({r[0]}-{r[1]}s) straddles its shot "
+                                     f"({a0_:.2f}-{b0_:.2f}s)")
+                # C2: nothing may print past the end of the video
+                vid_end=dur
+                last=max(float(r[1]) for r in rows) if rows else 0
+                if last > vid_end+0.02:
+                    fails.append(f"last lyric ends at {last:.2f}s but the video ends at {vid_end:.2f}s - "
+                                 f"the closing line is clipped")
                 if gaps:
                     notes.append(f"entry gap: min {min(gaps)*1000:.0f} ms, max {max(gaps)*1000:.0f} ms "
                                  f"(tolerance -30..+100 ms)")

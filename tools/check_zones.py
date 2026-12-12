@@ -63,7 +63,7 @@ def main():
     lf = a.lyrics or (plan.get("lyrics") or {}).get("file", "")
     if lf and os.path.exists(lf):
         lines = [l.strip().split("|") for l in open(lf, encoding="utf-8") if l.strip() and not l.startswith("#")]
-    t, rows, bad = 0.0, [], 0
+    t, rows, bad = 0.0, [], 0; fails_tiny = []
     for i, s in enumerate(plan["shots"]):
         zone = s.get("text_zone")
         if not zone or zone not in ZONES:
@@ -76,8 +76,19 @@ def main():
             x0, x1, y0, y1 = box(zone, hero, rest, w, h)
             H, W = m.shape
             reg = m[int(y0 * H):max(int(y1 * H), int(y0 * H) + 1), int(x0 * W):max(int(x1 * W), int(x0 * W) + 1)]
-            frac = float(reg.mean()) if reg.size else 1.0
+            # A head inside a wide box averages away against the empty paper around it, so score the
+            # worst cell of a 3x3 split as well as the mean.
+            H2, W2 = reg.shape
+            worst = 0.0
+            for gy in range(3):
+                for gx in range(3):
+                    cell = reg[int(gy*H2/3):int((gy+1)*H2/3), int(gx*W2/3):int((gx+1)*W2/3)]
+                    if cell.size:
+                        worst = max(worst, float(cell.mean()))
+            frac = max(float(reg.mean()) if reg.size else 1.0, worst)
             faces = s.get("faces") or []
+            if any(f[2] * f[3] < 0.01 for f in faces):
+                fails_tiny.append(i)
             hit = 0.0
             for fx, fy, fw, fh in faces:
                 ix = max(0.0, min(x1, fx + fw) - max(x0, fx))
@@ -103,8 +114,11 @@ def main():
             sc = "" if r["score"] is None else f"{r['score']:.2f}"
             fc = "" if r.get("face") is None else f"{r['face']*100:.0f}%"
             print(f"shot {r['shot']:2d}  zone {str(r['zone']):4s}  ink {sc:5s}  face {fc:5s}  {r['verdict']}")
-        print(f"\n{bad} of {len(rows)} zones over the {a.max} limit")
-    sys.exit(1 if bad else 0)
+        if fails_tiny:
+            print(f"\nface labels implausible on shots {fails_tiny}: a head box under 1% of the frame is a "
+                  f"mislabel, not a small head")
+        print(f"\n{bad} of {len(rows)} zones over the {a.max} limit (worst-cell scoring)")
+    sys.exit(1 if (bad or fails_tiny) else 0)
 
 if __name__ == "__main__":
     main()

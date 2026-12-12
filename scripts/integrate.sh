@@ -15,7 +15,11 @@ cd "$(dirname "$0")/.." || exit 1
 
 PLAN=examples/example-05/plan.json
 LINES=examples/example-04/lyrics_source.txt
-BASE=$(git rev-parse --short master)
+DEFAULT_BRANCH=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
+if [ -z "${DEFAULT_BRANCH:-}" ]; then
+  if git rev-parse --verify main >/dev/null 2>&1; then DEFAULT_BRANCH=main; else DEFAULT_BRANCH=master; fi
+fi
+BASE=$(git rev-parse --short "$DEFAULT_BRANCH")
 GATE=1
 STATUS=0
 PATCHES=()
@@ -30,10 +34,10 @@ for arg in "$@"; do
 done
 
 if [ "$STATUS" = 1 ]; then
-  echo "master:      $(git rev-parse --short master)"
+  echo "$DEFAULT_BRANCH: $(git rev-parse --short "$DEFAULT_BRANCH")"
   if git rev-parse --verify integration >/dev/null 2>&1; then
     echo "integration: $(git rev-parse --short integration)"
-    git log --oneline "master..integration" | sed 's/^/  /'
+    git log --oneline "$DEFAULT_BRANCH..integration" | sed 's/^/  /'
   else
     echo "integration: (not created yet)"
   fi
@@ -83,6 +87,10 @@ echo "---- summary ----"
 printf 'applied : %s\n' "${applied[*]:-none}"
 printf 'failed  : %s\n' "${failed[*]:-none}"
 printf 'gates   : %s\n' "${gated[*]:-none}"
-echo "master stays at $BASE; integration is $(git rev-parse --short integration)"
-echo "fast-forward when everything is green:  git switch master && git merge --ff-only integration"
+echo "$DEFAULT_BRANCH stays at $BASE; integration is $(git rev-parse --short integration)"
+echo "fast-forward when everything is green:  git switch $DEFAULT_BRANCH && git merge --ff-only integration"
 [ ${#failed[@]} -eq 0 ] || exit 1
+case " ${gated[*]:-} " in
+  *:FAIL*) echo "a gate failed - not fit to fast-forward"; exit 1 ;;
+esac
+exit 0
