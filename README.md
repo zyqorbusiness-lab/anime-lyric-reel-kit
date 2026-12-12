@@ -44,6 +44,11 @@ python3 tools/assemble.py build/plan.json --out out/reel.mp4
 python3 tools/qc.py out/reel.mp4 --plan build/plan.json
 ```
 
+## Fonts
+
+Six families ship in `assets/fonts/` (Playfair Display, Cormorant Garamond, Marcellus, Anton, Teko, Inter).
+All are under the SIL Open Font License 1.1; the upstream licence texts are in `assets/fonts/OFL.txt`.
+
 ## Status
 
 Cycle 1 — style study done, kit built, first self-made test reel rendered and gated.

@@ -24,6 +24,14 @@ def shot_clip(s,i,td):
     vf=(f"scale={w*2}:{h*2}:force_original_aspect_ratio=increase,crop={w*2}:{h*2},"
         f"zoompan={z}:x='{x}':y='{y}':d=1:s={w}x{h}:fps={fps},setsar=1")
     if s.get("shake"): vf+=f",crop={w-8}:{h-8}:8+3*sin(n*1.7):8+3*cos(n*2.3),scale={w}:{h}"
+    fx=s.get("fx","")
+    if "whip" in fx:
+        # horizontal smear on the first 3 frames of the shot
+        vf+=f",split[a][b];[b]tmix=frames=3:weights='1 2 4'[bl];[a][bl]blend=all_expr='if(lt(N,3),A*0.35+B*0.65,A)'"
+    if "flash" in fx:
+        vf+=",drawbox=x=0:y=0:w=iw:h=ih:color=white@0.75:t=fill:enable='lt(n,3)'"
+    if "halftone" in fx:
+        vf+=f",noise=alls=8:allf=t+u"
     out=os.path.join(td["tmp"],f"c{i:02d}.mp4")
     run(["ffmpeg","-v","error","-y","-loop","1","-framerate",str(fps),"-i",s["image"],
          "-t",f"{s['dur']:.3f}","-vf",vf,"-c:v","libx264","-preset","veryfast","-crf","17",

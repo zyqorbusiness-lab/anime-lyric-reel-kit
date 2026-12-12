@@ -26,3 +26,28 @@ on the "Dil Dooba" anchor audio with 7 lyric lines. `qc.py` first caught a real 
 
 **Next cycle:** fix safe-area + hero size, add flash/whip transitions to `assemble.py`, add halftone and
 speedline overlay compositing, generate 12 unique panels, re-render, re-gate.
+
+## Cycle 2 — 2026-12-12
+
+**Fixed from the push check.** `tools/reference_study.py` now exists and works (ran it on Dguf5l2BldC:
+1280x720, 17.9 s, 536 frames at 30 fps, 7 cuts, palette read). `assets/fonts/OFL.txt` carries the upstream
+OFL text for all six families, and the README says so.
+
+**Built.** 12 unique panels (walking away, car interior, crowd, falling, half-out-of-frame, reaching hand,
+girl close-up, boy looking down) generated from the same character lock. assemble.py gained whip-pan entry
+blur, a 3-frame white flash and halftone hits. captions_ass.py gained safe-area zones (tc/bc/tl/tr/bl/br/
+ml/mr), per-line zone override, automatic hero/support size fitting so a long word cannot run off frame.
+
+**Test 2 (out/test-04.mp4).** 15.67 s, 10 shots at 1.55 s, 8 lyric lines, GATE: PASS. Text is now inside the
+frame and mostly in empty paper, the running shot's hero word sits in the paper at the right, the fall shot
+gets the flash. Much closer to the reference than test 1.
+
+**What still fails (cycle 3).**
+- Text can still land on a head: the two-shot's top-centre zone overlaps hair. The automatic version
+  (`--zones-from`, 12-box edge-density grid) picks empty paper but anchors text at the frame edges where it
+  clips, so the example currently uses manual zones. Needs head/face detection or a subject mask before
+  placement can be automatic.
+- No whip-pan *between* shots (only an entry blur), no halftone hit yet, no drawn blink/hair motion — the
+  panels are stills moved by camera only. The model route (image-to-video per panel) is the real fix and is
+  not wired in yet.
+- Song audio in the test is the reference's own track, private test only.

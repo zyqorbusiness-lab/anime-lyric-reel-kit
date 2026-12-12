@@ -1,7 +1,8 @@
-0.30|2.40|Mai tere|deewane
-2.50|4.30|aisi|vaisi baatein
-4.40|6.40|mujhe|na tu uljha
-6.50|8.40|Lutt|jaunga
-8.50|10.40|Mit|jaunga
-10.50|12.40|Dil ye|mera
-12.50|14.70|peechaa|choduu
+0.30|2.20|Mai tere|deewane|tc
+2.30|4.00|aisi|vaisi baatein|bc
+4.10|5.90|mujhe|na tu uljha|tr
+6.00|7.80|Lutt|jaunga|mr
+7.90|9.60|Mit|jaunga|tl
+9.70|11.60|Dil ye|mera|tr
+11.70|13.60|peechaa|choduu|mr
+13.70|15.30|Mai|tera|tc
