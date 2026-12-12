@@ -19,20 +19,32 @@ def test_one_shot_per_line_with_the_line_index(tmp_path):
     out = json.loads(open(plan).read())
     assert len(out["shots"]) == 3
     assert [s["line"] for s in out["shots"]] == [0, 1, 2]
-    assert [s["dur"] for s in out["shots"]] == [1.2, 1.2, 1.3]
+    # shot k runs from line k's start to line k+1's start, so it covers its own line AND the gap after
+    # it; the last shot covers the closing caption plus the tail. Clamping to the line length here is
+    # what used to make every later line drift over the next panel.
+    assert [s["dur"] for s in out["shots"]] == [1.3, 1.3, 1.6]
     assert "panels are reused in order" in p.stdout
 
 
-def test_a_long_line_is_split_and_a_short_line_is_lifted(tmp_path):
+def test_a_long_line_stays_whole_unless_splitting_is_asked_for(tmp_path):
+    # One line, one shot is the default: a cut inside a sung phrase draws the caption across two panels,
+    # and the panel it crosses into was never composed for that line. --split-long opts back in for a
+    # caller that has composed both panels for it.
     plan = _plan(tmp_path, n=2)
     lyrics = write_lyrics(tmp_path / "l.txt", [(0.0, 4.0, "A", "b"), (4.1, 4.5, "C", "d")])
     p = run_tool("plan_from_lyrics.py", plan, "--lyrics", lyrics)
     assert p.returncode == 0, p.stderr
     shots = json.loads(open(plan).read())["shots"]
+    assert [s["line"] for s in shots] == [0, 1], "a 4.0s line is kept on one panel by default"
+    assert all(s["of"] == 1 for s in shots), "no part split in the default path"
+
+    plan = _plan(tmp_path, n=2)
+    p = run_tool("plan_from_lyrics.py", plan, "--lyrics", lyrics, "--split-long")
+    assert p.returncode == 0, p.stderr
+    shots = json.loads(open(plan).read())["shots"]
     durs = [s["dur"] for s in shots]
-    assert durs == [2.0, 2.0, 0.9], f"a 4.0s line cuts in two, a 0.4s line lifts to 0.9: {durs}"
     assert [s["line"] for s in shots] == [0, 0, 1], "both halves keep the line they belong to"
-    assert abs(sum(durs[:2]) - 4.0) < 0.01, "the split must still cover the whole line"
+    assert abs(sum(durs[:2]) - 4.1) < 0.01, f"the split must cover the whole line and its gap: {durs}"
 
 
 def test_audio_running_past_the_last_line_gets_a_final_shot(tmp_path, media):
@@ -42,9 +54,10 @@ def test_audio_running_past_the_last_line_gets_a_final_shot(tmp_path, media):
     p = run_tool("plan_from_lyrics.py", plan, "--lyrics", lyrics)
     assert p.returncode == 0, p.stderr
     shots = json.loads(open(plan).read())["shots"]
-    assert len(shots) == 3, "2 lines + 1 shot for the audio after the last line"
-    assert shots[-1]["line"] is None and 0.9 <= shots[-1]["dur"] <= 2.6
-    assert "added a" in p.stdout
+    # No trailing shot is appended any more: the last shot absorbs the difference so the reel ends on the
+    # closing caption plus a short tail, and the invariant refuses any plan that would clip it.
+    assert len(shots) == 2, f"one shot per line, no trailing shot: {len(shots)}"
+    assert sum(s["dur"] for s in shots) >= 2.4, "the reel must cover the last caption"
 
 
 def test_panel_move_and_zone_survive_the_retime(tmp_path):
