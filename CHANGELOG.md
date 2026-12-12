@@ -93,3 +93,19 @@ wide), "Mai tere" and the flash shot are in clean paper.
   choice; it cannot create empty paper. The honest fixes are: pick a different panel for that beat, or add a
   paper panel in the edit, or accept the halo.
 - Motion is still camera-only. Image-to-video per panel remains the next real upgrade.
+
+## Cycle 5 — 2026-12-12 (experiment, reverted)
+
+Tried two things and did not keep either, because the test videos showed them worse than cycle 4.
+
+1. **Retiming so every lyric line sits inside a single shot** (lines previously spanned two shots, so the
+   placement was decided by the first panel and the words drifted over the second). Sound rule, kept as
+   trap 24, but on its own it moved "aisi / vaisi baatein" onto the eyes close-up.
+2. **Edge-density subject mask** instead of the colour mask. The reason is real and now written down as
+   trap 23: in this style the skin is bare paper, so a face and the background are the same colour and no
+   colour test can keep words off a face. But the first edge pass also counted the frame border and the
+   halftone grain as subject, and it placed a line under the frame edge. Not good enough to ship.
+
+Both are reverted; `tools/captions_ass.py` and `examples/example-01/lyrics.txt` are back at cycle 4. Next
+attempt needs a border-cropped, blur-normalised edge map, and the retiming only once placement can be
+trusted on a face-heavy panel.

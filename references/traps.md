@@ -38,3 +38,13 @@
     size. Fix: right zones are `\an9`/`\an3`/`\an6`; left zones `\an7`/`\an1`/`\an4`.
 22. **Cell scored, glyphs not.** Clearing a line into an "empty" 24%x22% grid cell while the actual text box
     is wider than the cell puts the words back on a head. Fix: score the text rectangle, not the cell.
+23. **Trying to keep words off faces with a colour mask.** In this style the skin is left as bare
+    paper, so a face and an empty background are the SAME colour. No colour, saturation or "paper share"
+    test can separate them, and a subject mask built on colour will happily park a lyric across a pair of
+    eyes (tested: it did). What differs is line density: hair strands, lashes, shirt folds are dense
+    edges; paper has almost none. Score candidate text boxes by edge density, not colour. A first pass at
+    this scored the frame border and the halftone texture as subject too and needs a border crop before it
+    is usable.
+24. **One lyric line across two shots.** If a line's start and end fall in different shots, its placement
+    is decided by the first shot and the words then drift over whatever the next shot shows. Keep each
+    line inside one shot.
