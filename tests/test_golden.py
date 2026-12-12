@@ -9,7 +9,7 @@ import json, os
 
 import pytest
 
-from kit import HERE, run_tool, stream_info
+from kit import HERE, parse_qc, run_tool, stream_info
 
 GOLDEN = os.path.join(HERE, "golden", "fixture-reel.json")
 
@@ -26,8 +26,26 @@ def _zones_busy(pipeline_take):
     return None
 
 
+def _non_fixture_qc(pipeline_take, tmp_path):
+    """qc skips its lyric gate on a plan marked fixture, so ask it again without the flag.
+
+    The reel is the same file and the numbers are the same; the flag exists so layout fixtures do
+    not have to carry a timed lyric source, and dropping it is what makes the gate speak.
+    """
+    plan = json.load(open(pipeline_take["plan"]))
+    plan.pop("fixture", None)
+    path = str(tmp_path / "plan_nofx.json")
+    json.dump(plan, open(path, "w"), indent=1)
+    p = run_tool("qc.py", pipeline_take["out"], "--plan", path)
+    assert p.returncode == 0, p.stdout + p.stderr
+    q = parse_qc(p.stdout)
+    assert q["gate"] == "PASS", p.stdout
+    return q
+
+
 def _facts(pipeline_take, media, tmp_path):
     q = pipeline_take["qc"]
+    qn = _non_fixture_qc(pipeline_take, tmp_path)
     info = stream_info(pipeline_take["out"])
     out = tmp_path / "l.txt"
     meta = tmp_path / "l.json"
@@ -39,12 +57,10 @@ def _facts(pipeline_take, media, tmp_path):
             "rc": pipeline_take["rc"], "gate": q["gate"],
             "width": info["width"], "height": info["height"], "fps": info["fps"],
             "duration": round(q["duration"], 2), "shots": q["shots"], "median": q["median"],
-            # the lyric gate only speaks when the plan carries a lyric source; pin whatever it said
-            "lyric_lines": q.get("lyric_lines"), "phrases": q.get("phrases"),
-            # gate-emitted lines: present only when the plan carries the source each gate reads,
-            # so pin what was said and let None record a gate that stayed quiet
-            "entry_min_ms": q.get("entry_min_ms"), "entry_max_ms": q.get("entry_max_ms"),
-            "exit_min_ms": q.get("exit_min_ms"), "exit_max_ms": q.get("exit_max_ms"),
+            # read from the non-fixture view of the same reel, so the lyric gate actually speaks
+            "lyric_lines": qn["lyric_lines"], "phrases": qn["phrases"],
+            "entry_min_ms": qn["entry_min_ms"], "entry_max_ms": qn["entry_max_ms"],
+            "exit_min_ms": qn["exit_min_ms"], "exit_max_ms": qn["exit_max_ms"],
             "lufs": round(q["lufs"], 1), "tp": round(q["tp"], 1),
             "zones_busy": _zones_busy(pipeline_take),
         },
