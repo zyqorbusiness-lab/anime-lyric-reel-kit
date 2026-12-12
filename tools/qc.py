@@ -12,7 +12,7 @@ def phrase_boundaries(path, n_lines):
     spec=importlib.util.spec_from_file_location("vocal_align", os.path.join(here,"vocal_align.py"))
     va=importlib.util.module_from_spec(spec); spec.loader.exec_module(va)
     a,sr=va.load(path)
-    return va.boundaries(a, sr, max(2, n_lines))
+    return va.boundaries(a, sr)   # no forced count: the count is what we are checking
 
 def voiced_onsets(path):
     """Start times of sung phrases, from the audio itself."""

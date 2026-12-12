@@ -237,3 +237,26 @@ different track declared it FAILS on both the hash and the phrase boundaries.
   segment suggests two lines were merged. It needs a smarter boundary (spectral, not just energy).
 - Panels in example-04 are reused from example-03, so a few lines sit on art. A real reel draws panels for
   its own zones.
+
+## Cycle 12 — 2026-12-12
+
+**Changed.**
+- `vocal_align.py` no longer forces the phrase count to the number of lines. That forcing was hiding the
+  4.4 s "phrase" that was really two sung lines. It now detects every phrase the audio supports (0.9-3.4 s
+  each) and, when the count does not match the line list, refuses and prints the detected phrase times so
+  the list can be fixed. On the example track it found 13 phrases, not the 8 I had written.
+- `examples/example-04/lyrics_source.txt` corrected to the song's own 13-line sequence, re-aligned: 13 lines
+  on 13 phrases, 0.05-18.20 s.
+- `examples/example-05/` is the first reel with its own panels: 13 panels generated for the 13 phrases, each
+  drawn with the negative space its line needs, 16.6 s, gated.
+- Archive policy: example panels are stored at 960 px q72-80 and the checkpoint ships as a git bundle, which
+  carries the whole history in 17 MB instead of a 27 MB tar.
+
+**Test 12 (out/test-29.mp4).** 16.59 s, 13 shots, GATE: PASS with the lyric gate active ("13 lines, 13
+phrases, covers 18.1s of the track, hash ok"), median shot 1.14 s. Ten of 13 lines sit on clean paper.
+
+**What still fails.**
+- Three lines still sit on art: the eyes close-up, the eye extreme close-up and the charm close-up are drawn
+  so full that the composed hole is thin. Those shots need either a wider composition or the line moved to a
+  neighbouring phrase.
+- The gate cannot read words; it proves timing against this track, not correctness of the lyrics.

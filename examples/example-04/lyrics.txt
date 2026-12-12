@@ -1,8 +1,13 @@
 0.05|1.17|Maine tujhko|dekha
-1.34|3.38|Teri ore|dil pheka
-3.55|7.97|Pari tu|heaven ki
+1.34|2.41|Teri ore|dil pheka
+2.58|3.38|Pari tu|heaven ki
+3.55|4.45|Kehna hai|nazron ka
+4.62|5.53|Maine tujhko|dekha
+5.70|6.61|Teri ore|dil pheka
+6.78|7.97|Pari tu|heaven ki
 8.14|9.56|Kehna hai|nazron ka
-9.73|10.42|Maine tujhko|dekha
-10.59|12.78|Teri ore|dil pheka
-12.95|14.09|Pari tu|heaven ki
-14.26|18.20|Kehna hai|nazron ka
+9.73|11.16|Chand ko|complex diya hai
+11.33|12.78|Tere chehre|ne
+12.95|14.09|Teri beauty|ka nasha hai
+14.26|15.47|dil ko|laga hai chhune
+15.64|18.20|Neend churayi|teri kisne o sanam

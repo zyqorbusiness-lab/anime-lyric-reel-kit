@@ -1,0 +1,113 @@
+{
+ "w": 1280,
+ "h": 720,
+ "fps": 30,
+ "audio": "build/hook04.wav",
+ "audio_start": 0.0,
+ "ass": "build/lyrics-05.ass",
+ "fontsdir": "assets/fonts",
+ "grain": 0.04,
+ "vignette": 0.12,
+ "lyrics": {
+  "file": "examples/example-04/lyrics.txt",
+  "audio_sha256": "04c6c1b67d6f17ca2c59acfb534920cd4c3c257bcad55660a3bcfec219f36a34",
+  "title": "Maine Tujhko Dekha"
+ },
+ "shots": [
+  {
+   "image": "examples/example-05/p1_twoshot.jpg",
+   "dur": 1.12,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "mr"
+  },
+  {
+   "image": "examples/example-05/p2_glasses.jpg",
+   "dur": 1.07,
+   "move": "slam",
+   "zoom": 0.07,
+   "text_zone": "ml"
+  },
+  {
+   "image": "examples/example-05/p3_lookup.jpg",
+   "dur": 1.0,
+   "move": "slam",
+   "zoom": 0.07,
+   "text_zone": "tc"
+  },
+  {
+   "image": "examples/example-05/p4_eyes.jpg",
+   "dur": 1.0,
+   "move": "slam",
+   "zoom": 0.07,
+   "text_zone": "bc"
+  },
+  {
+   "image": "examples/example-05/p5_apart.jpg",
+   "dur": 1.0,
+   "move": "slam",
+   "zoom": 0.07,
+   "text_zone": "tr",
+   "entry": "whip",
+   "whip_side": "left"
+  },
+  {
+   "image": "examples/example-05/p6_laugh.jpg",
+   "dur": 1.0,
+   "move": "slam",
+   "zoom": 0.07,
+   "text_zone": "mr"
+  },
+  {
+   "image": "examples/example-05/p7_reach.jpg",
+   "dur": 1.19,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "tl"
+  },
+  {
+   "image": "examples/example-05/p8_wall.jpg",
+   "dur": 1.42,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "tc"
+  },
+  {
+   "image": "examples/example-05/p9_charm.jpg",
+   "dur": 1.43,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "ml"
+  },
+  {
+   "image": "examples/example-05/p10_walk.jpg",
+   "dur": 1.45,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "mr"
+  },
+  {
+   "image": "examples/example-05/p11_shoulder.jpg",
+   "dur": 1.14,
+   "move": "in",
+   "zoom": 0.07,
+   "text_zone": "tl",
+   "entry": "whip",
+   "whip_side": "left"
+  },
+  {
+   "image": "examples/example-05/p12_eye.jpg",
+   "dur": 1.21,
+   "move": "push",
+   "zoom": 0.07,
+   "text_zone": "tr"
+  },
+  {
+   "image": "examples/example-05/p13_wide.jpg",
+   "dur": 2.56,
+   "move": "drift",
+   "zoom": 0.07,
+   "text_zone": "tc"
+  }
+ ]
+}

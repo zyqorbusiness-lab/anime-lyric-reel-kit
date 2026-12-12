@@ -2,16 +2,21 @@
  "song": "build/hook04.wav",
  "title": "build/hook04.wav",
  "audio_sha256": "04c6c1b67d6f17ca2c59acfb534920cd4c3c257bcad55660a3bcfec219f36a34",
- "phrases": 8,
- "lines": 8,
+ "phrases": 13,
+ "lines": 13,
  "method": "energy-valley phrase boundaries, one line per phrase, in order",
  "boundaries": [
   1.29,
+  2.53,
   3.5,
+  4.57,
+  5.65,
+  6.73,
   8.09,
   9.68,
-  10.54,
+  11.28,
   12.9,
-  14.21
+  14.21,
+  15.59
  ]
 }

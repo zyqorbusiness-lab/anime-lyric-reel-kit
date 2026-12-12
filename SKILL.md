@@ -59,8 +59,9 @@ the timed `lyrics.txt` plus `lyrics.json`, which records the song and the audio'
 
 Three rules, and the gate enforces them:
 1. The lines come from the song that is actually in the audio, in order. Never reuse another example's lines.
-2. One line per sung phrase. A long line that does not fit its phrase gets split in the source list, not
-   stretched on screen; a phrase with no words gets no line.
+2. One line per sung phrase. The tool detects the phrases first and refuses when the count does not match
+   your list, printing the detected times so you can fix the list. A long line that does not fit its phrase
+   gets split in the source list, not stretched on screen.
 3. The plan declares where the words came from:
    `"lyrics": {"file": "...", "audio_sha256": "...", "title": "..."}`.
 

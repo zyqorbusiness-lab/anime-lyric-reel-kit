@@ -63,32 +63,36 @@ def phrases(a, sr, hop=0.01, win=0.04):
     med = sorted(energy)[len(energy) // 2]
     return [(s, t) for (s, t), en in zip(merged, energy) if en >= 0.45 * med]
 
-def boundaries(a, sr, n, hop=0.01):
-    """N-1 phrase boundaries at the deepest energy valleys.
+def boundaries(a, sr, hop=0.01, min_phrase=0.9, max_phrase=3.4):
+    """Every phrase boundary the audio supports - no forced count.
 
-    Songs are not silence-separated: there is music under every line, so looking for quiet gaps finds
-    one giant segment. What a singer does leave is a dip where the line ends and the breath starts, so
-    the boundaries are the deepest local minima of the smoothed envelope, spaced at least 0.5 s apart.
+    A song has music under every line, so quiet gaps are not phrase breaks; the dip where a line ends
+    and the breath starts is. Boundaries are the deepest local minima of the smoothed envelope, and a
+    boundary is only kept if it leaves plausible phrase lengths on both sides (0.9-3.4 s). Forcing the
+    count to the number of lines hides a wrong line list - better to report the mismatch.
     """
     h, w = int(sr * hop), int(sr * 0.04)
     idx = np.arange(0, max(1, len(a) - w), h)
     e = np.array([np.sqrt(np.mean(a[i:i + w] ** 2) + 1e-12) for i in idx], dtype=np.float32)
     k = max(1, int(0.05 / hop))
     sm = np.convolve(e, np.ones(k) / k, mode="same")
+    dur = len(a) / sr
     rad = int(0.25 / hop)
     cands = []
-    for i in range(int(0.5 / hop), len(sm) - int(0.5 / hop)):
+    for i in range(int(min_phrase / hop), len(sm) - int(min_phrase / hop)):
         lo, hi = max(0, i - rad), min(len(sm), i + rad + 1)
         if sm[i] <= sm[lo:hi].min() + 1e-9:
             cands.append((float(sm[lo:hi].max()) - float(sm[i]), i * hop))
     cands.sort(reverse=True)
-    chosen = []
-    for _, t in cands:
-        if all(abs(t - c) >= 0.5 for c in chosen):
-            chosen.append(t)
-        if len(chosen) == n - 1:
-            break
-    return sorted(chosen)
+    keep = []
+    for depth, t in cands:
+        if any(abs(t - c) < min_phrase for c in keep):
+            continue
+        edges = [0.0] + sorted(keep + [t]) + [dur]
+        if min(b - a2 for a2, b in zip(edges, edges[1:])) < min_phrase:
+            continue
+        keep.append(t)
+    return sorted(keep)
 
 def fit_phrases(ph, n):
     """Make exactly n phrases: merge the closest neighbours, or split the longest."""
@@ -116,11 +120,15 @@ def main():
     lines = [l.strip() for l in raw.splitlines() if l.strip() and not l.strip().startswith("#")]
     x, sr = load(a.song)
     dur = len(x) / sr
-    cuts = boundaries(x, sr, len(lines))
+    cuts = boundaries(x, sr)
     edges = [0.0] + cuts + [dur]
     ph = [(edges[i], edges[i + 1]) for i in range(len(edges) - 1)]
     if len(ph) != len(lines):
-        sys.exit(f"could not find {len(cuts)+1} sung phrases in {a.song}")
+        msg = [f"{a.song}: {len(ph)} sung phrases detected, but {len(lines)} lyric lines were given.",
+               "Detected phrases (start-end):"]
+        msg += [f"  {i+1:2d}  {s0:5.2f} - {s1:5.2f}" for i,(s0,s1) in enumerate(ph)]
+        msg.append("Fix the source list to match the song's own phrasing, then rerun.")
+        sys.exit("\n".join(msg))
 
     out = []
     for i, (ln, (s, t)) in enumerate(zip(lines, ph)):
