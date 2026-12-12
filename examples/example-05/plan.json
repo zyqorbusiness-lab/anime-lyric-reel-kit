@@ -37,7 +37,7 @@
    "dur": 1.42,
    "move": "slam",
    "zoom": 0.07,
-   "text_zone": "ml",
+   "text_zone": "bl",
    "faces": [],
    "line": 1,
    "part": 1,
@@ -48,7 +48,7 @@
    "dur": 0.8,
    "move": "slam",
    "zoom": 0.07,
-   "text_zone": "ml",
+   "text_zone": "tl",
    "faces": [
     [
      0.55,
@@ -176,7 +176,7 @@
    "dur": 1.61,
    "move": "push",
    "zoom": 0.07,
-   "text_zone": "tr",
+   "text_zone": "tc",
    "faces": [
     [
      0.2,
@@ -194,10 +194,17 @@
    "dur": 1.35,
    "move": "in",
    "zoom": 0.07,
-   "text_zone": "bc",
+   "text_zone": "tc",
    "entry": "smear",
    "whip_side": "left",
-   "faces": [],
+   "faces": [
+    [
+     0.44,
+     0.44,
+     0.56,
+     0.56
+    ]
+   ],
    "line": 10,
    "part": 1,
    "of": 1
@@ -207,7 +214,7 @@
    "dur": 1.33,
    "move": "push",
    "zoom": 0.07,
-   "text_zone": "tl",
+   "text_zone": "bl",
    "faces": [
     [
      0.75,
@@ -225,7 +232,7 @@
    "dur": 1.37,
    "move": "drift",
    "zoom": 0.07,
-   "text_zone": "bc",
+   "text_zone": "tc",
    "faces": [],
    "line": 12,
    "part": 1,
@@ -236,7 +243,7 @@
    "dur": 0.71,
    "move": "drift",
    "zoom": 0.07,
-   "text_zone": "tc",
+   "text_zone": "tl",
    "faces": [
     [
      0.04,
@@ -249,5 +256,6 @@
    "part": 2,
    "of": 2
   }
- ]
+ ],
+ "audio_master_file": "out/mix.wav"
 }

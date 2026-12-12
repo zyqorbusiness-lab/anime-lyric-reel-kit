@@ -87,6 +87,8 @@ def ass_boxes(path):
         if not ln.startswith("Dialogue:"):
             continue
         p = ln.split(",", 9)
+        if len(p) < 10:            # a Dialogue line whose text field is empty has no 10th field
+            continue
         body = p[9]
         m = re.search(r"\\an(\d)", body); pos = re.search(r"\\pos\((-?\d+),(-?\d+)\)", body)
         if not (m and pos):
@@ -202,6 +204,8 @@ def main():
             fps = int(plan.get("fps", 30))
             for (st, en, x, y, an, text) in boxes:
                 if not text:
+                    # a positioned line with no words is a missing caption, not an absent one
+                    trows.append(dict(start=round(st,2), text="(no text)", dark=0.0, ok=False))
                     continue
                 mid = min(dur-0.02, (st+en)/2)
                 im = min(mask.shape[0]-1, max(0, int(mid*fps)))
@@ -218,6 +222,9 @@ def main():
             notes.append(f"text pixels: {hon} of {len(trows)} lyric lines are dark where the ASS mask "
                          f"puts glyphs (needs {a.min_text:.0%})")
             bad = [r for r in trows if not r["ok"]]
+            if not trows:
+                fails.append("the ASS track carries no caption text at all - a blank-caption build "
+                             "cannot pass this gate")
             if trows and len(bad) > max(1, int(0.2*len(trows))):
                 fails.append(f"{len(bad)} of {len(trows)} lyric lines are missing where the ASS mask puts "
                              f"them (first: {bad[0]['text']!r} at {bad[0]['start']}s)")
