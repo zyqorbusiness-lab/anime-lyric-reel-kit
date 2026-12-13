@@ -421,3 +421,11 @@ of p95 (0.965 without it, 0.924 with it) and the study's own reference is corner
 against our 0.887 - so the vignette is faithful and is not the deficit. What the six need: about 5% of the frame
 at luma 0.93 or above in the central field, in the highlight family (a specular, a lit rim, a white collar, a sky
 patch), which is what the five lit panels already carry.
+
+## The sync control is green through grade and stops only at rhythm
+At 398e7f1 the sync control passes picture_gate (11 of 11, min 0.54), qc (entry 10-50 ms, exit -20..+20 ms),
+grade (plan hue spread 4.58 against 5.0, median per-frame p99 0.932 against 0.895-0.985) and audio_qc, and stops
+at rhythm_gate: "only 0% of shots are under 0.7s; the references run >= 30% fast hits". All eleven shots are
+1.43 s because `scripts/example_fixture.sh 02` builds one shot per sung line - the fixture exists to prove sync,
+not cut rhythm, and it has no fast hit to have. Everything this control used to fail was either frame drift
+(the 30 ms) or a band applied to the wrong statistic (hue, shoulder); neither was ever a defect in the reel.
