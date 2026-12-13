@@ -123,6 +123,30 @@ def quantise(plan):
     return plan
 
 
+def frame_spans(plan):
+    """[(first_frame, last_frame_exclusive)] per shot, from the CUMULATIVE start time, plus fps.
+
+    The same arithmetic assemble.py renders with. A span built by adding float durations drifts: on a quantised
+    plan a boundary that should be 9.700000 reads 9.699999, and a lyric line at 9.69 then belongs to the shot
+    BEFORE the cut and gets that panel's zone - which is how "Kehna hai" ended up drawn in p8_wall's upper right
+    at ink 0.99.
+    """
+    fps = float(plan.get("fps", 30) or 30)
+    spans, cum = [], 0.0
+    for s in plan.get("shots") or []:
+        d = float(s["dur"])
+        a = int(round(cum * fps))
+        cum += d
+        spans.append((a, int(round(cum * fps))))
+    return spans, fps
+
+
+def snap_to_frame(t, fps, tol_frames=1.0):
+    """Snap a time onto the nearest whole frame when it is within tol_frames of one."""
+    f = round(t * fps)
+    return f / fps if abs(t - f / fps) <= tol_frames / fps + 1e-9 else t
+
+
 def fractional_shots(plan, tol=1e-4):
     """[(index, dur, frames)] for every shot whose duration is not a whole number of frames."""
     fps = float(plan.get("fps", 30) or 30)
