@@ -215,3 +215,4 @@ def test_the_sweep_runs_every_shot_against_every_other_panel_and_says_how_many(t
     assert total == nshots * nother, p.stdout
     assert "PASSED (the gate did not catch them): 0" in p.stdout, p.stdout
     assert p.returncode == 0, p.stdout
+

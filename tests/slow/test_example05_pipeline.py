@@ -36,15 +36,17 @@ def test_example_05_renders_and_passes_every_gate(tmp_path, media):
     p = run_tool("make_reel.py", plan_path, "--lines", lines, "--out", out,
                  "--beatmap", str(tmp_path / "beatmap.json"), timeout=900)
     log = p.stdout + p.stderr
-    # With the glyphs measured where libass actually draws them, the shipped plan does not get past
-    # the placement gate: captions that cross a cut land on art the next panel never reserved for
-    # them. Integration's zone_ink finds the same thing on the same panels, so this run records the
-    # stop and its numbers rather than pretending the chain completes.
+    # This expectation was stale: it was written when the shipped plan could not get past check_zones, and
+    # the chain gets further now. check_zones passes, picture_gate passes 13 of 13, the audio gate passes, and
+    # the run stops at rhythm_gate - a true statement about THIS fixture, whose 13 shots are all 1.3-1.5 s and
+    # therefore has no fast hits at all. It says nothing about the documented 21-shot reel, which cuts under the
+    # vocal and passes rhythm_gate. Whether a 13-uniform-long-shot fixture is the right shape to prove this
+    # chain is an open question; until it changes, the test asserts where the chain actually stops.
     assert p.returncode != 0, log[-2000:]
-    assert "FAILED at check_zones" in log, log[-2000:]
-    assert "captions over the bar" in p.stdout, log[-2000:]
-    m = re.search(r"(\d+) of (\d+) captions over the bar", p.stdout)
-    assert m and int(m.group(1)) >= 1, p.stdout
+    assert "ZONE INK: PASS" in p.stdout, log[-2000:]
+    assert "PICTURE GATE: PASS" in p.stdout, log[-2000:]
+    assert "FAILED at rhythm_gate" in log, log[-2000:]
+    assert "only 0% of shots are under 0.7s" in p.stdout, log[-2000:]
     for stage in ("[vocal_align]", "[beatmap]", "[captions]"):
         assert stage in p.stdout
     return

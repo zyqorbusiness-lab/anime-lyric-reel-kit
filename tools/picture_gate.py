@@ -183,7 +183,7 @@ def text_mask(ass, plan, dur, fontsdir=""):
         return None
     return (a[:n*W*H].reshape(n, H, W).astype(np.float32)/255.0)
 
-def verdict_of(own, best, min_match, margin, unreadable):
+def verdict_of(own, best, min_match, margin, unreadable, own_name="this shot's panel", rival_name="another panel"):
     """(state, why) for one comparison. Three failing states, because they are not the same claim.
 
     blank       the frame does not look like the panel it names at all
@@ -198,19 +198,27 @@ def verdict_of(own, best, min_match, margin, unreadable):
         # Name the rival even here: a frame that is a clean picture of the WRONG panel scores low against its
         # own and used to be reported as "blank", which is a different and less useful claim than "this is
         # panel X". The reader has to be able to tell a blank frame from a wrong one.
-        rival = (f"; the best match in the pool is another panel at {best:.2f}" if best >= min_match else
+        rival = (f"; the best match in the pool is {rival_name} at {best:.2f}" if best >= min_match else
                  " and nothing in the pool matches it")
         return "blank", (f"does not show its panel (match {own:.2f} < {min_match}){rival}: a blank or "
                          f"unrelated frame")
     if best > own + margin:
-        return "wrong", f"matches another panel better ({best:.2f} against its own {own:.2f})"
+        return "wrong", (f"matches {rival_name} better ({best:.2f}) than its own panel {own_name} "
+                         f"({own:.2f}) - the wrong or a repeated panel")
+    # A tie is a tie at any level. If the best rival comes within the margin of the own panel, the comparison
+    # has not separated them, and calling that "ok" is how a near-duplicate declared at 0.62 against a true 0.65
+    # passes as confident. Same verdict as the weak tie below; the floor only changes the wording.
+    if best >= own - margin:
+        return "unreadable", (f"these panels cannot be told apart at this frame: {own_name} {own:.2f} and "
+                              f"{rival_name} {best:.2f} are within {margin:.2f} of each other - redraw or swap "
+                              f"one of them")
     if own < unreadable and best < unreadable and abs(best - own) <= margin:
         # Both weak AND near-tied: the scores say nothing about which panel this is. A weak frame whose own
         # panel still wins by more than the margin is NOT this case - example-02's shot 9 scores 0.49 against
         # 0.28 on a whip entry, a weak absolute match but a decisive comparison, and it must not be refused.
-        return "unreadable", (f"these panels cannot be told apart at this frame: own {own:.2f} and the best "
-                              f"rival {best:.2f} are both under {unreadable:.2f} and within {margin:.2f} of "
-                              f"each other, so the comparison has nothing to decide on")
+        return "unreadable", (f"these panels cannot be told apart at this frame: {own_name} {own:.2f} and "
+                              f"{rival_name} {best:.2f} are both under {unreadable:.2f} - redraw or swap one "
+                              f"of them")
     return "ok", ""
 
 
@@ -394,8 +402,9 @@ def main():
             out[pth] = max(ncc(ef, r) for r in refs)
         return out
 
-    def verdict(own, best):
-        return verdict_of(own, best, a.min_match, a.margin, a.unreadable)
+    def verdict(own, best, own_name="", rival_name=""):
+        return verdict_of(own, best, a.min_match, a.margin, a.unreadable,
+                          own_name or "this shot's panel", rival_name or "another panel")
 
     def sharpness(at):
         """How much fine detail the rendered frame carries. A frame inside an entry smear, a whip or a
@@ -439,7 +448,7 @@ def main():
         chosen[i] = sc
         others = [(k, v) for k, v in sc.items() if k != img]
         best_j, best = max(others, key=lambda x: x[1]) if others else ("", -1.0)
-        state, why = verdict(own, best)
+        state, why = verdict(own, best, os.path.basename(img), os.path.basename(best_j or ""))
         ok = state == "ok"
         rows.append(dict(shot=i, t=round(mid,2), match=round(own,3), best_other=round(best,3),
                          best_other_shot=best_j, ok=ok, state=state))
