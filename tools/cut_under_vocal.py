@@ -209,9 +209,26 @@ def main():
             continue
         ink_new, panel = cand[0]
         own_ink = ink_on(s["image"], box)
-        one = dict(s, line=k, part=1, of=2, under_vocal=True, dur=round(cut - a0, 3))
-        two = dict(s, line=k, part=2, of=2, under_vocal=True, image=panel, dur=round(a1 - cut, 3),
-                   start=round(cut, 3))
+        # The caption runs ACROSS the cut, so the box has to be clean on BOTH panels: the one it keeps and the
+        # one it arrives on. Only the arriving panel used to be checked, so a split was taken with the caption
+        # sitting on ink on the panel that keeps it - on the frame-grid plan that put "Kehna hai" on p8_wall at
+        # ink 0.99 and check_zones refused the reel.
+        if own_ink > a.bar:
+            refused.append(dict(line=k, text=text, cut=round(cut, 2), best=os.path.basename(panel),
+                                ink=round(own_ink, 3),
+                                why=f"the caption's box sits on ink on the panel it keeps "
+                                    f"({os.path.basename(s['image'])} {own_ink:.2f} > {a.bar})"))
+            out.append(dict(s))
+            continue
+        # The split lands on a frame boundary and the two halves carry exactly the frames the original shot had.
+        # Two independent snaps (round(cut-a0,3), round(a1-cut,3)) each round on their own and no longer sum to
+        # the shot they replaced: the documented path lost another 33 ms that way on top of the quantise loss.
+        _fps = float(plan.get("fps", 30) or 30)
+        _n = max(2, int(round(float(s["dur"]) * _fps)))
+        _k = max(1, min(_n - 1, int(round((cut - a0) * _fps))))
+        one = dict(s, line=k, part=1, of=2, under_vocal=True, dur=round(_k / _fps, 9))
+        two = dict(s, line=k, part=2, of=2, under_vocal=True, image=panel, dur=round((_n - _k) / _fps, 9),
+                   start=round(a0 + _k / _fps, 9))
         if fast_first:
             one["image"], two["image"] = panel, s["image"]
             one["fast"], two["fast"] = True, False
@@ -267,6 +284,11 @@ def main():
     target = a.out or (os.path.splitext(a.plan)[0] + ".uv.json")
     if os.path.abspath(target) == os.path.abspath(a.plan):
         sys.exit("refusing to rewrite the plan in place: pass --out")
+    try:
+        import plan_guard as _pg
+        _pg.quantise(plan)
+    except Exception:
+        pass
     json.dump(plan, open(target, "w"), indent=1)
 
     for m in made:

@@ -178,20 +178,18 @@ def test_the_verdict_has_four_states_and_refuses_only_a_weak_tie(pg):
     """The court's case printed PASS at 0.367 against its own 0.342: both weak, near-tied, nothing to decide.
     That is not the same claim as "wrong panel", so it gets its own verdict - and it fails."""
     v = pg.verdict_of
-    assert v(0.30, 0.10, 0.35, 0.05, 0.60)[0] == "blank"
-    assert v(0.80, 0.40, 0.35, 0.05, 0.60)[0] == "ok"
-    assert v(0.60, 0.90, 0.35, 0.05, 0.60)[0] == "wrong"
-    # a weak pair within the margin of each other -> refuse. The court's exact numbers (0.342 against 0.367)
-    # sit just under min_match, so they fail as "blank" - still a fail, and the gate does not care which of
-    # the two failure names it gets. The band this verdict covers is 0.35 up to 0.60.
-    assert v(0.342, 0.367, 0.35, 0.05, 0.60)[0] == "blank"
-    state, why = v(0.42, 0.44, 0.35, 0.05, 0.60)
+    assert v(0.30, 0.10, 0.35, 0.05)[0] == "blank"
+    assert v(0.80, 0.40, 0.35, 0.05)[0] == "ok"
+    assert v(0.60, 0.90, 0.35, 0.05)[0] == "wrong"
+    # a pair within the margin of each other -> refuse, whatever the absolute level.
+    assert v(0.342, 0.367, 0.35, 0.05)[0] == "blank"
+    state, why = v(0.42, 0.44, 0.35, 0.05)
     assert state == "unreadable", why
     assert "cannot be told apart" in why
     # weak, but the own panel wins by more than the margin: decided, not refused
-    assert v(0.42, 0.30, 0.35, 0.05, 0.60)[0] == "ok"
+    assert v(0.42, 0.30, 0.35, 0.05)[0] == "ok"
     # a weak frame whose own panel still wins clearly is NOT refused: example-02 shot 9 on a whip entry
-    assert v(0.49, 0.28, 0.35, 0.05, 0.60)[0] == "ok"
+    assert v(0.49, 0.28, 0.35, 0.05)[0] == "ok"
 
 
 def test_the_sweep_runs_every_shot_against_every_other_panel_and_says_how_many(tmp_path, media):
@@ -216,3 +214,20 @@ def test_the_sweep_runs_every_shot_against_every_other_panel_and_says_how_many(t
     assert "PASSED (the gate did not catch them): 0" in p.stdout, p.stdout
     assert p.returncode == 0, p.stdout
 
+
+def test_quantise_preserves_the_total_and_is_idempotent():
+    """Rounding each shot on its own lost 70 ms on the documented path (11 fractional shots), the lyrics then
+    ran past the end of the track and qc reported entry gaps of -1720 ms. Largest-remainder rounding has to
+    keep the frame total exactly and change nothing the second time."""
+    pg = load_tool("picture_gate.py")
+    import plan_guard
+    shots = [dict(dur=d) for d in (1.29, 1.42, 0.80, 1.34, 0.80, 1.35, 1.11, 1.58, 1.61, 1.61, 1.35)]
+    plan = dict(fps=30, shots=[dict(x) for x in shots])
+    before = round(sum(s["dur"] for s in plan["shots"]) * 30)
+    plan_guard.quantise(plan)
+    after = sum(int(round(s["dur"] * 30)) for s in plan["shots"])
+    assert after == before, (before, after)
+    assert plan_guard.fractional_shots(plan) == []
+    once = [s["dur"] for s in plan["shots"]]
+    plan_guard.quantise(plan)
+    assert [s["dur"] for s in plan["shots"]] == once, "quantise is not idempotent"

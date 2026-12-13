@@ -40,6 +40,13 @@ def write_plan(path, shots, w=640, h=360, fps=30, audio="", ass="", lyrics=None,
     if lyrics:
         plan["lyrics"] = lyrics
     plan.update(extra)
+    # Plans are frame-level documents: a fixture plan with a fractional duration is refused by plan_guard, and
+    # rightly - the render cannot agree with it. Quantise here, the same way the writers do.
+    try:
+        import plan_guard as _pg
+        _pg.quantise(plan)
+    except Exception:
+        pass
     with open(path, "w") as f:
         json.dump(plan, f, indent=1)
     return str(path)

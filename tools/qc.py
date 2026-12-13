@@ -210,10 +210,14 @@ def main():
                         notes.append(f"lyric line {i} starts {abs(s0_)*1000:.0f} ms before the reel and was "
                                      f"clamped to 0s: the reel opens mid-word")
                         s0_ = 0.0
-                    if any(s0_>=a-0.001 and s1_<=b+0.001 for a,b in spans): continue
+                    # One frame of tolerance, not a millisecond: the lyric times come from the phrase detector
+                    # and the shot spans come from the frame grid, so a line that reads 14.11 s against a shot
+                    # that starts at frame 423 (14.10 s) is the same instant, not a caption running over a cut.
+                    _tol = 1.0 / float(plan.get("fps", 30) or 30) + 1e-3
+                    if any(s0_>=a-_tol and s1_<=b+_tol for a,b in spans): continue
                     idx=named.get(i,[])
                     if idx and all(idx[j+1]==idx[j]+1 for j in range(len(idx)-1)) \
-                       and s0_>=spans[idx[0]][0]-0.001 and s1_<=spans[idx[-1]][1]+0.001:
+                       and s0_>=spans[idx[0]][0]-_tol and s1_<=spans[idx[-1]][1]+_tol:
                         continue
                     near=min(spans,key=lambda ab: abs(ab[0]-s0_)) if spans else (0.0,0.0)
                     fails.append(f"lyric line {i} ({s0_}-{s1_}s) does not sit inside the shot(s) drawn for it "

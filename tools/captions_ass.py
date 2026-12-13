@@ -103,6 +103,7 @@ def shot_masks(plan_path):
     import numpy as np
     plan = json.load(open(plan_path))
     base = os.path.dirname(os.path.abspath(plan_path))
+    _FPS[0] = float(plan.get("fps", 30) or 30)
     t = 0.0
     out = []
     for s in plan["shots"]:
@@ -135,6 +136,9 @@ def shot_masks(plan_path):
     return out
 
 
+_FPS = [30.0]
+
+
 def mask_at(masks, t):
     """-> (subject_mask, declared_text_zone, faces) for the shot covering t.
 
@@ -143,6 +147,13 @@ def mask_at(masks, t):
     lyric file says 5.52: without this the line was given the previous panel's zone, and the caption
     was drawn in a zone that panel was composed for but the new one was not - measured at 0.93 ink.
     """
+    # Snap to the frame grid first: on a quantised plan a line written 9.69 s and a cut at frame 291 (9.7 s) are
+    # the same instant, and comparing raw floats put the line in the previous shot's zone.
+    try:
+        import plan_guard as _pg
+        t = _pg.snap_to_frame(t, float(_FPS[0]))
+    except Exception:
+        pass
     for row in masks:
         if row[0] - 1e-9 <= t < row[1] - 1e-9:
             return row[2], row[3], row[4]

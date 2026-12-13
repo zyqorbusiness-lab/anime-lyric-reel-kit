@@ -77,6 +77,91 @@ def fixture_marker_status(plan):
 KNOWN_ZONES = ("tc", "bc", "tl", "tr", "bl", "br", "ml", "mr")
 
 
+def quantise(plan):
+    """Put every shot on whole frames, with the plan's TOTAL preserved: dur = n / fps, sum(n) = round(total*fps).
+
+    A duration that is not a whole number of frames cannot be rendered as written. assemble.py computes each
+    shot's span from cumulative round(start * fps), so a 0.16 s shot at 30 fps (4.8 frames) renders 4 frames and
+    every later cut is a frame early - the plan, the model and the render then disagree, and a gate probing the
+    plan's own time samples the neighbouring shot.
+
+    Rounding each shot on its own is NOT enough. Eleven fractional shots rounded independently moved the
+    documented path's total from 17.670 s to 17.600 s (-2.1 frames), and the lyrics run to 17.59 s, so the last
+    caption ran off the end of the track and the phrase detector lost a phrase; qc then reported entry gaps of
+    -1720 ms. Largest-remainder rounding assigns the frames so the sum is exactly round(total * fps): floor every
+    shot, then hand the leftover frames to the shots with the largest fractional parts. Idempotent by
+    construction - a plan already on whole frames has no remainder and quantising twice changes nothing.
+    """
+    fps = int(plan.get("fps", 30) or 30)
+    shots = plan.get("shots") or []
+    if not shots:
+        return plan
+    try:
+        durs = [float(s["dur"]) for s in shots]
+    except (KeyError, TypeError, ValueError):
+        return plan
+    total = sum(durs)
+    target = max(len(shots), int(round(total * fps)))
+    exact = [d * fps for d in durs]
+    frames = [max(1, int(x)) for x in exact]
+    leftover = target - sum(frames)
+    if leftover > 0:
+        order = sorted(range(len(exact)), key=lambda i: exact[i] - int(exact[i]), reverse=True)
+        for j in range(leftover):
+            frames[order[j % len(order)]] += 1
+    elif leftover < 0:
+        order = sorted(range(len(exact)), key=lambda i: exact[i] - int(exact[i]))
+        taken = 0
+        for i in order:
+            if taken >= -leftover:
+                break
+            if frames[i] > 1:
+                frames[i] -= 1
+                taken += 1
+    for s, n in zip(shots, frames):
+        s["dur"] = round(n / float(fps), 9)
+    return plan
+
+
+def frame_spans(plan):
+    """[(first_frame, last_frame_exclusive)] per shot, from the CUMULATIVE start time, plus fps.
+
+    The same arithmetic assemble.py renders with. A span built by adding float durations drifts: on a quantised
+    plan a boundary that should be 9.700000 reads 9.699999, and a lyric line at 9.69 then belongs to the shot
+    BEFORE the cut and gets that panel's zone - which is how "Kehna hai" ended up drawn in p8_wall's upper right
+    at ink 0.99.
+    """
+    fps = float(plan.get("fps", 30) or 30)
+    spans, cum = [], 0.0
+    for s in plan.get("shots") or []:
+        d = float(s["dur"])
+        a = int(round(cum * fps))
+        cum += d
+        spans.append((a, int(round(cum * fps))))
+    return spans, fps
+
+
+def snap_to_frame(t, fps, tol_frames=1.0):
+    """Snap a time onto the nearest whole frame when it is within tol_frames of one."""
+    f = round(t * fps)
+    return f / fps if abs(t - f / fps) <= tol_frames / fps + 1e-9 else t
+
+
+def fractional_shots(plan, tol=1e-4):
+    """[(index, dur, frames)] for every shot whose duration is not a whole number of frames."""
+    fps = float(plan.get("fps", 30) or 30)
+    bad = []
+    for i, s in enumerate(plan.get("shots") or []):
+        try:
+            n = float(s["dur"]) * fps
+        except (KeyError, TypeError, ValueError):
+            bad.append((i, s.get("dur"), None))
+            continue
+        if abs(n - round(n)) > tol:
+            bad.append((i, float(s["dur"]), n))
+    return bad
+
+
 def validate(plan, lyrics_path="", base_dir="", render_ready=False):
     """Return a list of failure strings; empty means the plan is loadable.
 
@@ -85,6 +170,13 @@ def validate(plan, lyrics_path="", base_dir="", render_ready=False):
     failure would take the words away from the gate whose job is to report them.
     """
     fails = []
+    # Whole frames, or the render cannot agree with the plan. Refused rather than rounded here: a plan that says
+    # 0.16 s is asking for 4.8 frames, and silently rendering 4 makes every later cut a frame early.
+    for i, d, n in fractional_shots(plan):
+        fps = int(plan.get("fps", 30) or 30)
+        near = f"{round(n)}/{fps} = {round(n)/fps:.4f}s" if n is not None else "not a number"
+        fails.append(f"shot {i} has dur {d!r}s, which is not a whole number of frames at {fps} fps "
+                     f"(nearest: {near}); quantise the plan (plan_guard.quantise) before writing it")
     marker = fixture_marker_error(plan)
     if marker:
         fails.append(marker)

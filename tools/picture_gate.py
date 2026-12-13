@@ -183,15 +183,15 @@ def text_mask(ass, plan, dur, fontsdir=""):
         return None
     return (a[:n*W*H].reshape(n, H, W).astype(np.float32)/255.0)
 
-def verdict_of(own, best, min_match, margin, unreadable, own_name="this shot's panel", rival_name="another panel"):
+def verdict_of(own, best, min_match, margin, own_name="this shot's panel", rival_name="another panel"):
     """(state, why) for one comparison. Three failing states, because they are not the same claim.
 
     blank       the frame does not look like the panel it names at all
     wrong       another panel is clearly the better match
-    unreadable  own and the best rival are both weak and within the margin: the measurement cannot separate
-                them, so the gate refuses to decide instead of passing a coin flip. The court's sweep is
-                why this state exists: example-05 shot 18 declared as p5_apart printed PASS at 0.367
-                against its own 0.342, and no higher bar separates that from an honest frame at 0.49.
+    unreadable  the best rival is within the margin of the own panel: the comparison has not separated them,
+                so the gate refuses to decide instead of passing a coin flip. The court's sweep is why this
+                state exists: example-05 shot 18 declared as p5_apart printed PASS at 0.367 against its own
+                0.342. A tie is a tie at 0.42/0.44 and at 0.62/0.65 alike.
     ok          the frame is its panel and no other panel comes within the margin
     """
     if own < min_match:
@@ -212,13 +212,9 @@ def verdict_of(own, best, min_match, margin, unreadable, own_name="this shot's p
         return "unreadable", (f"these panels cannot be told apart at this frame: {own_name} {own:.2f} and "
                               f"{rival_name} {best:.2f} are within {margin:.2f} of each other - redraw or swap "
                               f"one of them")
-    if own < unreadable and best < unreadable and abs(best - own) <= margin:
-        # Both weak AND near-tied: the scores say nothing about which panel this is. A weak frame whose own
-        # panel still wins by more than the margin is NOT this case - example-02's shot 9 scores 0.49 against
-        # 0.28 on a whip entry, a weak absolute match but a decisive comparison, and it must not be refused.
-        return "unreadable", (f"these panels cannot be told apart at this frame: {own_name} {own:.2f} and "
-                              f"{rival_name} {best:.2f} are both under {unreadable:.2f} - redraw or swap one "
-                              f"of them")
+    # There used to be a second, weaker branch here for the case where both scores were under the 0.60 floor.
+    # The any-level tie above subsumes it: a tie is a tie at 0.42/0.44 and at 0.62/0.65 alike, so the branch
+    # could never be reached. Two rules where one will do is how the next reader gets it wrong.
     return "ok", ""
 
 
@@ -231,9 +227,6 @@ def main():
                     help="how much better another panel may match before the frame is the wrong one")
     ap.add_argument("--min-text", type=float, default=0.55,
                     help="share of the ASS mask's glyph pixels that must be dark in the render")
-    ap.add_argument("--unreadable", type=float, default=0.60,
-                    help="below this, both the own panel and the best rival are too weak to separate: the "
-                         "gate refuses to decide and fails instead of passing a coin flip")
     ap.add_argument("--sweep", action="store_true",
                     help="judge every shot against every other panel in the pool and print the count, instead "
                          "of judging the plan as declared")
@@ -403,7 +396,7 @@ def main():
         return out
 
     def verdict(own, best, own_name="", rival_name=""):
-        return verdict_of(own, best, a.min_match, a.margin, a.unreadable,
+        return verdict_of(own, best, a.min_match, a.margin,
                           own_name or "this shot's panel", rival_name or "another panel")
 
     def sharpness(at):

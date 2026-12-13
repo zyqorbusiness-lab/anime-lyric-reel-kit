@@ -115,6 +115,11 @@ def main():
         out = a.out or a.plan
         if os.path.abspath(out) == os.path.abspath(a.plan) and a.out:
             sys.exit("--out must not be the plan passed in")
+        try:
+            import plan_guard as _pg
+            _pg.quantise(plan)
+        except Exception:
+            pass
         json.dump(plan, open(out, "w"), indent=1)
         print(f"repaired plan written to {out}")
 
