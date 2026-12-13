@@ -145,8 +145,12 @@ def main():
         else:
             out.append(dict(s))
             continue
-        # A panel for the fast part: any panel but this line's own, and only if the caption is clean on it.
-        cand = [(ink_on(p, box), p) for p in free if p != s["image"]]
+        # A panel for the fast part: any panel that is NOT on screen at that moment (this shot's own, and the
+        # shots either side of it - a viewer cannot tell a cut from a repeat), and only if the caption is
+        # clean on it. Reusing the panel already on screen is what put p6_laugh on shots 9 and 10 and made
+        # the near-duplicate gate fail the documented path.
+        on_screen = {shots[j]["image"] for j in (i - 1, i, i + 1) if 0 <= j < len(shots)}
+        cand = [(ink_on(p, box), p) for p in free if p not in on_screen]
         if a.prefer == "paper":
             # Least paper-heavy first, then by ink: the same candidates, ranked by composition instead of by
             # emptiness. Used to separate the gate's contribution to paper share from the art's.
@@ -163,6 +167,22 @@ def main():
             best = cand[0] if cand else (9.0, "")
             refused.append(dict(line=k, text=text, cut=round(cut, 2), best=os.path.basename(best[1]),
                                 ink=round(best[0], 3)))
+            out.append(dict(s))
+            continue
+        # How many splits can the rhythm carry? The reel's length is fixed by the track, so lengthening the
+        # non-split shots cannot pay for more cuts: each split adds a shot and turns one long take into two
+        # short halves. The split is therefore taken only while the projected shot median stays inside the
+        # reference study's 0.8-1.6 s band. On the documented path that lands 10 splits over 13 lines, 23
+        # shots, median 0.80 s - at the floor, and the reason the next split is refused.
+        _proj = sorted([float(x["dur"]) for x in out] + [round(cut - a0, 3), round(a1 - cut, 3)])
+        if _proj[len(_proj) // 2] < 0.8:
+            refused.append(dict(line=k, text=text, cut=round(cut, 2), best="", ink=0.0,
+                                why="the shot median would leave the 0.8-1.6s band"))
+            out.append(dict(s))
+            continue
+        if not cand:
+            refused.append(dict(line=k, text=text, cut=round(cut, 2), best="", ink=0.0,
+                                why="every other panel is already on screen here"))
             out.append(dict(s))
             continue
         ink_new, panel = cand[0]

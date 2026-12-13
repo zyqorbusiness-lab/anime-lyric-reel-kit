@@ -178,30 +178,19 @@ whether the documented path should get its fast cuts from a stand-in built for r
 `--accent` already supports) while the sync control keeps the exact onsets. Not decided here, and rhythm_gate
 was not touched.
 
-## Comparator calibration at 22a2ee9+, and the shot it cannot judge
-Measured with the two-sample, most-decisive-margin rule over both fixtures at the head of this cycle
-(`picture_gate --json`, all shots):
-
+## Comparator calibration, current (two-sample, same-image excluded, rendered reference)
     documented path, example-05, 24 shots
-      own-panel score:  min 0.334   p10 0.545   median 0.723   max 0.998
-      best-other score: max 0.774   median 0.608   (inflated by repeated panels: cut_under_vocal splits a
-                                                     line over a panel already used, so a shot's "other"
-                                                     panel is sometimes its own picture)
+      own-panel score:  min 0.327   p10 0.975   median 0.995   max 0.998
+      best-other score: max 0.515   median 0.424
     sync control, example-02, 11 shots
-      own-panel score:  min 0.509   p10 0.569   median 0.997   max 0.998
-      best-other score: max 0.473   median 0.368
+      own:  min 0.425   p10 0.509   median 0.995
+      other: max 0.472   median 0.334
 
-The documented path fails on one shot: shot 7, `p5_apart`, 0.334 against the 0.35 bar. It is NOT the wrong
-panel. The frame at that time is the right panel under a `slam` move, motion-blurred - edges smeared into the
-paper, so an edge-map comparison has almost nothing to score, and its best-other lands on the same 0.334
-because the frame carries no discriminating structure at all. The second-lowest score in the whole run, 0.471,
-is shot 18 on `p8_wall` under an `in` move: the same cause.
-
-So the two distributions do not overlap on a wrong panel; they overlap on BLURRED FRAMES. A bar cannot separate
-those, because the information is not in the frame. The options, none taken here: compare a blurred shot against
-a reference blurred by its own move (the "rendered reference" idea, ~0.2-0.5 s per distinct panel), or score
-fast-move shots on colour/ink layout rather than edges. Moving the 0.35 bar down would let every genuinely blank
-frame through, which is what the bar is for.
+An earlier version of this section blamed the documented path's low score on motion blur and put the own min
+at 0.334. Both were wrong: the low score was C50 (shots compared against their own picture), and with that
+fixed and the reference rendered through the shot's own move, the distribution is the one above. The lowest
+honest own score is 0.327 on a 4-frame shot, and the zoom ladder plus frame-aligned sampling is what keeps it
+scoring at all.
 
 ## C50: the margin rule was degenerate on a third of the documented path
 best_other included shots that declare the SAME panel, so on the documented path (9 of 24 shots repeat a panel,
@@ -237,3 +226,24 @@ With the irregular accented stand-in the planner now clears the fast-cut floor (
 other side of the band: eleven splits across thirteen lines pull the median to 0.59 s. That is a kit finding in
 cut_under_vocal, not a fixture artifact - the split count is not bounded by the median band. rhythm_gate was not
 touched.
+
+## The documented path is green again, and what each part of that took
+    command: sh scripts/standin_fixture.sh && python3 tools/make_reel.py build/example-05-plan.json \
+             --lines examples/example-04/lyrics_source.txt --under-vocal --out out/reel-05.mp4
+    exit 0. 23 shots, median 0.80 s, 48% of shots under 0.7 s, picture_gate 23 of 23 (min 0.48),
+    qc PASS, grade PASS, audio PASS, rhythm_gate PASS.
+
+Four things got it there, in order of how much they mattered:
+- C50: best_other no longer includes shots that declare the same panel.
+- The reference is rendered through the shot's own move and zoom, with a +/-4% zoom ladder and frame-aligned
+  sampling, so a 4-frame shot's sample cannot land a frame inside its neighbour and the renderer's quantised
+  zoom is not read as a wrong panel.
+- A split's second half must show a panel that is not on screen at that moment (this shot, and the shots
+  either side). Shots 9 and 10 both showing p6_laugh is gone.
+- The split count is bounded by the duration distribution, not by taste: each split is taken only while the
+  projected shot median stays inside the study's 0.8-1.6 s band. On 13 lines that is 10 splits, 23 shots,
+  median 0.80 s - at the floor, which is why the next one is refused. Lengthening the non-split shots cannot
+  buy more cuts: the reel's length is the track's.
+
+The study's minimum shot is 0.12 s (reference-deep-dive line 79), 4 frames at 30 fps, so a 4-frame shot is
+legitimate material and gets scored, not excused - the "too short to verify" escape I tried is withdrawn.

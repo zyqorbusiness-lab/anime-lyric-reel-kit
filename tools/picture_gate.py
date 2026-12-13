@@ -275,7 +275,11 @@ def main():
         fps_ = float(_fps) or 30.0
         frames_ = max(1, int(round(dur_s * fps_)))
         n = int(round((when - t0) * fps_))
-        return edges(panel_frame(panel, max(1.0, z_at(move, 1.0 + zoom, zoom, frames_, n))))
+        z = max(1.0, z_at(move, 1.0 + zoom, zoom, frames_, n))
+        # The renderer's zoom is quantised to whole frames and the plan's `dur` is not, so the frame on screen
+        # can sit a few percent off the zoom the plan declares. Search a small window around it rather than
+        # pretending the declared number is exact; the ladder is symmetric, so it cannot favour a wrong panel.
+        return [edges(panel_frame(panel, z * k)) for k in (0.96, 0.98, 1.0, 1.02, 1.04)]
 
     def score_at(i, when, ref, t0, dur_s, s):
         """(own, [(other_j, ncc)]) for shot i's frame at `when`, glyphs masked out of both sides."""
@@ -285,7 +289,7 @@ def main():
         # frame to 0.14. Masking also stops the words from making a wrong panel look right.
         cb = caption_box(_mask, when, _fps) if _mask is not None else None
         mv = s.get("move", "in")
-        refs = [ref_at(ref[0], ref[1], mv, dur_s, when, t0)] if ref is not None else []
+        refs = ref_at(ref[0], ref[1], mv, dur_s, when, t0) if ref is not None else []
         if cb is not None and refs:
             x0, x1, y0, y1 = cb
             Hh, Ww = ef.shape
@@ -304,13 +308,9 @@ def main():
                 continue
             sj = shots[j]
             tj = sum(float(x["dur"]) for x in shots[:j])
-            rj = ref_at(feats[j][0], feats[j][1], sj.get("move", "in"), float(sj["dur"]), when, tj)
-            if cb is not None:
-                x0, x1, y0, y1 = cb
-                Hh, Ww = ef.shape
-                rj = rj.copy()
-                rj[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
-            others.append((j, ncc(ef, rj)))
+            rj = max(ncc(ef, r) for r in ref_at(feats[j][0], feats[j][1], sj.get("move", "in"),
+                                                float(sj["dur"]), when, tj))
+            others.append((j, rj))
         return own, others
 
     for i, s in enumerate(shots):
@@ -334,6 +334,15 @@ def main():
     _fps = int(plan.get("fps", 30))
     t = 0.0
     motion = []
+    # Frame boundaries, the way assemble.py computes them: a shot's first frame is where the previous shot's
+    # frames end. Plan time and frame time drift by a frame over a short reel (0.013 s here), and a sample taken
+    # on plan time can land one frame inside the neighbouring shot.
+    _fb, _acc = [], 0
+    for _s in shots:
+        _n = max(1, int(round(float(_s["dur"]) * float(_fps))))
+        _fb.append((_acc, _acc + _n))
+        _acc += _n
+
     for i, s in enumerate(shots):
         # Two samples, and the better one decides. 80% of the shot is past a ramp move's zoom, but on a sparse
         # panel the grade and the grain have had the whole shot to drift, and the caption has had time to
@@ -341,10 +350,12 @@ def main():
         # Measured on example-02 shot 9: 0.396 against its own panel at the start, 0.136 at 80%, while its
         # near-duplicate neighbour scores 0.231 at the start. One sample cannot see that; two can.
         dur_s = float(s["dur"])
-        # Two samples only where the panel is sparse enough for one sample to be dominated by the grade: on a
-        # panel with plenty of ink the 80% sample is the better one, and adding the start sample there only
-        # lets near-identical panels borrow each other's score.
-        samples = (t + 0.02, t + dur_s * 0.8) if ink_share[i] < 0.12 else (t + dur_s * 0.8,)
+        n_frames = _fb[i][1] - _fb[i][0]
+        # Frame-aligned samples: the 80% frame of the shot's own frame span, plus the first frame for a sparse
+        # panel. Taking them from the frame boundary rather than from plan time is what stops a short shot's
+        # sample landing a frame inside its neighbour.
+        _ns = (0, max(0, int(n_frames * 0.8))) if ink_share[i] < 0.12 else (max(0, int(n_frames * 0.8)),)
+        samples = tuple((_fb[i][0] + n) / float(_fps) for n in _ns)
         cands = []
         for when in samples:
             own_s, others_s = score_at(i, when, feats[i], t, dur_s, s)
@@ -378,7 +389,7 @@ def main():
         t += float(s["dur"])
     good = sum(1 for r in rows if r["ok"])
     notes.append(f"panel match: {good} of {len(rows)} shots show their own panel "
-                 f"(min {min((r['match'] for r in rows), default=0):.2f})")
+                 f"(min {min((r['match'] for r in rows if r.get('match') is not None), default=0):.2f})")
     if motion:
         mv = [x for x in motion if x is not None]
         notes.append(f"frame change per shot (diagnostic, not gated - grain reads as motion and a "
