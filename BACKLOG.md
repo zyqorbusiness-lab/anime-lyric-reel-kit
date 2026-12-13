@@ -456,3 +456,10 @@ there is no ink-in-box check at all in the first version of this - the gate skip
 so the risk there was not ink passing for glyphs, it was that nothing was measured. A native shot is now held to
 the text-in-box test on the panel's own ground (the whole frame is the panel), and the render table prints
 "full-bleed (no band) text <ink>" for it so the difference is visible rather than absent.
+
+## The vertical glyph mask is 320x180, so one pixel is about 0.9% of a short line
+`picture_gate.text_mask` renders the ASS at 320x180 and the vertical gate counts core strokes there. A short
+line gives a few hundred mask pixels, so a single pixel is worth about 0.9% of the sample and a line that sits
+near the 0.55 bar would be noisy. It is not near the bar today: correct renders read 0.84-1.00 and a missing
+caption reads 0.00, so the margin is the discrimination. If a shot ever lands in the 0.5-0.6 range, raise the
+mask resolution rather than lower the bar.

@@ -265,6 +265,7 @@ def check_video(plan_path, video, lyr_override=""):
             r = vf.rect(z, hero, rest, hs, rs)
             ti = vf.edge_frac(im.crop((int(r[0]), int(r[1]), int(r[2]), int(r[3]))))
             if mask is None:
+                ti = None
                 # Say which it is: an empty track and a track that will not render are different problems, and
                 # "would not render" reads like a tool error when the real answer is "there are no words".
                 _no_dialogue = not any(ln.startswith("Dialogue:") for ln in
@@ -280,6 +281,7 @@ def check_video(plan_path, video, lyr_override=""):
                 # caption still reads 0 because the mask draws nothing at all.
                 mk = mask[im_i] < 0.5
                 if not mk.any():
+                    ti = None
                     fails.append(f"shot {i}: the ASS draws no glyphs at {_t:.2f}s - the caption is missing")
                 else:
                     small = np.asarray(im.convert("L").resize((mask.shape[2], mask.shape[1])),
@@ -294,7 +296,8 @@ def check_video(plan_path, video, lyr_override=""):
                          band_ink=None if native else round(bi, 3),
                          panel_ink=None if native else round(pi, 3),
                          ratio=None if native else round(ratio, 2),
-                         text_ink=None if ti is None else round(ti, 3)))
+                         text_ink=None if ti is None else round(ti, 3),
+                         text_note=("no glyphs to measure" if ti is None else None)))
     return fails, warns, rows
 
 
@@ -320,11 +323,15 @@ def main():
         print("")
         for r in rows:
             if "band_ink" in r and r["band_ink"] is not None:
-                extra = f"band {r['band_ink']:.3f} panel {r['panel_ink']:.3f} x{r['ratio']:.2f}  text {r['text_ink']}"
+                # A number beside a judgment it did not make is the defect this whole thread is about: when
+                # the text check had nothing to measure, the row says so instead of printing edge energy.
+                _t_ = r["text_note"] or r["text_ink"]
+                extra = f"band {r['band_ink']:.3f} panel {r['panel_ink']:.3f} x{r['ratio']:.2f}  text {_t_}"
             elif "band_ink" in r:
                 # a native shot: full-bleed, no band and no seam to score. It is still in the table, because a
                 # shot the gate did not check must be visible as such rather than absent.
-                extra = f"full-bleed (no band)  text {r['text_ink']}"
+                _t_ = r["text_note"] or r["text_ink"]
+                extra = f"full-bleed (no band)  text {_t_}"
             elif r.get("ink") is not None:
                 extra = f"ink {r['ink']:.2f}  face {(r.get('face') or 0)*100:.0f}%  box {r['box']}"
             elif r.get("box"):
