@@ -69,7 +69,7 @@ model you already have (Gemini/Veo, Imagen, local).
 | `tools/zone_ink.py` | Measure the ink under the caption boxes the renderer actually draws. |
 | `examples/example-01/` | First worked reel: 12 panels, no composed text space, manual zones. |
 | `examples/example-04/` | A real song with its real lyrics: `lyrics_source.txt` -> `vocal_align.py` -> timed lines on the vocal, gated. |
-| `examples/example-02/` | The recommended way: 11 panels each drawn with a negative-space hole plus `text_zone`, so every lyric line lands on clean paper. |
+| `examples/example-02/` | The recommended way: 11 panels each drawn with a negative-space hole plus `text_zone`, so every lyric line lands on clean paper. Renders end to end on the stand-in hook (`sh scripts/example_fixture.sh 02`); `picture_gate` still flags one sparse panel (shot 9, `p10_wide`, match 0.22 against a 0.35 bar) - the frame is the right panel, the gate's edge comparison has little to work with on two small figures on flat paper. |
 
 ## Quick start
 

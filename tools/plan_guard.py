@@ -75,7 +75,7 @@ def validate(plan, lyrics_path="", base_dir="", render_ready=False):
     if marker:
         fails.append(marker)
     shots = plan.get("shots") or []
-    if not shots:
+    if not shots and render_ready:
         fails.append("the plan declares no shots")
     for i, s in enumerate(shots):
         zone = s.get("text_zone")
@@ -83,7 +83,7 @@ def validate(plan, lyrics_path="", base_dir="", render_ready=False):
             fails.append(f"shot {i} declares text_zone {zone!r}, which is not one of "
                          f"{', '.join(KNOWN_ZONES)}")
         img = s.get("image")
-        if img and base_dir and not os.path.exists(os.path.join(base_dir, img)):
+        if img and base_dir and not os.path.exists(os.path.join(base_dir, img)) and render_ready:
             if not os.path.exists(img):
                 fails.append(f"shot {i} points at a missing image: {img}")
     if not plan.get("fixture") and render_ready:
@@ -117,7 +117,7 @@ def validate(plan, lyrics_path="", base_dir="", render_ready=False):
             if os.path.exists(cand):
                 lyr = cand
                 break
-    if lyr and os.path.exists(lyr):
+    if lyr and os.path.exists(lyr) and render_ready:
         rows = [l.strip().split("|") for l in open(lyr, encoding="utf-8")
                 if l.strip() and not l.startswith("#")]
         lines = [(float(r[0]), float(r[1]), " ".join(r[2:])) for r in rows]

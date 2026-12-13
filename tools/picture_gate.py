@@ -157,11 +157,31 @@ def main():
                     help="share of the ASS mask's glyph pixels that must be dark in the render")
     a = ap.parse_args()
     plan = json.load(open(a.plan))
+    # The gate-appropriate check: the fixture marker and the zone vocabulary, never the render-path
+    # requirements. A gate has to be able to say "no ASS, nothing to score" and let its own message stand.
+    _here = os.path.dirname(os.path.abspath(__file__))
+    if _here not in sys.path:
+        sys.path.insert(0, _here)
+    import plan_guard as _pg
+    _bad = _pg.validate(plan, getattr(a, "lyrics", "") or "", os.path.dirname(os.path.abspath(a.plan)))
+    if _bad:
+        sys.exit("plan will not load:\n  " + "\n  ".join(_bad))
+
     w, h = int(plan.get("w",1280)), int(plan.get("h",720))
     dur = duration(a.video)
     frames = Frames(a.video)
     fails, notes, rows = [], [], []
     shots = plan["shots"]
+    # How many DIFFERENT panels does the plan name? A plan that names one panel for every shot renders one
+    # picture for the whole reel and every per-shot check passes, because each shot really does show the
+    # panel it declared. That is a lie about the edit, and it is invisible to a comparison done shot by shot.
+    _distinct = len({s.get("image") for s in shots if s.get("image")})
+    if _distinct == 1 and len(shots) > 1:
+        fails.append(f"the plan names one repeated panel for all {len(shots)} shots: a reel of one picture is "
+                     f"not an edit")
+    elif _distinct < len(shots):
+        notes.append(f"{len(shots) - _distinct} shot(s) repeat a panel another shot already uses "
+                     f"({_distinct} distinct over {len(shots)} shots)")
     feats = []
     for i, s in enumerate(shots):
         img = s["image"]

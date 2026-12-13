@@ -414,6 +414,16 @@ def grain_report(video, n=24, ss=None):
 # ---------------------------------------------------------------- commands
 def cmd_chain(a):
     plan = json.load(open(a.plan))
+    # The gate-appropriate check: the fixture marker and the zone vocabulary, never the render-path
+    # requirements. A gate has to be able to say "no ASS, nothing to score" and let its own message stand.
+    _here = os.path.dirname(os.path.abspath(__file__))
+    if _here not in sys.path:
+        sys.path.insert(0, _here)
+    import plan_guard as _pg
+    _bad = _pg.validate(plan, getattr(a, "lyrics", "") or "", os.path.dirname(os.path.abspath(a.plan)))
+    if _bad:
+        sys.exit("plan will not load:\n  " + "\n  ".join(_bad))
+
     print(",".join(look_chain(plan)))
 
 

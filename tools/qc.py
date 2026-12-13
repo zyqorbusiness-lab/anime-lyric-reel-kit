@@ -47,6 +47,12 @@ def main():
     notes.append(f"{w}x{h} {v.get('avg_frame_rate')} {dur:.2f}s")
     if a.plan:
         plan=json.load(open(a.plan))
+        # The gate-appropriate check: the fixture marker and the zone vocabulary, never the render-path
+        # requirements. A gate has to be able to say "no ASS, nothing to score" and let its own message stand.
+        import plan_guard as _pg
+        _bad = _pg.validate(plan, getattr(a, "lyrics", "") or "", os.path.dirname(os.path.abspath(a.plan)))
+        if _bad:
+            sys.exit("plan will not load:\n  " + "\n  ".join(_bad))
         # Shot bounds: the style bible's 0.5-2.6 s band came from contact sheets. The frame-level study of
         # the same 14 reels (references/reference-deep-dive.md) measures fast hits at 0.12 s and held takes
         # up to 15.9 s, so when the study is present the gate uses ITS rails and the shape is checked by
@@ -118,7 +124,8 @@ def main():
             if hashlib.sha256(open(plan["audio"],"rb").read()).hexdigest() != lyr["audio_sha256"]:
                 fails.append("lyrics were timed for a DIFFERENT track (audio hash mismatch) - retime them")
         if plan.get("ass") and plan.get("fixture"):
-            notes.append("FIXTURE: layout test, lyric gate skipped (not a real edit)")
+            notes.append("FIXTURE: the marker is legitimate (this plan declares no real track), so the lyric "
+                         "gate is skipped: this run says nothing about whether the words sit on the vocal")
         elif plan.get("ass") and not lyr:
             fails.append("no lyric source declared in the plan (plan.lyrics) - cannot prove the words "
                          "belong to this track")
