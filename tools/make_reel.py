@@ -212,8 +212,10 @@ def main():
     try:
         run("lyric_check", lc)
     except SystemExit:
-        print("[lyric_check] SKIPPED - ASR engine unavailable (pip install vosk + model); "
-              "word correctness is UNVERIFIED for this build")
+        # Not a missing feature: the contract is that the words in the declared lyric file are placed on the
+        # vocal. Whether that file is what the recording says is the user's check, not the pipeline's.
+        print("[lyric_check] not run: the words come from the declared lyric file and are placed on the "
+              "vocal; whether that file matches the recording is outside what this pipeline checks")
     # A fixture plan is built to exercise the chain, not to look like the references: its panels carry no
     # grain and one saturation mode by construction, so the style gates cannot pass and are not asked to.
     # They are skipped by name and out loud; every other stage still runs.

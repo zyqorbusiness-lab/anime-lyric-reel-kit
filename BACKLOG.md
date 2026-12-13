@@ -129,3 +129,24 @@ these examples were already unrenderable. It matters because SKILL.md names exam
 implementation to copy. Fixing it means either re-timing each lyrics file against the hook it ships with
 (vocal_align will not do it when the counts differ, by design) or re-cutting each hook to the line count its
 example declares. Not started: it changes the examples' content, and the line counts are the user's material.
+
+## The sparse-panel comparator cannot separate example-02's shot 9, and that is measured, not assumed
+Shot 9 of example-02 is declared as `p10_wide` and `picture_gate` scores it 0.22 against a 0.35 bar. The frame
+IS that panel: at 12.9-14.1 s the frame's edge map matches `p10_wide` better than any other panel.
+
+What it cannot do is separate it from `p11_walk_away`, the next shot's panel, which is the same road with the
+same two figures a step further on. Measured on the edge grid the gate uses (320x180, panel cropped to the
+sampled zoom):
+
+    frame at 13.5 s   p10_wide 0.17   p11_walk_away 0.15   p9_hand_in 0.10
+    frame at 14.1 s   p10_wide 0.14   p11_walk_away 0.17   p9_hand_in 0.10
+
+At 640x360 the wrong neighbour wins outright (0.14 against 0.08), so this is not a resolution problem, and an
+ink-box crop made the right panel score lower still (0.14). Two sparse near-duplicate panels have less
+separating them than the grain does.
+
+So there is no threshold, crop or resolution change that passes the right panel and fails the wrong one here.
+The honest state is what is in the tree: README says example-02 renders end to end and that picture_gate flags
+shot 9, with the number and the reason. The real fix is a panel set whose neighbouring shots are not near
+duplicates - an art change, not a gate change - or a comparator that reads the figure's pose rather than its
+edges.
