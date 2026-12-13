@@ -429,3 +429,17 @@ at rhythm_gate: "only 0% of shots are under 0.7s; the references run >= 30% fast
 1.43 s because `scripts/example_fixture.sh 02` builds one shot per sung line - the fixture exists to prove sync,
 not cut rhythm, and it has no fast hit to have. Everything this control used to fail was either frame drift
 (the 30 ms) or a band applied to the wrong statistic (hue, shoulder); neither was ever a defect in the reel.
+
+## The paper above the vertical band was the panel's own strands, tiled there
+The vertical stage is built by taking the flattest 240 px patch of the panel's own paper and TILING it over the
+1080x1920 page, so the shelves carry the panel's texture instead of a flat fill that reads as a tonal step at
+4/255. `paper_patch` chose that patch by lowest pixel sd alone. On p4_eyes - a close-up with hair across the
+whole frame - the flattest patch still contained strands, and tiling repeated them into the paper above the band:
+measured on the stage, before any zoom, 0.018-0.021 of edge pixels at y 490-525 against 0.0000 at y 500-510 where
+the tiled patch happened to land flat. The zoomed frame then read as ink at 490-525 with the band's mass starting
+at 530, which the render gate reports as "the paper above the band is not clean at y 532".
+
+The patch now has to be clean as well as flat: `edge_frac <= 0.002`, or the shelves fall back to the panel's own
+paper colour. Do not loosen 0.002 to make a panel pass - a flat shelf is a tonal step the eye can read, a shelf
+with someone's hair tiled into it is a defect that only the render gate sees, and it cost a full cycle to trace
+because the stage measurement is the only place it is visible.
