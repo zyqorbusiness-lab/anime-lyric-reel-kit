@@ -254,14 +254,19 @@ follow them.
  "ass": "build/lyrics.ass", "fontsdir": "assets/fonts",
  "grain": 0.04, "vignette": 0.12,
  "shots": [
-  {"image": "examples/example-02/p1_twoshot_left.jpg", "dur": 1.42,
+  {"image": "examples/example-02/p1_twoshot_left.jpg", "dur": 1.433333,
    "move": "drift", "zoom": 0.07, "text_zone": "mr",
    "entry": "whip", "whip_side": "right", "fx": "flash", "shake": false}
  ]
 }
 ```
 
-`dur` is seconds and must stay in 1.4–1.8. `zoom` is how far the move travels (0.05–0.10). `text_zone`,
+`dur` is seconds and must stay in 1.4–1.8, and it must be a whole number of FRAMES: 43/30 = 1.433333 s, not
+1.42 s. A duration that is not a whole frame cannot be rendered as written - the renderer rounds each shot's
+start to the nearest frame, so 1.42 s (42.6 frames) makes every later cut land a frame off the plan and the
+gates sample the wrong shot. The pipeline refuses such a plan and names the offending shot, and every tool that
+writes a plan (`plan_from_lyrics`, `cut_under_vocal`, `plan_repair`) quantises to n/fps for you, preserving the
+reel's total frame count. `zoom` is how far the move travels (0.05–0.10). `text_zone`,
 `entry`, `whip_side`, `fx` and `shake` are optional; `fx` takes `flash`, `halftone` or `whip`.
 
 **`lyrics.txt`** — one line per lyric, pipe separated, seconds:
