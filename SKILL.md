@@ -65,6 +65,12 @@ you are iterating on one of them.
 
 ### Step 1 — Song
 If you are trying the kit before you have a song, build the stand-in fixture instead of hunting for audio:
+**Exit codes.** `make_reel.py` has three, and a harness must read them rather than the log:
+`0` the reel ran and every gate passed; `1` a gate failed (the log says which stage); `3` the reel ran and
+produced a file but some stages did not run, because the plan is marked `fixture: true` - the last line of
+the output is `NOT GATED: ...` and names them. A plan marked `fixture` whose track is real (the hash in
+`lyrics.audio_sha256` matches `plan.audio` and the title is not a stand-in) is refused before any stage.
+
 `sh scripts/standin_fixture.sh` writes a track the same length as `examples/example-05/plan.json`, times the
 lyrics against it, and leaves `build/example-05-plan.json` ready for `make_reel`. It proves the machinery,
 not the song: never ship a reel cut to that track.

@@ -129,7 +129,8 @@ def main():
         plan["ass"] = a.ass
     try:
         import plan_guard as _pg
-        _bad = _pg.validate(plan, getattr(a, "lyrics", ""), os.path.dirname(os.path.abspath(a.plan)))
+        _bad = _pg.validate(plan, getattr(a, "lyrics", ""), os.path.dirname(os.path.abspath(a.plan)),
+                          render_ready=True)
         if _bad:
             sys.exit("plan will not load:\n  " + "\n  ".join(_bad))
     except ImportError:

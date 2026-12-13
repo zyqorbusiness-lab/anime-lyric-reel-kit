@@ -112,6 +112,11 @@ def main():
     if a.plan:
         plan=json.load(open(a.plan))
         lyr=plan.get("lyrics")
+        # The track hash is checked whatever the marker says: a fixture buys a plan out of the placement
+        # gate, never out of "the words were timed for the audio that is in the plan".
+        if lyr and lyr.get("audio_sha256") and plan.get("audio") and os.path.exists(plan["audio"]):
+            if hashlib.sha256(open(plan["audio"],"rb").read()).hexdigest() != lyr["audio_sha256"]:
+                fails.append("lyrics were timed for a DIFFERENT track (audio hash mismatch) - retime them")
         if plan.get("ass") and plan.get("fixture"):
             notes.append("FIXTURE: layout test, lyric gate skipped (not a real edit)")
         elif plan.get("ass") and not lyr:

@@ -63,8 +63,13 @@ def fixture_marker_error(plan):
 KNOWN_ZONES = ("tc", "bc", "tl", "tr", "bl", "br", "ml", "mr")
 
 
-def validate(plan, lyrics_path="", base_dir=""):
-    """Return a list of failure strings; empty means the plan is loadable."""
+def validate(plan, lyrics_path="", base_dir="", render_ready=False):
+    """Return a list of failure strings; empty means the plan is loadable.
+
+    `render_ready` adds the two checks only the render path needs: a declared ASS track and a declared lyric
+    source. A gate asked to score a plan has to be able to say "no ASS, nothing to score"; making that a load
+    failure would take the words away from the gate whose job is to report them.
+    """
     fails = []
     marker = fixture_marker_error(plan)
     if marker:
@@ -81,7 +86,7 @@ def validate(plan, lyrics_path="", base_dir=""):
         if img and base_dir and not os.path.exists(os.path.join(base_dir, img)):
             if not os.path.exists(img):
                 fails.append(f"shot {i} points at a missing image: {img}")
-    if not plan.get("fixture"):
+    if not plan.get("fixture") and render_ready:
         if not (plan.get("ass") or "").strip():
             fails.append("the plan declares no ASS track, so the words on screen cannot be checked")
         if not (plan.get("lyrics") or {}).get("file") and not lyrics_path:

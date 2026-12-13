@@ -36,3 +36,10 @@ def test_make_reel_refuses_the_marker_before_any_stage(tmp_path):
     assert p.returncode != 0, p.stdout
     assert "REFUSED" in p.stdout + p.stderr
     assert not os.path.exists(out), "a refused plan must not render"
+
+
+def test_a_fixture_run_exits_three(pipeline_take):
+    """3 is the machine-readable "ran but not gated", and it has to be named, not just printed."""
+    assert pipeline_take["rc"] == 3, pipeline_take["stdout"][-800:]
+    assert "NOT GATED" in pipeline_take["stdout"]
+    assert "grade" in pipeline_take["stdout"].split("NOT GATED")[1]

@@ -15,6 +15,11 @@ from kit import FONTS, ROOT, parse_qc, run_tool, stream_info, write_plan  # noqa
 
 
 # ---------------------------------------------------------------- media fixtures
+def _sha(path):
+    import hashlib
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
 class Media:
     pass
 
@@ -87,7 +92,7 @@ def plan_take(tmp_path_factory, media):
         shots.append(dict(image=img, dur=media.durs_take[i], move="push", zoom=0.07, text_zone="ml"))
     plan = str(d / "plan.json")
     write_plan(plan, shots, audio=media.song_take, ass=str(d / "lyrics.ass"),
-               lyrics=dict(file=media.lines_take_path, audio_sha256="PENDING", title="fixture"),
+               lyrics=dict(file=media.lines_take_path, audio_sha256=_sha(media.song_take), title="fixture"),
                fixture=True)
     return plan
 
@@ -118,14 +123,9 @@ def plan_pipe(tmp_path_factory, media):
     rows = [l.split("|") for l in open(timed).read().strip().splitlines() if l.strip()]
     starts = [float(x[0]) for x in rows]
     ends = [float(x[1]) for x in rows]
-    # The cuts sit a little before each line, not exactly on it: captions_ass snaps a caption's entry to the
-    # beat grid it is given, so an event can open up to half a beat after the line does. A cut exactly on the
-    # line then leaves the caption hanging over the previous shot, and qc is right to fail that.
-    lead = 0.10
-    bounds = [max(0.0, s - lead) for s in starts] + [ends[-1] + 0.2]
+    # Cuts sit exactly on the lines: shot k is line k's frame, start to start.
+    bounds = [s0 for s0 in starts] + [ends[-1] + 0.2]
     durs = [round(bounds[k + 1] - bounds[k], 2) for k in range(len(bounds) - 1)]
-    # a short tail, so the last line's end sits inside the reel
-    durs.append(round(ends[-1] - starts[-1] + 0.2, 2))
     shots = []
     for k, dur in enumerate(durs):
         img = str(d / f"p{k}.jpg")
@@ -139,7 +139,7 @@ def plan_pipe(tmp_path_factory, media):
         shots.append(dict(image=img, dur=dur, move="push", zoom=0.07, text_zone="tl"))
     plan = str(d / "plan.json")
     write_plan(plan, shots, audio=media.song_pipe, ass=str(d / "lyrics.ass"),
-               lyrics=dict(file=media.lines_pipe_path, audio_sha256="PENDING", title="fixture"),
+               lyrics=dict(file=media.lines_pipe_path, audio_sha256=_sha(media.song_pipe), title="fixture"),
                fixture=True)
     return plan
 

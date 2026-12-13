@@ -68,10 +68,14 @@ def main():
     if not bm_path:
         sys.exit("--beatmap is required: a cut under the vocal lands on a beat")
     bm = json.load(open(bm_path))
-    beats = [(b["t"], b["rel"]) for b in bm["beats"]]
+    beats = [(b["t"] - off, b["rel"]) for b in bm["beats"]]
 
+    # Two clocks live in a plan: the lyric file and the beatmap are in AUDIO-FILE time, while the shot spans
+    # and the ASS are in REEL time. audio_start is the difference. Convert the words and the beats into reel
+    # time once, here, so nothing downstream can add the offset a second time or forget it.
+    off = float(plan.get("audio_start", 0.0) or 0.0)
     rows = [l.strip().split("|") for l in open(lyr, encoding="utf-8") if l.strip() and not l.startswith("#")]
-    lines = [(float(r[0]), float(r[1]), " ".join(r[2:])) for r in rows]
+    lines = [(float(r[0]) - off, float(r[1]) - off, " ".join(r[2:])) for r in rows]
 
     here = os.path.dirname(os.path.abspath(__file__))
     zi = load("zi", os.path.join(here, "zone_ink.py"))
@@ -170,7 +174,13 @@ def main():
             # do not cut the same line twice in this pass
             pass
 
-    # One clock: durations are the gaps between the starts, so adding them up reproduces every start.
+    # One clock: durations are the gaps between the starts, so adding them up reproduces every start, and
+    # the total must be the plan's own total. A split that changes the length moves every later shot against
+    # the audio it was cut to.
+    _total = round(sum(float(s["dur"]) for s in out), 3)
+    if abs(_total - dur) > 1e-3:
+        sys.exit(f"refusing to write: the split plan sums {_total}s but the plan it came from sums "
+                 f"{round(dur, 3)}s")
     starts, t = [], 0.0
     for s in out:
         starts.append(round(t, 3))
