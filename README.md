@@ -88,7 +88,9 @@ python3 tools/make_reel.py build/example-05-plan.json \
 # --under-vocal is what makes the cut rhythm the references have: it cuts INSIDE a sung line on a
 # percussive beat and keeps the caption running across the cut, only where both panels host the words.
 # Without it the reel is one shot per line - a metronome - and rhythm_gate fails it for having no fast
-# hits. With it the same fixture is 22 shots, median 0.94 s, 41% of shots under 0.7 s, rhythm_gate PASS.
+# hits. With it the same fixture is 21 shots, median 0.90 s, 48% of shots under 0.7 s, rhythm_gate PASS
+# (measured at 7479626 on the frame grid: 21 shots, 17.6667 s = 530 frames, zone_ink 42 of 42,
+#  picture_gate 21 of 21 min 0.99, qc entry 0/0 ms and exit -10..+60 ms).
 
 # with your own song instead:
 # python3 tools/make_reel.py examples/example-05/plan.json \
