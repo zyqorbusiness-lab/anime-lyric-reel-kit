@@ -23,7 +23,9 @@ def test_every_camera_move_is_documented():
 
 
 def test_every_plan_key_the_tools_read_is_documented():
-    for key in ("audio", "audio_start", "ass", "fontsdir", "grain", "vignette", "shots", "lyrics"):
+    # layout is read by plan_vertical and by check_vertical (band vs full-bleed); a key the guide teaches and
+    # this list ignores is the same hole one level down.
+    for key in ("audio", "audio_start", "ass", "fontsdir", "grain", "vignette", "shots", "lyrics", "layout"):
         assert key in SKILL, f"plan key {key!r} is undocumented"
 
 

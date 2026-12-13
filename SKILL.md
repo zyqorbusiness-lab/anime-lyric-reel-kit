@@ -41,10 +41,31 @@ Deviating from a rule is allowed only if you say which rule and why in the run l
 
 ## Vertical (9:16)
 
-`tools/make_reel_vertical.py` runs the same chain for a 1080x1920 reel: `plan_vertical.py` re-frames each
-panel for the taller canvas, `captions_vertical.py` lays the words out for it, `assemble_vertical.py`
-renders, and `check_vertical.py` gates the result. The horizontal pipeline and its gates are unchanged;
-the vertical path is a separate format, not a crop.
+The vertical reel is a separate format, not a crop of the horizontal one: a paper stage at 1080x1920 with the
+panel as a full-bleed band across the middle, the words on the paper shelves above and below it, and its own
+gate. One command does the whole chain, including the re-framing:
+
+```bash
+python3 tools/make_reel_vertical.py build/example-05-plan.json \
+  --lines examples/example-04/lyrics_source.txt --out out/reel-v.mp4
+```
+
+Give it the same 16:9 plan you use for the horizontal reel. The command stages `plan_vertical.py` itself (so the
+plan you pass is never overwritten), re-aligns the lyrics to the track, re-times the shots to the lines the
+aligner wrote, and quantises the durations to whole frames. It then runs `captions_vertical.py`,
+`assemble_vertical.py`, `qc.py` and `check_vertical.py` twice - once on the plan and once on the render - and
+stops at the first gate that fails. `--stages DIR` keeps the paper stages for inspection.
+
+**`layout`** decides whether a shot is a band or full-bleed. `"band"` (the default, and what `plan_vertical.py`
+writes) puts the panel in the band and leaves the shelves for the words. `"native"` means the panel is already
+tall art and covers the whole frame - use it for a close-up that reads better filling a phone screen, and note
+that a native shot has no shelves, so its words go on the panel's own paper and the render gate checks them
+there. A shot the plan marks `"native"` keeps that layout through `plan_vertical.py`.
+
+The vertical gate's numbers, so you know what it is judging: the two strips the Instagram interface covers must
+be clean paper (band shots), the band's ink must be 0.6-1.6x the panel's own, the paper above the band must be
+clean, and every caption's glyphs must be dark in the render where the ASS mask puts them - 55% of the core
+stroke pixels, compared against a mask rendered from the same track, so art cannot satisfy it.
 
 ## Pipeline
 
