@@ -537,7 +537,13 @@ def main():
     else:
         # A plan that declares no ASS cannot prove its words were drawn. Skipping was a hole: the gate
         # printed PASS on a reel whose captions it never looked at.
-        if plan.get("fixture"):
+        _declared = (plan.get("ass") or "").strip()
+        if _declared:
+            # It DECLARED a track and the track is not there. That is not "no words claimed", it is a broken
+            # build, and treating it as a fixture skip is how a reel with the subtitles stripped still passed.
+            fails.append(f"the plan declares an ASS track at {_declared}, which does not exist: the words on "
+                         f"screen cannot be checked")
+        elif plan.get("fixture"):
             notes.append("text pixels: skipped, the plan is marked a fixture")
         else:
             fails.append("the plan declares no ASS track, so the words on screen cannot be checked")

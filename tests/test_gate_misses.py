@@ -65,20 +65,34 @@ def test_the_committed_plan_covers_its_lyric_track():
     assert "0 of 13 lyric lines fall outside" in r.stdout
 
 
-@pytest.mark.xfail(reason="picture_gate treats text as one global track, so a reel with the ASS "
-                          "stripped entirely still passes; recorded as a known miss",
-                   strict=False)
-def test_a_reel_with_no_ass_at_all_does_not_pass(media, tmp_path):
+def test_the_render_refuses_a_declared_but_missing_ass(media, tmp_path):
+    """Was a known miss ("a reel with the ASS stripped entirely still passes"). A plan that DECLARES an ASS
+    path is claiming words on screen; if the file is not there the build is broken, not fixture-skipped. The
+    render refuses it now - ffmpeg cannot open the ass filter's file - and the gate refuses it by name below."""
     from fixtures_media import make_flat_panel
     img = str(tmp_path / "flat.jpg"); make_flat_panel(img, w=640, h=360)
     plan = write_plan(str(tmp_path / "p.json"),
                       [dict(image=img, dur=1.0, move="push", zoom=0.05, text_zone="ml")],
                       audio=media.song_take, ass=str(tmp_path / "none.ass"))
-    out = str(tmp_path / "noass.mp4")
-    a = run_tool("assemble.py", plan, "--out", out)
-    assert a.returncode == 0, a.stdout + a.stderr
-    r = run_tool("picture_gate.py", out, "--plan", plan, "--ass", "")
-    assert r.returncode != 0, "a reel with no text track passed the picture gate"
+    a = run_tool("assemble.py", plan, "--out", str(tmp_path / "noass.mp4"))
+    assert a.returncode != 0, "a declared-but-missing ASS track rendered anyway"
+    assert "filters" in (a.stdout + a.stderr).lower() or "ass" in (a.stdout + a.stderr).lower()
+
+
+def test_the_gate_refuses_a_reel_whose_declared_ass_is_missing(media, tmp_path):
+    """The other half: hand the gate a reel rendered without captions and a plan that declares a track that
+    is not there. It must fail by name rather than skipping the text check because the file is absent."""
+    from fixtures_media import make_flat_panel
+    img = str(tmp_path / "flat.jpg"); make_flat_panel(img, w=640, h=360)
+    shot = dict(image=img, dur=1.0, move="push", zoom=0.05, text_zone="ml")
+    plan, out = _small_reel(tmp_path, media, shot, ass="", name="noass")
+    bad = json.load(open(plan))
+    bad["ass"] = str(tmp_path / "none.ass")
+    badpath = str(tmp_path / "declared_missing.json")
+    json.dump(bad, open(badpath, "w"), indent=1)
+    r = run_tool("picture_gate.py", out, "--plan", badpath, "--ass", "")
+    assert r.returncode != 0, "a reel whose declared ASS track is missing passed the picture gate"
+    assert "does not exist" in r.stdout, r.stdout
 
 
 def _small_reel(tmp_path, media, shot, ass=None, name="reel"):
