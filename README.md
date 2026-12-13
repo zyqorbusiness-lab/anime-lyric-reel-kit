@@ -24,6 +24,8 @@ model you already have (Gemini/Veo, Imagen, local).
 | `tools/audio_fixture.py` | Builds a synthetic track with known phrase times, for tests that need audio without a song. |
 | `tools/audio_meter.py` | Measures loudness and true peak on a mix, used by the audio gate and the fixture builders. |
 | `tools/audio_mix.py` | Cuts the hook, ducks it under the vocal, fades the ends and masters to the delivery target. |
+| `tools/shift_lyrics.py` | Shift a timed lyric file by a constant, so a stand-in hook can be built in the same clock the file uses. |
+| `tools/stage_example_plan.py` | Stage an example plan in `build/` against the stand-in hook `scripts/example_fixture.sh` generated. |
 | `tools/audio_qc.py` | The audio gate: loudness, true peak, silence at the ends, and the lyric-cut count. |
 | `tools/audio_selftest.py` | Prove the audio lane works, and prove the gate catches a bad mix. |
 | `tools/beatmap.py` | Song → bpm, beat grid, section energy, suggested cut plan. |
