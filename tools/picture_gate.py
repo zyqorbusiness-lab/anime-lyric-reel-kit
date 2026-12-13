@@ -246,6 +246,19 @@ def main():
                          f"({os.path.basename(pa)} and {os.path.basename(pb)}, edge distance {d:.3f}): "
                          f"two adjacent pictures the viewer cannot tell apart is the one-panel failure at "
                          f"smaller scale. Set repeat_ok on shot {i+1} if it is deliberate")
+    # The comparison set is every panel the plan's panel directories offer, NOT only the panels other shots
+    # declare: substitute one shot's panel and the true panel is declared nowhere, so a declared-only set never
+    # compares it and a wrong panel passes. That is exactly what the court's sweep found.
+    _dirs = sorted({os.path.dirname(s["image"]) for s in shots if s.get("image")})
+    _pool = []
+    for _d in _dirs:
+        try:
+            _pool += [os.path.join(_d, f) for f in sorted(os.listdir(_d))
+                      if f.lower().endswith((".jpg", ".jpeg", ".png"))]
+        except OSError:
+            pass
+    if not _pool:
+        _pool = [s["image"] for s in shots if s.get("image")]
     feats, ink_share = [], []
     for i, s in enumerate(shots):
         img = s["image"]
@@ -304,18 +317,13 @@ def main():
                 r[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
         own = max(ncc(ef, r) for r in refs) if refs else 0.0
         others = []
-        for j in range(len(shots)):
-            # A shot that declares the SAME panel is not "another panel": cut_under_vocal splits a line over a
-            # panel already on screen, so on a reel with 9 of 24 shots repeating a panel the old rule compared
-            # each shot against its own picture, the margin was identically 0, and the tie-break picked the
-            # blurriest frame. Excluded here.
-            if j == i or feats[j] is None or shots[j].get("image") == s.get("image"):
+        # Every panel the directories offer, compared through THIS shot's move and zoom - a wrong panel is a
+        # wrong picture whatever its own shot was doing.
+        for pth in _pool:
+            if pth == s.get("image"):
                 continue
-            sj = shots[j]
-            tj = sum(float(x["dur"]) for x in shots[:j])
-            rj = max(ncc(ef, r) for r in ref_at(feats[j][0], feats[j][1], sj.get("move", "in"),
-                                                float(sj["dur"]), when, tj, sj))
-            others.append((j, rj))
+            rj = max(ncc(ef, r) for r in ref_at(pth, float(s.get("zoom", 0.08)), mv, dur_s, when, t0, s))
+            others.append((pth, rj))
         return own, others
 
     for i, s in enumerate(shots):
@@ -371,7 +379,7 @@ def main():
         # Ties break toward the higher own score, so two samples that are equally decisive resolve to the
         # sharper one rather than to whichever came first.
         own, mid, others = max(cands, key=lambda c: (c[0] - max([o[1] for o in c[2]] or [-1.0]), c[0]))
-        best_j, best = max(others, key=lambda x: x[1]) if others else (-1, -1.0)
+        best_j, best = max(others, key=lambda x: x[1]) if others else ("", -1.0)
         # Panels of the same two characters legitimately score alike, so the test is asymmetric:
         # the frame must match its own panel well enough, and no other panel may beat that by a
         # margin. Requiring the own panel to win by a margin would reject honest reels.

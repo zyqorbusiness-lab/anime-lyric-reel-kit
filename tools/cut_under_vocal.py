@@ -24,6 +24,7 @@ under the caption on each. Nothing is reordered and no line is dropped: the shot
 and the total length is unchanged.
 """
 import argparse
+import statistics
 import json
 import os
 import subprocess
@@ -38,7 +39,7 @@ def load(name, path):
     return mod
 
 
-def projected_median_ok(done_durs, rest_durs, first, second, floor=0.82):
+def projected_median_ok(done_durs, rest_durs, first, second, floor=0.8):
     """Would this split leave the shot median inside the study's band, over the WHOLE plan?
 
     The plan's shots are not all processed yet when a split is considered, so the projection has to include the
@@ -46,9 +47,11 @@ def projected_median_ok(done_durs, rest_durs, first, second, floor=0.82):
     durations in another order would refuse. The floor is 0.82 rather than the band's 0.80 because each half is
     rounded to a millisecond and the final median is computed from those.
     """
-    proj = sorted([float(d) for d in done_durs] + [round(first, 3), round(second, 3)]
-                  + [float(d) for d in rest_durs])
-    return proj[len(proj) // 2] >= floor
+    proj = ([float(d) for d in done_durs] + [round(first, 3), round(second, 3)]
+            + [float(d) for d in rest_durs])
+    # The same computation the gate uses: for an even count that is the MEAN of the two middle values, not the
+    # upper one. On the documented plan the two disagree by 0.115 - more than any floor can cover.
+    return statistics.median(proj) >= floor
 
 
 def main():
@@ -130,6 +133,7 @@ def main():
     used = [s["image"] for s in shots]
     free = [p for p in dict.fromkeys(used)]
     made, refused, _pcache = [], [], {}
+    _split_at = []          # (index of the first half in `out`, the shot it replaced)
 
     out = []
     for i, s in enumerate(shots):
@@ -193,7 +197,7 @@ def main():
         _proj = sorted([float(x["dur"]) for x in out] + [round(cut - a0, 3), round(a1 - cut, 3)] + _rest)
         # A little headroom: the projection rounds each half to a millisecond and the final plan's median is
         # computed from those, so aiming exactly at 0.8 lands at 0.79.
-        if _proj[len(_proj) // 2] < 0.82:
+        if _proj[len(_proj) // 2] < 0.8:
             refused.append(dict(line=k, text=text, cut=round(cut, 2), best="", ink=0.0,
                                 why="the shot median would leave the 0.8-1.6s band"))
             out.append(dict(s))
@@ -214,6 +218,7 @@ def main():
         else:
             one["fast"], two["fast"] = False, True
         out.extend([one, two])
+        _split_at.append((len(out) - 2, dict(s)))
         made.append(dict(line=k, text=text, sung=[round(s0, 2), round(s1, 2)], cut=round(cut, 2),
                          beat_rel=rel, fast_part="first" if fast_first else "second",
                          fast_len=round(first if fast_first else second, 2),
@@ -222,6 +227,21 @@ def main():
         if len([m for m in made if m["line"] == k]) >= a.per_line:
             # do not cut the same line twice in this pass
             pass
+
+    # The projection above is a forecast; this is the number the gate will actually compute, from the durations
+    # as they will be written. If a split took the median out of the band, the last split is undone and the
+    # plan is measured again - no headroom, no forecast to tune.
+    def _median_band_ok(seq):
+        return 0.8 <= statistics.median(float(x["dur"]) for x in seq) <= 1.6
+
+    while _split_at and not _median_band_ok(out):
+        pos, orig = _split_at.pop()
+        # find the pair at `pos` and replace it with the shot it came from
+        del out[pos:pos + 2]
+        out.insert(pos, dict(orig))
+        made.pop() if made else None
+        refused.append(dict(line=orig.get("line", -1), text="", cut=0.0, best="", ink=0.0,
+                            why="undone: the written plan's shot median left the 0.8-1.6s band"))
 
     # One clock: durations are the gaps between the starts, so adding them up reproduces every start, and
     # the total must be the plan's own total. A split that changes the length moves every later shot against

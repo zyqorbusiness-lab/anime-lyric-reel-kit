@@ -76,26 +76,28 @@ def test_a_missing_panel_is_named(tmp_path, media):
 
 def test_z_at_agrees_with_the_framing_assemble_actually_produced(tmp_path, media):
     """z_at mirrors assemble's move expressions. If it drifts, the reference and the frame are wrong together
-    and the gate certifies its own bug - so cross-check it against a real render."""
+    and the gate certifies its own bug - so cross-check it against a real render, for every move whose factor
+    has actually broken something: in, slam, drift and whip."""
     from kit import load_tool, run_tool, write_plan
     pg = load_tool("picture_gate.py")
-    fps = 30
-    frames = 6
-    plan = write_plan(tmp_path / "one.json",
-                      [dict(image=media.panel, dur=frames / fps, move="in", zoom=0.10)],
-                      w=640, h=360, fps=fps)
-    out = str(tmp_path / "one.mp4")
-    p = run_tool("assemble.py", plan, "--out", out)
-    assert p.returncode == 0, p.stdout[-800:]
-    # The last frame of the shot: the camera has reached the zoom the plan declares.
-    f = pg.grab(pg.Frames(out), (frames - 1) / float(fps))
-    ef = pg.edges(f)
-    zmax, amt = 1.10, 0.10
-    good = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, pg.z_at("in", zmax, amt, frames, frames - 1))))
-    loose = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, pg.z_at("in", zmax, amt, frames, 0))))
-    assert good > 0.5, f"the rendered frame does not match z_at's crop at all ({good:.3f})"
-    assert good > loose, (f"z_at's late frame ({good:.3f}) is no better than its first ({loose:.3f}): "
-                          f"the formula and the renderer disagree")
+    fps, frames = 30, 8
+    for move, entry in (("in", None), ("slam", None), ("drift", None), ("push", "whip")):
+        shot = dict(image=media.panel, dur=frames / fps, move=move, zoom=0.10)
+        if entry:
+            shot["entry"] = entry
+        plan = write_plan(tmp_path / f"{move}{entry or ''}.json", [shot], w=640, h=360, fps=fps)
+        out = str(tmp_path / f"{move}{entry or ''}.mp4")
+        p = run_tool("assemble.py", plan, "--out", out)
+        assert p.returncode == 0, p.stdout[-800:]
+        f = pg.grab(pg.Frames(out), (frames - 1) / float(fps))
+        ef = pg.edges(f)
+        z = pg.z_at(move, 1.10, 0.10, frames, frames - 1)
+        if move == "drift" or entry == "whip":
+            z *= 1.12                      # the margin assemble needs to rotate or slide inside
+        good = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, z)))
+        loose = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, 1.0)))
+        assert good > 0.5, f"{move}/{entry}: the frame does not match z_at's crop ({good:.3f})"
+        assert good > loose, f"{move}/{entry}: z_at's crop ({good:.3f}) is no better than the uncropped panel ({loose:.3f})"
 
 
 def test_two_adjacent_shots_with_the_same_panel_fail_unless_the_plan_says_so(tmp_path, media):
@@ -118,26 +120,28 @@ def test_two_adjacent_shots_with_the_same_panel_fail_unless_the_plan_says_so(tmp
 
 def test_z_at_agrees_with_the_framing_assemble_actually_produced(tmp_path, media):
     """z_at mirrors assemble's move expressions. If it drifts, the reference and the frame are wrong together
-    and the gate certifies its own bug - so cross-check it against a real render."""
+    and the gate certifies its own bug - so cross-check it against a real render, for every move whose factor
+    has actually broken something: in, slam, drift and whip."""
     from kit import load_tool, run_tool, write_plan
     pg = load_tool("picture_gate.py")
-    fps = 30
-    frames = 6
-    plan = write_plan(tmp_path / "one.json",
-                      [dict(image=media.panel, dur=frames / fps, move="in", zoom=0.10)],
-                      w=640, h=360, fps=fps)
-    out = str(tmp_path / "one.mp4")
-    p = run_tool("assemble.py", plan, "--out", out)
-    assert p.returncode == 0, p.stdout[-800:]
-    # The last frame of the shot: the camera has reached the zoom the plan declares.
-    f = pg.grab(pg.Frames(out), (frames - 1) / float(fps))
-    ef = pg.edges(f)
-    zmax, amt = 1.10, 0.10
-    good = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, pg.z_at("in", zmax, amt, frames, frames - 1))))
-    loose = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, pg.z_at("in", zmax, amt, frames, 0))))
-    assert good > 0.5, f"the rendered frame does not match z_at's crop at all ({good:.3f})"
-    assert good > loose, (f"z_at's late frame ({good:.3f}) is no better than its first ({loose:.3f}): "
-                          f"the formula and the renderer disagree")
+    fps, frames = 30, 8
+    for move, entry in (("in", None), ("slam", None), ("drift", None), ("push", "whip")):
+        shot = dict(image=media.panel, dur=frames / fps, move=move, zoom=0.10)
+        if entry:
+            shot["entry"] = entry
+        plan = write_plan(tmp_path / f"{move}{entry or ''}.json", [shot], w=640, h=360, fps=fps)
+        out = str(tmp_path / f"{move}{entry or ''}.mp4")
+        p = run_tool("assemble.py", plan, "--out", out)
+        assert p.returncode == 0, p.stdout[-800:]
+        f = pg.grab(pg.Frames(out), (frames - 1) / float(fps))
+        ef = pg.edges(f)
+        z = pg.z_at(move, 1.10, 0.10, frames, frames - 1)
+        if move == "drift" or entry == "whip":
+            z *= 1.12                      # the margin assemble needs to rotate or slide inside
+        good = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, z)))
+        loose = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, 1.0)))
+        assert good > 0.5, f"{move}/{entry}: the frame does not match z_at's crop ({good:.3f})"
+        assert good > loose, f"{move}/{entry}: z_at's crop ({good:.3f}) is no better than the uncropped panel ({loose:.3f})"
 
 
 def test_two_adjacent_shots_with_the_same_panel_fail_unless_the_plan_says_so(tmp_path, media):
@@ -194,3 +198,22 @@ def test_a_whole_reel_of_shifted_panels_fails(tmp_path, media, pipeline_take):
     p = run_tool("picture_gate.py", pipeline_take["out"], "--plan", shifted)
     assert p.returncode == 1, p.stdout[-1200:]
     assert "does not show its panel" in p.stdout or "matches panel" in p.stdout, p.stdout[-1200:]
+
+
+def test_a_single_non_adjacent_substitution_fails(tmp_path, media, pipeline_take):
+    """The case the shifted-neighbour test could not catch: one shot declared as a panel from far away in the
+    plan. With the comparison set taken from the panel directory the true panel is in it, scores ~1.0, and the
+    substitution fails on the margin rule - which is what carries the decision the absolute bar cannot."""
+    import json
+    from kit import run_tool, write_plan
+    plan = json.load(open(pipeline_take["plan"]))
+    shots = [dict(s) for s in plan["shots"]]
+    k = len(shots) // 2
+    far = shots[-1]["image"] if shots[-1]["image"] != shots[k]["image"] else shots[0]["image"]
+    shots[k]["image"] = far
+    bad = write_plan(tmp_path / "one_bad.json", shots, w=plan["w"], h=plan["h"], audio=plan["audio"],
+                     ass=plan.get("ass"), lyrics=plan.get("lyrics"), fixture=True)
+    p = run_tool("picture_gate.py", pipeline_take["out"], "--plan", bad)
+    assert p.returncode == 1, p.stdout[-1200:]
+    assert f"shot {k}" in p.stdout and ("matches panel" in p.stdout or "does not show its panel" in p.stdout), \
+        p.stdout[-1200:]
