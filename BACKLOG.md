@@ -247,3 +247,21 @@ Four things got it there, in order of how much they mattered:
 
 The study's minimum shot is 0.12 s (reference-deep-dive line 79), 4 frames at 30 fps, so a 4-frame shot is
 legitimate material and gets scored, not excused - the "too short to verify" escape I tried is withdrawn.
+
+## The crop bug, and why the absolute bar cannot be the thing that separates
+assemble.py's `drift` and `whip` entries scale the frame by 1.12 on top of the zoompan crop, so they have margin
+to rotate or slide inside. picture_gate's rendered reference ignored that factor, so on those shots it compared
+a frame 12% tighter than the panel it was rendering - example-02's shot 9 scored 0.25 against its own panel, and
+the frame was correct all along. Fixed in ref_at.
+
+Distributions with the crop fixed (two-sample, same-image excluded, zoom ladder, rendered reference):
+
+    example-02 (sync control, 11 shots)  own min 0.486  p10 0.981  median 0.997 | other max 0.470  median 0.348
+    example-05 (documented, 23 shots)    own min 0.989  p10 0.993  median 0.996 | other max 0.539  median 0.422
+
+The true minimum (0.486) and the worst wrong-panel score (0.539) OVERLAP. No absolute bar separates them: any bar
+above 0.539 fails a true shot, any bar below 0.486 lets that wrong shot through. What separates them is the
+asymmetric rule the gate already had - the frame must match its own panel, and no other panel may beat that by
+more than the margin. So the absolute bar stays low (0.35, below every true score) as a blank-frame floor, and
+the margin rule does the discriminating. Raising it to the 0.6-0.75 the court suggested would fail true shots,
+which is why it was not raised.

@@ -268,7 +268,7 @@ def main():
     _fps = int(plan.get("fps", 30))
     t = 0.0
     motion = []
-    def ref_at(panel, zoom, move, dur_s, when, t0):
+    def ref_at(panel, zoom, move, dur_s, when, t0, shot=None):
         """The panel as the camera has it at `when`: cropped by the shot's own zoom at that frame, then
         upscaled to the comparison grid. That is the same softness the renderer produced, so the comparison
         is like for like and the camera's blur cannot read as a wrong panel."""
@@ -276,6 +276,11 @@ def main():
         frames_ = max(1, int(round(dur_s * fps_)))
         n = int(round((when - t0) * fps_))
         z = max(1.0, z_at(move, 1.0 + zoom, zoom, frames_, n))
+        # assemble.py's drift and whip entries scale the frame by 1.12 ON TOP of the zoompan crop (it needs the
+        # extra margin to rotate or slide inside). A reference that ignores it is 12% tighter than the panel and
+        # the gate scores a correct frame at 0.25 - which is what example-02's shot 9 was doing.
+        if move == "drift" or (shot is not None and shot.get("entry") == "whip"):
+            z *= 1.12
         # The renderer's zoom is quantised to whole frames and the plan's `dur` is not, so the frame on screen
         # can sit a few percent off the zoom the plan declares. Search a small window around it rather than
         # pretending the declared number is exact; the ladder is symmetric, so it cannot favour a wrong panel.
@@ -289,7 +294,7 @@ def main():
         # frame to 0.14. Masking also stops the words from making a wrong panel look right.
         cb = caption_box(_mask, when, _fps) if _mask is not None else None
         mv = s.get("move", "in")
-        refs = ref_at(ref[0], ref[1], mv, dur_s, when, t0) if ref is not None else []
+        refs = ref_at(ref[0], ref[1], mv, dur_s, when, t0, s) if ref is not None else []
         if cb is not None and refs:
             x0, x1, y0, y1 = cb
             Hh, Ww = ef.shape
@@ -309,7 +314,7 @@ def main():
             sj = shots[j]
             tj = sum(float(x["dur"]) for x in shots[:j])
             rj = max(ncc(ef, r) for r in ref_at(feats[j][0], feats[j][1], sj.get("move", "in"),
-                                                float(sj["dur"]), when, tj))
+                                                float(sj["dur"]), when, tj, sj))
             others.append((j, rj))
         return own, others
 

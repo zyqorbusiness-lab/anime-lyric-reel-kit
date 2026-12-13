@@ -174,8 +174,13 @@ def main():
         # short halves. The split is therefore taken only while the projected shot median stays inside the
         # reference study's 0.8-1.6 s band. On the documented path that lands 10 splits over 13 lines, 23
         # shots, median 0.80 s - at the floor, and the reason the next split is refused.
-        _proj = sorted([float(x["dur"]) for x in out] + [round(cut - a0, 3), round(a1 - cut, 3)])
-        if _proj[len(_proj) // 2] < 0.8:
+        # Project over the WHOLE plan, not the prefix processed so far: a plan whose long shots come first
+        # would otherwise be allowed splits it should refuse.
+        _rest = [float(x["dur"]) for x in shots[i + 1:]]
+        _proj = sorted([float(x["dur"]) for x in out] + [round(cut - a0, 3), round(a1 - cut, 3)] + _rest)
+        # A little headroom: the projection rounds each half to a millisecond and the final plan's median is
+        # computed from those, so aiming exactly at 0.8 lands at 0.79.
+        if _proj[len(_proj) // 2] < 0.82:
             refused.append(dict(line=k, text=text, cut=round(cut, 2), best="", ink=0.0,
                                 why="the shot median would leave the 0.8-1.6s band"))
             out.append(dict(s))
