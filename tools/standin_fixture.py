@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Write a stand-in hook so the pipeline can be run without the real song.
 
-usage: standin_fixture.py out.wav [--phrases 13] [--dur 17.6]
+usage: standin_fixture.py out.wav [--phrases 13] [--phrase 0.90] [--gap 0.45] [--sr 22050]
+
+Length is phrases x (phrase + gap), so 13 phrases at the defaults is 17.6 s; there is no separate length flag.
 
 The real audio is not in the repo (it is a film song, and the kit does not ship it). Every stage of the
 pipeline that touches audio - vocal_align, beatmap, qc's lyric gate - needs *a* track with *n* sung phrases

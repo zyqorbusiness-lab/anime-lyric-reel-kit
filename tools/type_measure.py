@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Measure how big the type on a frame really is, in the currency a comparison needs.
 
-usage: type_measure.py frame.png [--box x0,y0,x1,y1] [--face "Playfair Display"]
-       [--text "Maine tujhko"] [--json]
+usage: type_measure.py frame.png [--box x0,y0,x1,y1] [--face "Playfair Display"] [--cap-frac 0.0] [--json]
+
+It measures what is on the frame, so there is no text argument: the line is whatever the box contains.
 
 A measured "hero 62-110 px, median 72" means nothing until it says what was measured. Three
 different numbers come out of the same line:

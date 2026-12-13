@@ -105,3 +105,13 @@ each hash), so none of it is new.
   nothing. A caption not visible at frame 0 is still a failure. Not implemented yet.
 - `test_golden::test_pipeline_numbers_match_the_committed_baseline` (error): it needs the pipeline's numbers,
   and the pipeline fixture fails at grade for the reason above.
+
+## Golden fixture: the pipeline plan still fails zone_ink on one panel
+The pipeline fixture now cuts start-to-start on the lines vocal_align returns, so qc's lyric gate passes and
+the reel reaches zone_ink. zone_ink then fails two lines at 13.14 s on `p10.jpg`: ink 0.42 under the drawn
+box (x 0.09-0.70, y 0.08-0.37), against 24 of 26 boxes clean. The panels come from `fixtures_media.make_panel`,
+whose subject sits at 0.625-0.825 of the width for `variant % 5 == 0`, so the caption box's right edge lands
+on the subject. Two honest ways out: draw the fixture's panels with the subject further right (a fixture
+change, and the picture gate still needs them distinct), or shrink the fixture's caption box so it stops
+before the subject. Neither is done; `test_golden` errors until it is, and its baseline has not been
+regenerated.

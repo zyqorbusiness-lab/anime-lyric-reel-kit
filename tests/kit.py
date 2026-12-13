@@ -19,7 +19,15 @@ def run_tool(name, *args, cwd=None, timeout=600):
 
 
 def load_tool(name):
-    """Import a tool module so a test can call its functions directly."""
+    """Import a tool module so a test can call its functions directly.
+
+    The tools import each other by bare name (assemble.py imports grade), so the tools directory has to be on
+    sys.path. It used to be there by luck - whichever module happened to be loaded first - which made the
+    order of tests decide whether the docs contract passed.
+    """
+    import sys
+    if TOOLS not in sys.path:
+        sys.path.insert(0, TOOLS)
     spec = importlib.util.spec_from_file_location(name.replace(".py", ""), tool_path(name))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

@@ -9,7 +9,8 @@ BIBLE = open(os.path.join(ROOT, "references", "style-bible.md"), encoding="utf-8
 
 
 def test_every_zone_the_tools_accept_is_documented():
-    zones = load_tool("captions_ass.py").ZONES
+    # The zone vocabulary lives in typo_metrics, which owns the layout; captions_ass reads it from there.
+    zones = load_tool("typo_metrics.py").ZONES
     assert "tl tc tr ml mr bl bc br" in SKILL, "SKILL.md no longer lists the zone vocabulary"
     for z in zones:
         assert z in SKILL, f"zone {z!r} exists in the tools but not in SKILL.md"
@@ -54,11 +55,24 @@ def test_every_tool_usage_line_advertises_only_flags_it_has():
         doc = open(os.path.join(TOOLS, f), encoding="utf-8").read().split('"""')
         if len(doc) < 2:
             continue
-        flags = set(re.findall(r"--[a-z][a-z0-9-]+", doc[1]))
+        # Only the usage block makes the promise. Prose below it may name another tool's flag.
+        block = doc[1].split("usage:", 1)[-1].split("\n\n", 1)[0]
+        flags = set(re.findall(r"--[a-z][a-z0-9-]+", block))
         if not flags:
             continue
         help_text = run_tool(f, "--help")
         if help_text.returncode != 0:
             continue                      # texture.py takes no arguments at all
+        # A flag may belong to a subcommand rather than the top level (grade.py's --plan is `measure`'s), so a
+        # subcommand's help counts as the tool having the flag.
+        subs = []
+        for group in re.findall(r"\{([a-z0-9,]+)\}", help_text.stdout):
+            subs.extend(x for x in group.split(",") if x)
+        sub_help = ""
+        for name in subs:
+            h2 = run_tool(f, name, "--help")
+            if h2.returncode == 0:
+                sub_help += h2.stdout
         for flag in flags:
-            assert flag in help_text.stdout, f"{f} documents {flag} but does not accept it"
+            assert flag in help_text.stdout or flag in sub_help, \
+                f"{f} documents {flag} but does not accept it"

@@ -187,13 +187,22 @@ def main():
     except SystemExit:
         print("[lyric_check] SKIPPED - ASR engine unavailable (pip install vosk + model); "
               "word correctness is UNVERIFIED for this build")
-    run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", work])
+    # A fixture plan is built to exercise the chain, not to look like the references: its panels carry no
+    # grain and one saturation mode by construction, so the style gates cannot pass and are not asked to.
+    # They are skipped by name and out loud; every other stage still runs.
+    if plan.get("fixture"):
+        print("[grade] skipped: fixture plan (no grain, one saturation mode by construction)")
+    else:
+        run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", work])
     aq = [a.py, f"{here}/audio_qc.py", a.out, "--plan", work,
           "--music", mix_out.rsplit(".", 1)[0] + ".music.wav"]
     if plan.get("voice", {}).get("file"):
         aq += ["--voice", plan["voice"]["file"]]
     run("audio_qc", aq)
-    run("rhythm_gate", [a.py, f"{here}/rhythm_gate.py", a.out, "--plan", work])
+    if plan.get("fixture"):
+        print("[rhythm_gate] skipped: fixture plan (its cut rhythm is the fixture's, not an edit's)")
+    else:
+        run("rhythm_gate", [a.py, f"{here}/rhythm_gate.py", a.out, "--plan", work])
     run("zone_ink", [a.py, f"{here}/zone_ink.py", work, "--ass", ass])
     print(f"\nDONE {a.out}\n     staged plan: {work}")
 

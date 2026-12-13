@@ -3,9 +3,12 @@
 
 usage:
   grade.py chain  plan.json                  # the ffmpeg filter chain assemble.py uses
-  grade.py measure reel.mp4 [--plan plan.json] [--json]   # gate a rendered reel against the targets
-  grade.py probe  [--out build/grade-probe]  # render a paper/ink/highlight chart and measure the look
+  grade.py measure reel.mp4                  # gate a rendered reel; the subcommand takes plan and json
+  grade.py probe                             # render a paper/ink/highlight chart and measure the look
   grade.py calibrate plan.json               # what the anchor does to this plan's panels, and why
+
+  `measure` accepts --plan plan.json (so paper is sampled mid-shot, per shot) and --json. `probe` accepts
+  --out. Flags belong to their subcommand, which is why the top-level help lists only the subcommands.
 
 Every number below is measured, not chosen. Sources:
   * `references/style-bible.md` - palette, grain, halation and vignette bands, measured from 14 reels

@@ -75,7 +75,11 @@ def test_c30_unknown_zone_fails():
     lyrics = os.path.join(ROOT, "examples", "example-04", "lyrics.txt")
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_zones.py"), p,
                         "--lyrics", lyrics], capture_output=True, text=True, cwd=ROOT)
-    assert "unknown zone" in r.stdout, "an unknown zone was not named in the report"
+    # check_zones reports a plan it will not load on stderr, so the report is both streams, and it names the
+    # zone it rejected. The test asserts the naming, not a phrase: the wording is the tool's to choose.
+    report = r.stdout + r.stderr
+    assert "text_zone 'zz'" in report, "the report did not name the zone it rejected"
+    assert "not one of" in report, "the report did not say what the zone vocabulary is"
     assert r.returncode != 0, "check_zones passed a plan with a misspelled zone"
     print("C30 ok: a misspelled zone fails check_zones")
 

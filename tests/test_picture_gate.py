@@ -57,7 +57,9 @@ def test_a_reel_with_the_words_never_drawn_fails(tmp_path, media, pipeline_take)
     assert run_tool("assemble.py", path, "--out", out).returncode == 0
     p = run_tool("picture_gate.py", out, "--plan", pipeline_take["plan"])
     assert p.returncode == 1, p.stdout
-    assert "no text pixels" in p.stdout, p.stdout
+    # The gate measures the reel against the plan's own ASS mask, so a reel with nothing drawn fails as
+    # "missing where the ASS mask puts them". That is the property; the wording is the gate's.
+    assert "lyric lines are missing where the ASS mask" in p.stdout, p.stdout
 
 
 def test_the_text_box_is_read_on_the_ass_canvas(pg):

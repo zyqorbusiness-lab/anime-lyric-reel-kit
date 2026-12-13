@@ -35,7 +35,7 @@ def test_it_writes_the_track_hash_into_the_staged_copy_and_not_the_plan_it_was_g
 
 def test_a_busy_zone_stops_the_run_before_anything_is_rendered(tmp_path, media):
     shots = []
-    for i, dur in enumerate(media.shots_durs):
+    for i, dur in enumerate(media.durs_take):
         img = str(tmp_path / f"p{i}.jpg")
         if i == 3:
             F.make_hatch_panel(img, w=640, h=360)
@@ -54,7 +54,7 @@ def test_a_busy_zone_stops_the_run_before_anything_is_rendered(tmp_path, media):
 
 
 def test_a_wrong_line_count_stops_at_the_aligner(tmp_path, media):
-    shots = [dict(image=media.panel, dur=d) for d in media.shots_durs]
+    shots = [dict(image=media.panel, dur=d) for d in media.durs_take]
     plan = write_plan(tmp_path / "plan.json", shots, audio=media.song_take,
                       ass=str(tmp_path / "l.ass"),
                       lyrics=dict(file=str(tmp_path / "l.txt"), audio_sha256="PENDING", title="t"))

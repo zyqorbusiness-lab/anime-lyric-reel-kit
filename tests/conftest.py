@@ -45,13 +45,15 @@ def media(tmp_path_factory):
     with open(m.lines_take_path, "w") as f:
         f.write("\n".join(m.lines_take) + "\n")
 
-    # a track that fits the reel's own 15-20 s band: 10 phrases at 1.5 s, one line each, and
-    # enough beats for a plan that covers the last line without running long
-    m.durs_pipe = [1.5] * 10
+    # a track that fits the reel's own 15-20 s band with the reel's own shot rhythm: 12 phrases at 1.15 s,
+    # one line each, so cuts start-to-start on the phrases land at 1.3 s - inside the 0.8-1.6 s median band
+    # the style gate enforces. At 1.5 s phrases the same alignment is 1.65 s and the rhythm gate is right to
+    # fail it, which is why this track is shorter per phrase rather than the gate being relaxed.
+    m.durs_pipe = [1.15] * 12
     m.spans_pipe = F.phrase_spans(m.durs_pipe, gap=0.15)
     m.song_pipe = str(d / "song_pipe.wav")
     F.synth_song(m.song_pipe, m.spans_pipe)
-    m.lines_pipe = F.LINES_TAKE[:10]
+    m.lines_pipe = F.LINES13[:12]
     m.lines_pipe_path = str(d / "lines_pipe.txt")
     with open(m.lines_pipe_path, "w") as f:
         f.write("\n".join(m.lines_pipe) + "\n")
@@ -104,15 +106,26 @@ def plan_pipe(tmp_path_factory, media):
         bpm, beat = bm.detect(x, sr)
     else:
         bpm, beat = 120.0, 0.5
-    durs, i = [], 0
-    while sum(durs) < media.pipe_end:
-        durs.append(round(beat if i < 4 else 2 * beat, 2))
-        i += 1
+    # Cut start-to-start on the lines the aligner actually returns, the way retime_shots.py does for a real
+    # plan: shot k is line k's frame. The aligner's onsets sit up to a tenth of a second off the synthetic
+    # phrases' ground truth, so cutting on the ground truth still puts a caption over a cut and qc is right
+    # to fail it.
+    from kit import run_tool
+    timed = str(d / "lines_pipe_timed.txt")
+    r = run_tool("vocal_align.py", media.song_pipe, media.lines_pipe_path, "--out", timed,
+                 "--meta", str(d / "lines_pipe_timed.json"))
+    assert r.returncode == 0, r.stderr
+    rows = [l.split("|") for l in open(timed).read().strip().splitlines() if l.strip()]
+    starts = [float(x[0]) for x in rows]
+    ends = [float(x[1]) for x in rows]
+    durs = [round(starts[k + 1] - starts[k], 2) for k in range(len(starts) - 1)]
+    # a short tail, so the last line's end sits inside the reel
+    durs.append(round(ends[-1] - starts[-1] + 0.2, 2))
     shots = []
     for k, dur in enumerate(durs):
         img = str(d / f"p{k}.jpg")
         F.make_panel(img, w=640, h=360, ink_side="right", variant=k)
-        shots.append(dict(image=img, dur=dur, move="push", zoom=0.07, text_zone="ml"))
+        shots.append(dict(image=img, dur=dur, move="push", zoom=0.07, text_zone="tl"))
     plan = str(d / "plan.json")
     write_plan(plan, shots, audio=media.song_pipe, ass=str(d / "lyrics.ass"),
                lyrics=dict(file=media.lines_pipe_path, audio_sha256="PENDING", title="fixture"),

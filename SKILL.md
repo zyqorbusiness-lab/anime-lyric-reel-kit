@@ -39,6 +39,13 @@ Deviating from a rule is allowed only if you say which rule and why in the run l
 10. **No AI mush.** No extra fingers, no melted faces, no garbled Devanagari, no watermark, no soft-focus
     "cinematic" haze. If a frame has any of those, regenerate it — do not ship it and hope.
 
+## Vertical (9:16)
+
+`tools/make_reel_vertical.py` runs the same chain for a 1080x1920 reel: `plan_vertical.py` re-frames each
+panel for the taller canvas, `captions_vertical.py` lays the words out for it, `assemble_vertical.py`
+renders, and `check_vertical.py` gates the result. The horizontal pipeline and its gates are unchanged;
+the vertical path is a separate format, not a crop.
+
 ## Pipeline
 
 One command runs the whole chain with the gates in the way:

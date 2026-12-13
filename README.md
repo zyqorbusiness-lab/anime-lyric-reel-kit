@@ -18,19 +18,53 @@ model you already have (Gemini/Veo, Imagen, local).
 | `references/song-hook-and-lyrics.md` | How to find the song, cut the hook, time the lyric lines. |
 | `references/traps.md` | The 25 ways this format breaks, and the fix for each. |
 | `references/qc-checklist.md` | Ship gate: every box or it does not go out. |
-| `tools/reference_study.py` | Re-run the frame study on any new reference reel, and `--plan` writes a plan.json skeleton that keeps that reel's own cut rhythm. |
-| `tools/vocal_align.py` | Real lyric lines + real audio -> timed lines on the sung phrases, with a track hash for the gate. |
-| `tools/hook_finder.py` | Finds the best 15–18 s hook window in a full song, offline: energy, lift, dead air, beat-snapped. |
-| `tools/beatmap.py` | Song → bpm, beat grid, section energy, suggested cut plan. |
-| `tools/texture.py` | Procedural manga speed lines, halftone, paper grain, flash frames. |
-| `tools/make_reel.py` | Runs the whole chain in order with the gates in the way; stops before rendering on a bad line list or busy zone. |
-| `tools/check_zones.py` | Pre-render check: is each shot's declared `text_zone` actually empty? |
-| `tools/captions_ass.py` | The typography engine: lyric lines → styled ASS subtitles. |
 | `tools/assemble.py` | Beat-synced assembly: panels + motion + overlays + text + grade. |
-| `tools/timeline_check.py` | Does the reel last as long as the lyrics do: every line's span has to fit inside the plan's timeline. |
+| `tools/assemble_vertical.py` | The 9:16 path: the same chain assembled for a phone screen, with `make_reel_vertical.py` as its one command. |
 | `tools/assgeom.py` | Where the captions really are: the ASS rendered through libass, so every gate measures the glyphs that get drawn instead of estimating a box from the text length. |
+| `tools/audio_fixture.py` | Builds a synthetic track with known phrase times, for tests that need audio without a song. |
+| `tools/audio_meter.py` | Measures loudness and true peak on a mix, used by the audio gate and the fixture builders. |
+| `tools/audio_mix.py` | Cuts the hook, ducks it under the vocal, fades the ends and masters to the delivery target. |
+| `tools/audio_qc.py` | The audio gate: loudness, true peak, silence at the ends, and the lyric-cut count. |
+| `tools/audio_selftest.py` | Prove the audio lane works, and prove the gate catches a bad mix. |
+| `tools/beatmap.py` | Song → bpm, beat grid, section energy, suggested cut plan. |
+| `tools/captions_ass.py` | The typography engine: lyric lines → styled ASS subtitles. |
+| `tools/check_zones.py` | Pre-render check: is each shot's declared `text_zone` actually empty? |
+| `tools/cut_under_vocal.py` | Cut inside a sung line, under the running vocal, and keep the words across the cut. |
+| `tools/face_boxes.py` | Derive a panel's figure box from the art, so the face gate has boxes that describe the picture. |
+| `tools/fixture_hook.py` | Write a stand-in hook wav so the pipeline can be run with no song on disk. |
+| `tools/grade.py` | The grade: put the reel's paper and ink on the reference values, then add the film look. |
+| `tools/hook_finder.py` | Finds the best 15–18 s hook window in a full song, offline: energy, lift, dead air, beat-snapped. |
+| `tools/hook_score.py` | Pick the hook window with the things this format actually needs, not just loudness. |
+| `tools/kinetic_text.py` | Kinetic type for the lyric captions: how a line arrives on screen. |
+| `tools/lyric_asr.py` | Read the words out of the audio, so a line list can be *checked* and not only timed. |
+| `tools/lyric_check.py` | Prove the words on screen are the words in the audio - or say honestly that it cannot be proven. |
+| `tools/make_reel.py` | Runs the whole chain in order with the gates in the way; stops before rendering on a bad line list or busy zone. |
+| `tools/make_weight_cuts.py` | Cut static weight instances out of the variable fonts that ship in assets/fonts. |
+| `tools/panel_audit.py` | Audit the drawn panels against the measured reference set and the character lock. |
+| `tools/panel_check.py` | Keep a new panel on-model with the reel it is joining. |
+| `tools/panel_lock.py` | The character lock as code: one card every panel prompt carries, the pose and expression library, |
+| `tools/panel_pad.py` | Give a line the air it needs: pad a panel with its own paper on the side the words land. |
+| `tools/paper_tone.py` | Put every panel on the spec paper tone and prove it with dE76. |
 | `tools/picture_gate.py` | Looks at the pixels: each shot's frame must be its own panel (not blank, not another panel), and each lyric line must have glyphs in the box the ASS claims. Motion is a diagnostic. |
+| `tools/plan_guard.py` | Validate a plan before anything measures it. |
+| `tools/plan_repair.py` | Move a caption to a free panel, and nothing else. |
+| `tools/plan_rhythm.py` | Re-time a plan to the rhythm the references actually have. |
+| `tools/preflight.py` | Everything a plan needs before it is worth a render, checked in one pass. |
 | `tools/qc.py` | Automated checks on the finished file. |
+| `tools/reference_study.py` | Re-run the frame study on any new reference reel, and `--plan` writes a plan.json skeleton that keeps that reel's own cut rhythm. |
+| `tools/refmeasure.py` | Frame-level study of a reference reel: shots, transitions, text behaviour, effects, motion, grade. |
+| `tools/retime_shots.py` | Re-time the shots to the lyric lines, start-to-start, so shot k really is line k's frame. |
+| `tools/rhythm_gate.py` | Gate a reel against what the 14 references actually do. |
+| `tools/standin_fixture.py` | Write a stand-in hook so the pipeline can be run without the real song. |
+| `tools/texture.py` | Procedural manga speed lines, halftone, paper grain, flash frames. |
+| `tools/timeline_check.py` | Does the reel last as long as the lyrics do: every line's span has to fit inside the plan's timeline. |
+| `tools/type_measure.py` | Measure how big the type on a frame really is, in the currency a comparison needs. |
+| `tools/typo_check.py` | Gate the typography of a rendered caption track, before anything is encoded. |
+| `tools/typo_metrics.py` | Type metrics and line layout for the lyric captions. |
+| `tools/vertical_format.py` | 9:16 vertical format for the anime lyric reel: canvas, Instagram safe areas, zones, type scale. |
+| `tools/vertical_panels.py` | Build a natively tall 1080x1920 panel from a 16:9 one, without cropping the art. |
+| `tools/vocal_align.py` | Real lyric lines + real audio -> timed lines on the sung phrases, with a track hash for the gate. |
+| `tools/zone_ink.py` | Measure the ink under the caption boxes the renderer actually draws. |
 | `examples/example-01/` | First worked reel: 12 panels, no composed text space, manual zones. |
 | `examples/example-04/` | A real song with its real lyrics: `lyrics_source.txt` -> `vocal_align.py` -> timed lines on the vocal, gated. |
 | `examples/example-02/` | The recommended way: 11 panels each drawn with a negative-space hole plus `text_zone`, so every lyric line lands on clean paper. |

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build a natively tall 1080x1920 panel from a 16:9 one, without cropping the art.
 
-usage: vertical_panels.py in.jpg out.jpg    |    plan_vertical.py plan.json --panels DIR
+usage: vertical_panels.py in.jpg out.jpg
+
+plan_vertical.py takes a plan and writes every panel into a directory, and calls this tool for each one.
 
 A 16:9 panel cannot fill 9:16 without losing 44% of its width. This builds the tall canvas the art
 should have been drawn on: the panel sits as a full-bleed band, its own paper continues above and
