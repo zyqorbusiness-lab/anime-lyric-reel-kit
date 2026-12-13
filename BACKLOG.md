@@ -443,3 +443,10 @@ The patch now has to be clean as well as flat: `edge_frac <= 0.002`, or the shel
 paper colour. Do not loosen 0.002 to make a panel pass - a flat shelf is a tonal step the eye can read, a shelf
 with someone's hair tiled into it is a defect that only the render gate sees, and it cost a full cycle to trace
 because the stage measurement is the only place it is visible.
+
+## The vertical text check measures ink in the box, not glyphs
+`check_vertical`'s post-render text test crops the line's box and asks whether there are ink edges inside it
+(0.02 of pixels). It does not compare against the ASS mask, so a box that overlaps the art band could pass with
+no words in it at all - the band's own lines are ink. It is sound today because every box the vertical plan
+places sits on paper, and the shelves are measured clean separately. Do not put a caption box next to the band,
+or on a native full-bleed shot, without replacing this with a glyph check like picture_gate's.
