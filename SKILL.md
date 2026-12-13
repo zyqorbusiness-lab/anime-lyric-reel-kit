@@ -165,6 +165,14 @@ in the plan carries `text_zone` naming the side that was left empty (`tl tc tr m
 then have somewhere to go by construction. Fixing placement after the fact cannot work in this style: the
 skin is bare paper, so a face and an empty background are the same colour.
 
+**Give every panel a lit core.** `grade` gates the median per-frame p99 against the study's 0.895-0.985, and
+paper alone cannot reach it: the palette's brightest paper (#F0F0D8) is luma 0.858, and the vignette takes
+another 4-10% off it. What reaches the floor is near-white *content* - a specular in a wet eye, a lit rim on
+hair, a white collar, a sky or window patch, a flash - about 5% of the frame at luma 0.93 or above, in the
+central field where the vignette is weakest, with 10-15% of the frame in the highlight family overall. Panels
+without one fail with "no frame reaches the highlight shoulder", and the fix is a lighting pass on the panel,
+never a lighter paper and never a wider band.
+
 ### Step 5 — Move them
 
 Camera moves are set per shot with `move` in the plan: `drift` (slow push plus a tiny handheld wobble, the
