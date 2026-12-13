@@ -29,8 +29,14 @@ def test_it_writes_the_track_hash_into_the_staged_copy_and_not_the_plan_it_was_g
     plan = json.loads(open(staged).read())
     assert plan["lyrics"]["audio_sha256"] == sha256(plan["audio"])
     assert os.path.exists(plan["lyrics"]["file"])
-    assert given["lyrics"]["audio_sha256"] != sha256(given["audio"]), (
-        "make_reel wrote the plan it was given: the track hash belongs in the staged copy")
+    # The plan handed in must be untouched. Its hash is now the real one (the fixture writes it), so the
+    # evidence is the bytes on disk, not a difference in the hash: the staged copy is the one that carries
+    # what make_reel computed.
+    # The plan handed in must be untouched: make_reel sets audio_master_file on its staged copy, so its
+    # presence in the given plan is the fingerprint of an in-place write.
+    assert not given.get("audio_master_file"), (
+        "make_reel wrote the plan it was given: the staged copy is the only plan it may change")
+    assert plan.get("audio_master_file"), "the staged copy is where the mastered mix belongs"
 
 
 def test_a_busy_zone_stops_the_run_before_anything_is_rendered(tmp_path, media):

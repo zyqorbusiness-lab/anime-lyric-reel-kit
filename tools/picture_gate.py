@@ -168,7 +168,13 @@ def main():
         if not os.path.exists(img):
             fails.append(f"shot {i}: panel missing: {img}")
             feats.append(None); continue
-        feats.append(edges(panel_frame(img, 1.0 + float(s.get("zoom", 0.08)))))
+        # The frame is sampled at 80% of the shot, and a ramp move has reached 80% of its zoom there - not
+        # all of it. Building the reference at full zoom compares a 1.056x crop against a 1.07x one, which on
+        # a sparse panel (two small figures on flat paper) drops the match under any sane threshold. Keep both
+        # crops and let the better one speak: a wrong panel matches neither.
+        _z = float(s.get("zoom", 0.08))
+        _refs = [edges(panel_frame(img, 1.0 + _z)), edges(panel_frame(img, 1.0 + _z * 0.8))]
+        feats.append(_refs)
     _mask = None
     if a.ass and os.path.exists(a.ass):
         try:
@@ -194,19 +200,29 @@ def main():
         if cb is not None and ref is not None:
             x0, x1, y0, y1 = cb
             Hh, Ww = ef.shape
-            ef = ef.copy(); ref = ref.copy()
+            ef = ef.copy()
             ef[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
-            ref[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
-        own = ncc(ef, ref) if ref is not None else 0.0
+            _masked = []
+            for r in ref:
+                r = r.copy()
+                r[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
+                _masked.append(r)
+            ref = _masked
+        own = max(ncc(ef, r) for r in ref) if ref is not None else 0.0
         others = []
         for j in range(len(shots)):
             if j == i or feats[j] is None:
                 continue
-            rj = feats[j]
+            # Another shot's panel is compared at its own best crop, the same way its own frame would be.
+            rjs = feats[j]
             if cb is not None:
-                rj = rj.copy()
-                rj[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
-            others.append((j, ncc(ef, rj)))
+                _m2 = []
+                for r in rjs:
+                    r = r.copy()
+                    r[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
+                    _m2.append(r)
+                rjs = _m2
+            others.append((j, max(ncc(ef, r) for r in rjs)))
         best_j, best = max(others, key=lambda x: x[1]) if others else (-1, -1.0)
         # Panels of the same two characters legitimately score alike, so the test is asymmetric:
         # the frame must match its own panel well enough, and no other panel may beat that by a

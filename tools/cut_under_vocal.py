@@ -68,12 +68,13 @@ def main():
     if not bm_path:
         sys.exit("--beatmap is required: a cut under the vocal lands on a beat")
     bm = json.load(open(bm_path))
+    # audio_start is the one difference between the two clocks in a plan: the lyric file and the beatmap are
+    # in audio-file time, the shot spans and the ASS are in reel time.
+    off = float(plan.get("audio_start", 0.0) or 0.0)
     beats = [(b["t"] - off, b["rel"]) for b in bm["beats"]]
 
-    # Two clocks live in a plan: the lyric file and the beatmap are in AUDIO-FILE time, while the shot spans
-    # and the ASS are in REEL time. audio_start is the difference. Convert the words and the beats into reel
-    # time once, here, so nothing downstream can add the offset a second time or forget it.
-    off = float(plan.get("audio_start", 0.0) or 0.0)
+    # The words are in audio-file time too: convert them once, here, so nothing downstream can add the offset
+    # a second time or forget it.
     rows = [l.strip().split("|") for l in open(lyr, encoding="utf-8") if l.strip() and not l.startswith("#")]
     lines = [(float(r[0]) - off, float(r[1]) - off, " ".join(r[2:])) for r in rows]
 
