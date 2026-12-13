@@ -94,7 +94,7 @@ def quiet_then_loud(path, sr=22050, quiet=12.0, loud=16.0):
 
 
 # ---------------------------------------------------------------- images
-def make_panel(path, w=640, h=360, ink_side="right", busy=0.0, variant=0):
+def make_panel(path, w=640, h=360, ink_side="right", busy=0.0, variant=0, subject_frac=None):
     """Paper with an ink subject on one side and clean paper on the other.
 
     variant shifts and sizes the subject, so every panel in a fixture is a different picture: a
@@ -104,6 +104,8 @@ def make_panel(path, w=640, h=360, ink_side="right", busy=0.0, variant=0):
     d = ImageDraw.Draw(im)
     x0 = 0 if ink_side == "left" else w // 2
     cx = x0 + w // 4 + (variant % 5) * (w // 20) - (w // 40)
+    if subject_frac is not None:                  # a panel that leaves a hole where a caption goes
+        cx = int(subject_frac * w)
     d.ellipse([cx - w // 10, h // 6, cx + w // 10, h // 2], fill=(250, 245, 238), outline=INK, width=3)
     d.ellipse([cx - w // 14, h // 4, cx + w // 14, h // 2 + h // 6], fill=PAPER, outline=INK, width=3)
     for i in range(28):

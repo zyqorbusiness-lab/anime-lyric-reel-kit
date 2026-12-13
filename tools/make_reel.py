@@ -39,6 +39,15 @@ def run(stage, cmd):
         sys.exit(f"FAILED at {stage}")
     return out
 
+SKIPPED = []
+
+
+def skip(stage, why):
+    """Record a stage this run did not gate, and say so. The banner at the end names them all."""
+    SKIPPED.append(stage)
+    print(f"[{stage}] skipped: {why}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
@@ -62,6 +71,14 @@ def main():
     a = ap.parse_args()
 
     given = json.load(open(a.plan))
+    # The fixture marker is refused on a plan that declares a real track: see plan_guard.fixture_marker_error.
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import plan_guard
+    marker = plan_guard.fixture_marker_error(given)
+    if marker:
+        sys.exit(f"REFUSED: {marker}")
     audio = given.get("audio", "")
     if not audio or not os.path.exists(audio):
         sys.exit(f"plan.audio missing or not found: {audio!r}")
@@ -99,7 +116,9 @@ def main():
     # to a stand-in track) has cuts that fall between the lines, and a caption then runs over the cut
     # onto a panel composed for another line - which is what the placement gate kept finding.
     lyric_file = (plan.get("lyrics") or {}).get("file", "")
-    if lyric_file and os.path.exists(lyric_file) and not plan.get("fixture"):
+    if lyric_file and os.path.exists(lyric_file) and plan.get("fixture"):
+        skip("plan_from_lyrics", "fixture plan")
+    elif lyric_file and os.path.exists(lyric_file):
         if plan.get("rhythm"):
             # Already retimed against these lyrics: plan_rhythm cut every shot at its own line and kept the
             # original shot list in rhythm.source_shots. Re-cutting here would silently throw that away.
@@ -136,7 +155,9 @@ def main():
 
     # Rhythm, second pass: a held take needs the ASS, because the panel it shows has to host every line
     # that plays over it. Build the captions first, retime with that measurement, then rebuild them.
-    if a.rhythm and not plan.get("fixture") and os.path.exists(f"{here}/plan_rhythm.py"):
+    if a.rhythm and plan.get("fixture"):
+        skip("plan_rhythm", "fixture plan")
+    elif a.rhythm and os.path.exists(f"{here}/plan_rhythm.py"):
         rh = [a.py, f"{here}/plan_rhythm.py", work, "--beatmap", a.beatmap,
               "--lyrics", lyric_file, "--ass", ass, "--out", work]
         if a.rhythm_share:
@@ -148,7 +169,9 @@ def main():
 
     # Fast cuts under the running vocal: the picture hits on a beat inside a sung phrase while the caption
     # keeps running. Needs the ASS, because the caption has to be clean on both panels the cut joins.
-    if a.under_vocal and not plan.get("fixture") and os.path.exists(f"{here}/cut_under_vocal.py"):
+    if a.under_vocal and plan.get("fixture"):
+        skip("cut_under_vocal", "fixture plan")
+    elif a.under_vocal and os.path.exists(f"{here}/cut_under_vocal.py"):
         uv = os.path.splitext(work)[0] + ".uv.json"
         run("cut_under_vocal", [a.py, f"{here}/cut_under_vocal.py", work, "--ass", ass,
                                 "--beatmap", a.beatmap, "--lyrics", lyric_file, "--out", uv])
@@ -161,14 +184,16 @@ def main():
     # Placement repair: a shot whose drawn caption box sits on art may take a panel that is free
     # anywhere in the sequence. It never reorders, never changes the shot count or the duration, and
     # every move is reported with both ink figures.
-    if not plan.get("fixture") and os.path.exists(f"{here}/plan_repair.py"):
+    if plan.get("fixture"):
+        skip("plan_repair", "fixture plan")
+    elif os.path.exists(f"{here}/plan_repair.py"):
         panels_dir = os.path.dirname(plan["shots"][0]["image"]) if plan.get("shots") else ""
         run("plan_repair", [a.py, f"{here}/plan_repair.py", work, "--ass", ass,
                             "--panels", panels_dir or ".", "--apply", "--out", work])
         plan = json.load(open(work))
 
     if plan.get("fixture"):
-        print("[check_zones] skipped: fixture plan")
+        skip("check_zones", "fixture plan")
     else:
         run("check_zones", [a.py, f"{here}/check_zones.py", work, "--lyrics", lyric_file])
 
@@ -181,6 +206,8 @@ def main():
     json.dump(plan, open(work, "w"), indent=1)
     run("picture_gate", [a.py, f"{here}/picture_gate.py", a.out, "--plan", work, "--ass", ass])
     run("qc", [a.py, f"{here}/qc.py", a.out, "--plan", work])
+    if plan.get("fixture"):
+        skip("qc.lyric_gate", "fixture plan (qc says so on its own line too)")
     lc = [a.py, f"{here}/lyric_check.py", "--plan", work, "--report", "build/lyric-check.json"]
     try:
         run("lyric_check", lc)
@@ -191,7 +218,7 @@ def main():
     # grain and one saturation mode by construction, so the style gates cannot pass and are not asked to.
     # They are skipped by name and out loud; every other stage still runs.
     if plan.get("fixture"):
-        print("[grade] skipped: fixture plan (no grain, one saturation mode by construction)")
+        skip("grade", "fixture plan (no grain, one saturation mode by construction)")
     else:
         run("grade", [a.py, f"{here}/grade.py", "measure", a.out, "--plan", work])
     aq = [a.py, f"{here}/audio_qc.py", a.out, "--plan", work,
@@ -200,11 +227,15 @@ def main():
         aq += ["--voice", plan["voice"]["file"]]
     run("audio_qc", aq)
     if plan.get("fixture"):
-        print("[rhythm_gate] skipped: fixture plan (its cut rhythm is the fixture's, not an edit's)")
+        skip("rhythm_gate", "fixture plan (its cut rhythm is the fixture's, not an edit's)")
     else:
         run("rhythm_gate", [a.py, f"{here}/rhythm_gate.py", a.out, "--plan", work])
     run("zone_ink", [a.py, f"{here}/zone_ink.py", work, "--ass", ass])
     print(f"\nDONE {a.out}\n     staged plan: {work}")
+    if SKIPPED:
+        print("\nNOT GATED: this plan is marked fixture, so these stages did not run: " + ", ".join(SKIPPED))
+        print("           exit 3 means the pipeline ran and produced a file, but the reel was not gated.")
+        sys.exit(3)
 
 if __name__ == "__main__":
     main()

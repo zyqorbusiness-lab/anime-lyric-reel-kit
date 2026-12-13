@@ -272,6 +272,11 @@ def choose_anchor(subj, faces, hero, rest, st, cfg, w, h):
 
 
 def ts(t):
+    # ASS has no negative timestamps. A clamped line (one that opens before the reel does) used to be
+    # written as "-1:59:59.80", which renders only because libass clamps it; another renderer may drop the
+    # event. Write the time the renderer will use.
+    if t < 0:
+        t = 0.0
     h = int(t // 3600); m = int(t % 3600 // 60); s = t % 60
     return f"{h:d}:{m:02d}:{s:05.2f}"
 

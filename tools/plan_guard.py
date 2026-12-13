@@ -24,9 +24,41 @@ Checks:
     must be on screen for that line's whole sung span.
 """
 import argparse
+import hashlib
 import json
 import os
+import re
 import sys
+
+# Titles a stand-in track carries. A plan whose track is real and whose title is not one of these is an
+# edit, not a fixture.
+STANDIN_TITLE = re.compile(r"stand-?in|fixture|synthetic|test[- ]?signal|probe|placeholder", re.I)
+
+
+def fixture_marker_error(plan):
+    """Return why a plan may not carry `fixture: true`, or None if the marker is legitimate.
+
+    `fixture: true` buys a plan out of seven gates, so it is only honest on a plan whose track is not the
+    real one. A plan that declares a track whose hash matches lyrics.audio_sha256, under a title that is not
+    a stand-in, is a real edit: on that plan the marker is an error rather than a shortcut, and it would
+    quietly ship a reel nobody gated.
+    """
+    if not plan.get("fixture"):
+        return None
+    lyr = plan.get("lyrics") or {}
+    audio = plan.get("audio") or ""
+    sha = (lyr.get("audio_sha256") or "").strip().lower()
+    if not audio or not sha or not os.path.exists(audio):
+        return None
+    h = hashlib.sha256(open(audio, "rb").read()).hexdigest().lower()
+    if h != sha:
+        return None                                   # the plan is not even pointing at that track
+    title = lyr.get("title") or ""
+    if STANDIN_TITLE.search(title):
+        return None
+    return (f"plan is marked fixture: true but declares a real track: lyrics.audio_sha256 matches {audio} "
+            f"and the title {title!r} is not a stand-in. The marker is for a plan with no real track; on a "
+            f"real edit it is an error, not a shortcut")
 
 KNOWN_ZONES = ("tc", "bc", "tl", "tr", "bl", "br", "ml", "mr")
 
@@ -34,6 +66,9 @@ KNOWN_ZONES = ("tc", "bc", "tl", "tr", "bl", "br", "ml", "mr")
 def validate(plan, lyrics_path="", base_dir=""):
     """Return a list of failure strings; empty means the plan is loadable."""
     fails = []
+    marker = fixture_marker_error(plan)
+    if marker:
+        fails.append(marker)
     shots = plan.get("shots") or []
     if not shots:
         fails.append("the plan declares no shots")

@@ -49,8 +49,8 @@ def media(tmp_path_factory):
     # one line each, so cuts start-to-start on the phrases land at 1.3 s - inside the 0.8-1.6 s median band
     # the style gate enforces. At 1.5 s phrases the same alignment is 1.65 s and the rhythm gate is right to
     # fail it, which is why this track is shorter per phrase rather than the gate being relaxed.
-    m.durs_pipe = [1.15] * 12
-    m.spans_pipe = F.phrase_spans(m.durs_pipe, gap=0.15)
+    m.durs_pipe = [1.1] * 12
+    m.spans_pipe = F.phrase_spans(m.durs_pipe, gap=0.2)
     m.song_pipe = str(d / "song_pipe.wav")
     F.synth_song(m.song_pipe, m.spans_pipe)
     m.lines_pipe = F.LINES13[:12]
@@ -118,13 +118,22 @@ def plan_pipe(tmp_path_factory, media):
     rows = [l.split("|") for l in open(timed).read().strip().splitlines() if l.strip()]
     starts = [float(x[0]) for x in rows]
     ends = [float(x[1]) for x in rows]
-    durs = [round(starts[k + 1] - starts[k], 2) for k in range(len(starts) - 1)]
+    # The cuts sit a little before each line, not exactly on it: captions_ass snaps a caption's entry to the
+    # beat grid it is given, so an event can open up to half a beat after the line does. A cut exactly on the
+    # line then leaves the caption hanging over the previous shot, and qc is right to fail that.
+    lead = 0.10
+    bounds = [max(0.0, s - lead) for s in starts] + [ends[-1] + 0.2]
+    durs = [round(bounds[k + 1] - bounds[k], 2) for k in range(len(bounds) - 1)]
     # a short tail, so the last line's end sits inside the reel
     durs.append(round(ends[-1] - starts[-1] + 0.2, 2))
     shots = []
     for k, dur in enumerate(durs):
         img = str(d / f"p{k}.jpg")
-        F.make_panel(img, w=640, h=360, ink_side="right", variant=k)
+        # subject_frac pushes the subject clear of the drawn caption box. At the default geometry the box's
+        # right edge lands on the subject on the %5 == 0 variants, and zone_ink is right to fail that: the
+        # fixture has no hole where a caption goes. Shrinking the caption would teach the fixture to dodge
+        # the gate, so the panel moves instead.
+        F.make_panel(img, w=640, h=360, ink_side="right", variant=k, subject_frac=0.86)
         shots.append(dict(image=img, dur=dur, move="push", zoom=0.07, text_zone="tl"))
     plan = str(d / "plan.json")
     write_plan(plan, shots, audio=media.song_pipe, ass=str(d / "lyrics.ass"),

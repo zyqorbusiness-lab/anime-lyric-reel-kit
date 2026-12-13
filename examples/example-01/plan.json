@@ -79,6 +79,5 @@
    "move": "pan_l",
    "zoom": 0.06
   }
- ],
- "fixture": true
+ ]
 }

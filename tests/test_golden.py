@@ -5,7 +5,7 @@ land late, or the aligner drop a phrase fails here even when every other test st
 
 Rewriting the baseline is deliberate:  UPDATE_GOLDEN=1 python -m pytest tests/test_golden.py
 """
-import json, os
+import hashlib, json, os
 
 import pytest
 
@@ -34,6 +34,9 @@ def _non_fixture_qc(pipeline_take, tmp_path):
     """
     plan = json.load(open(pipeline_take["plan"]))
     plan.pop("fixture", None)
+    # make_reel writes the real track hash into its staged copy; the plan the fixture hands us still carries
+    # the placeholder, and qc is right to refuse a lyric file timed for another track.
+    plan["lyrics"]["audio_sha256"] = hashlib.sha256(open(plan["audio"], "rb").read()).hexdigest()
     path = str(tmp_path / "plan_nofx.json")
     json.dump(plan, open(path, "w"), indent=1)
     p = run_tool("qc.py", pipeline_take["out"], "--plan", path)
