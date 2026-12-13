@@ -86,3 +86,22 @@ def test_a_lyric_verdict_fails_the_run_and_a_missing_engine_does_not():
     assert mr.lyric_check_outcome(78) == "skipped"
     assert mr.lyric_check_outcome(1) == "fail"      # a line is not in the audio
     assert mr.lyric_check_outcome(2) == "fail"      # the ASR heard nothing at all
+
+
+def test_the_split_projection_covers_the_whole_plan(media):
+    """The budget is projected over every shot, not only the ones processed so far, and it aims inside the band
+    rather than at its edge: two plans with the same durations in different orders must get the same answer."""
+    cuv = load_tool("cut_under_vocal.py")
+    # Same multiset of durations, long shots first versus long shots last.
+    done_long_first = [2.0, 2.0, 2.0]
+    rest_short = [0.9, 0.9]
+    done_short_first = [0.9, 0.9]
+    rest_long = [2.0, 2.0, 2.0]
+    assert (cuv.projected_median_ok(done_long_first, rest_short, 0.45, 0.45)
+            == cuv.projected_median_ok(done_short_first, rest_long, 0.45, 0.45)), (
+        "the projection depends on the order the shots are processed in")
+    # And the band edge: a projection that lands exactly on 0.80 is refused, because rounding puts it outside.
+    assert not cuv.projected_median_ok([0.80, 0.80, 0.80], [], 0.80, 0.80)
+    # A plan with room accepts the split; a plan whose halves would dominate refuses it.
+    assert cuv.projected_median_ok([1.4, 1.4, 1.4], [], 0.45, 0.45)
+    assert not cuv.projected_median_ok([0.5, 0.5, 0.5, 0.5, 0.5], [], 0.45, 0.45)

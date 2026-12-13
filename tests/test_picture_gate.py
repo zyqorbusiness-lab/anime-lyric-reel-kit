@@ -177,3 +177,20 @@ def test_the_zoom_ladder_does_not_let_a_wrong_panel_through(tmp_path, media, pip
     wrong = run_tool("picture_gate.py", pipeline_take["out"], "--plan", wrong_plan)
     assert "shot 3" in wrong.stdout and ("does not show its panel" in wrong.stdout
                                          or "matches panel" in wrong.stdout), wrong.stdout
+
+
+def test_a_whole_reel_of_shifted_panels_fails(tmp_path, media, pipeline_take):
+    """The both-directions property at scale: give every shot its neighbour's panel and the gate must fail.
+    If a substitution passes, the margin rule is not carrying the decision and the bar cannot either."""
+    import json
+    from kit import run_tool, write_plan
+    plan = json.load(open(pipeline_take["plan"]))
+    shots = [dict(s) for s in plan["shots"]]
+    for k in range(len(shots)):
+        shots[k]["image"] = plan["shots"][(k + 1) % len(shots)]["image"]
+    shifted = write_plan(tmp_path / "shifted.json", shots, w=plan["w"], h=plan["h"],
+                         audio=plan["audio"], ass=plan.get("ass"), lyrics=plan.get("lyrics"),
+                         fixture=True)
+    p = run_tool("picture_gate.py", pipeline_take["out"], "--plan", shifted)
+    assert p.returncode == 1, p.stdout[-1200:]
+    assert "does not show its panel" in p.stdout or "matches panel" in p.stdout, p.stdout[-1200:]

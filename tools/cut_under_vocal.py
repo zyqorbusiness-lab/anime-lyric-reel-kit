@@ -38,6 +38,19 @@ def load(name, path):
     return mod
 
 
+def projected_median_ok(done_durs, rest_durs, first, second, floor=0.82):
+    """Would this split leave the shot median inside the study's band, over the WHOLE plan?
+
+    The plan's shots are not all processed yet when a split is considered, so the projection has to include the
+    ones still to come: a plan whose long shots come first must not be allowed splits that a plan with the same
+    durations in another order would refuse. The floor is 0.82 rather than the band's 0.80 because each half is
+    rounded to a millisecond and the final median is computed from those.
+    """
+    proj = sorted([float(d) for d in done_durs] + [round(first, 3), round(second, 3)]
+                  + [float(d) for d in rest_durs])
+    return proj[len(proj) // 2] >= floor
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
@@ -242,8 +255,13 @@ def main():
               f"{m['fast_len']}s); own panel {m['panel_own']} ink {m['ink_own']:.2f}, fast panel "
               f"{m['panel_fast']} ink {m['ink_fast']:.2f}")
     for r in refused:
-        print(f"refused: line {r['line']} {r['text'][:24]!r} at {r['cut']}s - no panel hosts its caption "
-              f"(best {r['best']} at ink {r['ink']:.2f}, bar {a.bar})")
+        # Print the reason the split was actually refused. The median and on-screen rules have their own, and
+        # saying "no panel hosts its caption" for those is a lie about what the tool just did.
+        if r.get("why"):
+            print(f"refused: line {r['line']} {r['text'][:24]!r} at {r['cut']}s - {r['why']}")
+        else:
+            print(f"refused: line {r['line']} {r['text'][:24]!r} at {r['cut']}s - no panel hosts its caption "
+                  f"(best {r['best'] or 'none'} at ink {r['ink']:.2f}, bar {a.bar})")
     print(f"{target}: {len(shots)} -> {len(out)} shots, {len(made)} cut(s) under the vocal, "
           f"{len(refused)} refused, total {round(sum(s['dur'] for s in out), 2)}s")
 
