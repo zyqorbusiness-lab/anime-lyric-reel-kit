@@ -177,7 +177,18 @@ def check_video(plan_path, video, lyr_override=""):
     for i, (s, (t0, t1)) in enumerate(zip(plan["shots"], shot_times(plan))):
         if s.get("layout") == "native":
             continue
-        im = grab(video, max(0.0, t1 - 0.06), os.path.join(td, f"f{i:02d}.png"))
+        # Sample where the WORDS are, not where the shot ends. A caption leaves when the voice stops, so the
+        # last 60 ms of a shot is exactly where it is absent by design - which is how four lines read as "no
+        # text found inside the line box" on a correct render. Take the middle of the line's own span, clamped
+        # inside the shot.
+        _t = max(0.0, t1 - 0.06)
+        if i < len(lines) and len(lines[i]) > 1:
+            try:
+                _mid = (float(lines[i][0]) + float(lines[i][1])) / 2.0
+                _t = min(max(_mid, t0 + 0.02), max(t0 + 0.02, t1 - 0.02))
+            except (TypeError, ValueError):
+                pass
+        im = grab(video, _t, os.path.join(td, f"f{i:02d}.png"))
         zoom = settled_zoom(s)
         top, bot = vf.band_at_zoom(zoom)
         # 1. the two strips the interface covers must be clean paper
