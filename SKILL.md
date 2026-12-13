@@ -301,6 +301,8 @@ Read `references/traps.md` before your second attempt. The three that ruin most 
 `examples/example-02/` is the reference implementation: 11 panels each drawn with a negative-space hole,
 `plan.json` with a `text_zone` per shot, `lyrics.txt` with 11 lines, and the moves that produced
 `out/test-24.mp4`. Copy that folder, replace the panels and the words, keep the structure.
+`examples/example-01/` and `example-03/` are legacy: they render but do not reach a gated result, because
+their panels have no composed space for a caption and `zone_ink` fails them (the numbers are in README).
 `examples/example-01/` is the older, weaker version — 12 panels with no composed space — kept only to show
 what the problem looks like.
 
