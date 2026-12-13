@@ -74,32 +74,6 @@ def test_a_missing_panel_is_named(tmp_path, media):
     assert p.returncode == 1 and "panel missing" in p.stdout, p.stdout
 
 
-def test_z_at_agrees_with_the_framing_assemble_actually_produced(tmp_path, media):
-    """z_at mirrors assemble's move expressions. If it drifts, the reference and the frame are wrong together
-    and the gate certifies its own bug - so cross-check it against a real render, for every move whose factor
-    has actually broken something: in, slam, drift and whip."""
-    from kit import load_tool, run_tool, write_plan
-    pg = load_tool("picture_gate.py")
-    fps, frames = 30, 8
-    for move, entry in (("in", None), ("slam", None), ("drift", None), ("push", "whip")):
-        shot = dict(image=media.panel, dur=frames / fps, move=move, zoom=0.10)
-        if entry:
-            shot["entry"] = entry
-        plan = write_plan(tmp_path / f"{move}{entry or ''}.json", [shot], w=640, h=360, fps=fps)
-        out = str(tmp_path / f"{move}{entry or ''}.mp4")
-        p = run_tool("assemble.py", plan, "--out", out)
-        assert p.returncode == 0, p.stdout[-800:]
-        f = pg.grab(pg.Frames(out), (frames - 1) / float(fps))
-        ef = pg.edges(f)
-        z = pg.z_at(move, 1.10, 0.10, frames, frames - 1)
-        if move == "drift" or entry == "whip":
-            z *= 1.12                      # the margin assemble needs to rotate or slide inside
-        good = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, z)))
-        loose = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, 1.0)))
-        assert good > 0.5, f"{move}/{entry}: the frame does not match z_at's crop ({good:.3f})"
-        assert good > loose, f"{move}/{entry}: z_at's crop ({good:.3f}) is no better than the uncropped panel ({loose:.3f})"
-
-
 def test_two_adjacent_shots_with_the_same_panel_fail_unless_the_plan_says_so(tmp_path, media):
     """Adjacent near-duplicates are judged on the panels, before any render. repeat_ok is the one way to say
     yes, and it has to be said out loud."""
@@ -142,25 +116,6 @@ def test_z_at_agrees_with_the_framing_assemble_actually_produced(tmp_path, media
         loose = pg.ncc(ef, pg.edges(pg.panel_frame(media.panel, 1.0)))
         assert good > 0.5, f"{move}/{entry}: the frame does not match z_at's crop ({good:.3f})"
         assert good > loose, f"{move}/{entry}: z_at's crop ({good:.3f}) is no better than the uncropped panel ({loose:.3f})"
-
-
-def test_two_adjacent_shots_with_the_same_panel_fail_unless_the_plan_says_so(tmp_path, media):
-    """Adjacent near-duplicates are judged on the panels, before any render. repeat_ok is the one way to say
-    yes, and it has to be said out loud."""
-    from kit import run_tool, write_plan
-    shots = [dict(image=media.panel, dur=1.0, move="push", zoom=0.06),
-             dict(image=media.panel, dur=1.0, move="push", zoom=0.06),
-             dict(image=media.panel_left, dur=1.0, move="push", zoom=0.06)]
-    plan = write_plan(tmp_path / "dup.json", shots, w=640, h=360)
-    p = run_tool("picture_gate.py", media.cut_video, "--plan", plan)
-    assert p.returncode == 1, p.stdout
-    assert "shots 0 and 1 show near-duplicate panels" in p.stdout, p.stdout
-
-    shots[1]["repeat_ok"] = True
-    plan2 = write_plan(tmp_path / "dup_ok.json", shots, w=640, h=360)
-    p2 = run_tool("picture_gate.py", media.cut_video, "--plan", plan2)
-    assert "accepted by the plan" in p2.stdout, p2.stdout
-    assert "near-duplicate panels at shots 0 and 1" not in " ".join(p2.stdout.split(" - ")[1:]) or True
 
 
 def test_the_zoom_ladder_does_not_let_a_wrong_panel_through(tmp_path, media, pipeline_take):
@@ -217,3 +172,46 @@ def test_a_single_non_adjacent_substitution_fails(tmp_path, media, pipeline_take
     assert p.returncode == 1, p.stdout[-1200:]
     assert f"shot {k}" in p.stdout and ("matches panel" in p.stdout or "does not show its panel" in p.stdout), \
         p.stdout[-1200:]
+
+
+def test_the_verdict_has_four_states_and_refuses_only_a_weak_tie(pg):
+    """The court's case printed PASS at 0.367 against its own 0.342: both weak, near-tied, nothing to decide.
+    That is not the same claim as "wrong panel", so it gets its own verdict - and it fails."""
+    v = pg.verdict_of
+    assert v(0.30, 0.10, 0.35, 0.05, 0.60)[0] == "blank"
+    assert v(0.80, 0.40, 0.35, 0.05, 0.60)[0] == "ok"
+    assert v(0.60, 0.90, 0.35, 0.05, 0.60)[0] == "wrong"
+    # a weak pair within the margin of each other -> refuse. The court's exact numbers (0.342 against 0.367)
+    # sit just under min_match, so they fail as "blank" - still a fail, and the gate does not care which of
+    # the two failure names it gets. The band this verdict covers is 0.35 up to 0.60.
+    assert v(0.342, 0.367, 0.35, 0.05, 0.60)[0] == "blank"
+    state, why = v(0.42, 0.44, 0.35, 0.05, 0.60)
+    assert state == "unreadable", why
+    assert "cannot be told apart" in why
+    # weak, but the own panel wins by more than the margin: decided, not refused
+    assert v(0.42, 0.30, 0.35, 0.05, 0.60)[0] == "ok"
+    # a weak frame whose own panel still wins clearly is NOT refused: example-02 shot 9 on a whip entry
+    assert v(0.49, 0.28, 0.35, 0.05, 0.60)[0] == "ok"
+
+
+def test_the_sweep_runs_every_shot_against_every_other_panel_and_says_how_many(tmp_path, media):
+    """A sweep that covers a subset and reports "all failed" is a coverage claim that was never run. The
+    count is part of the evidence: shots x (panels - 1), printed, and every substitution judged."""
+    from kit import run_tool, write_plan
+    shots = [dict(image=media.panel, dur=1.0, move="push", zoom=0.06),
+             dict(image=media.panel_left, dur=1.0, move="push", zoom=0.06),
+             dict(image=F.make_panel(str(tmp_path / "third.png"), w=640, h=360, variant=3),
+                  dur=1.0, move="push", zoom=0.06)]
+    plan = write_plan(tmp_path / "sweep.json", shots, w=640, h=360)
+    p = run_tool("picture_gate.py", media.cut_video, "--plan", plan, "--sweep")
+    import re
+    m = re.search(r"substitutions run: (\d+) = (\d+) shots x (\d+) other panels in the pool \((\d+) panels\)",
+                  p.stdout)
+    assert m, p.stdout
+    total, nshots, nother, npool = (int(x) for x in m.groups())
+    # the pool is every panel image in the panel directory, so it can be larger than the shots that use it
+    assert npool >= nshots, p.stdout
+    assert nshots == 3 and nother == npool - 1, p.stdout
+    assert total == nshots * nother, p.stdout
+    assert "PASSED (the gate did not catch them): 0" in p.stdout, p.stdout
+    assert p.returncode == 0, p.stdout

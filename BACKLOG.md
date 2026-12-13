@@ -280,3 +280,68 @@ gate run went from ~20 s to ~40 s (24 shots, ~13 panels, two samples).
 The full substitution sweep, `scripts/wrong_panel_sweep.py`, one run per substitution, every shot of both
 examples: 33 substitutions, 33 failures, none passed. The margin rule now carries the decision the absolute bar
 cannot - which is the whole reason the bar stays at 0.35.
+
+## The sweep covered 33 of 383 substitutions, and three of them passed
+The sweep above was wrong about its own coverage, and the number it printed is the reason nobody could see it.
+It substituted `others[0]` - the FIRST panel in the pool that was not the shot's own - once per shot. 21 + 11
+shots is 33 runs, and every one of them used the same wrong panel. It reported "33 substitutions, none passed",
+which reads as "every shot against every other panel" and was 8.6% of the cross product on a 14-panel and an
+11-panel directory.
+
+The court's sweep found what the subset missed, all three on the documented reel:
+
+| shot (0-based) | true panel | declared | own / best rival | what happened |
+| --- | --- | --- | --- | --- |
+| 18 | p13_wide | p5_apart | 0.342 / 0.367 | PASS: the wrong panel scored higher than the true one |
+| 7 | p5_apart | p4_eyes | 0.785 | panel check passed; failed only on the adjacency rule |
+| 17 | p5_apart | p9_charm | 0.374 / 0.388 | PASS by the same overlap |
+
+Two of those numbers are the whole lesson: at a frame inside an entry smear, the TRUE panel scores 0.34 while a
+wrong one scores 0.37. No bar separates that, and the margin rule cannot help when the true panel is the lower
+number. The failure was not the bar - it was where the frame was sampled.
+
+### What changed
+1. **The sample is chosen by the picture, not by the claim.** It used to be chosen as the sample where the
+   DECLARED panel beat the best rival by the most - so a wrong declaration could steer the gate to a frame
+   where nothing matched. Shot 18 did exactly that: at its sharp frame the honest score is 0.98, and the
+   substitution run picked a blurred frame where own 0.35 and rival 0.33 were the best numbers available. The
+   sample set is now the sharpest of six candidates inside the shot's own frame span (gradient energy measured
+   on the render, no reference built), plus the 80% frame, plus the first frame on a sparse panel; the sample
+   that decides is the one with the highest match ANYWHERE in the pool, ties to the sharper frame. A
+   substitution cannot move the sample any more, because the sample no longer depends on the declared panel.
+2. **A third verdict, for the case the scores cannot decide.** `verdict_of` returns blank / wrong / unreadable /
+   ok. Unreadable is "own and the best rival are both under 0.60 and within 0.05 of each other": the gate
+   prints "these panels cannot be told apart at this frame" and FAILS. It fails closed rather than passing a
+   coin flip, and it is a different claim from "wrong panel", so it gets its own name. The 0.60 floor is not a
+   tuned threshold: the honest scores on the sync control run down to 0.486 (shot 9, whip entry) and wrong
+   panels have scored as high as 0.539, so below 0.60 the absolute number says nothing and only the margin can
+   decide. A weak frame whose own panel still wins by more than the margin is NOT refused - example-02 shot 9
+   is 0.49 against 0.28 and stays green, which is the difference between "weak" and "undecided".
+3. **The sweep runs the whole cross product and prints the count.** `picture_gate.py --sweep` judges each
+   shot's frame against every panel in the pool in one run, through the same scoring and the same verdict the
+   reel is judged by, and prints "substitutions run: N = S shots x (P-1) other panels in the pool (P panels)".
+   `scripts/wrong_panel_sweep.py --verify N` then takes N of those substitutions through the real command line,
+   one gate process each, because a cross product computed in the same process as the gate is the gate grading
+   its own homework.
+4. **The references are cached per run**, keyed on (panel, zoom rounded to 0.01), because every shot compares
+   against every panel and the same crops were being rebuilt once per shot per sample. Measured on the
+   documented path: 112 references built, 672 reused (86% hit rate), gate run 40 s -> 13 s. The cached arrays
+   are copied before the caption mask is applied - zeroing a shared reference in place would corrupt every
+   later shot that asks for the same panel and zoom.
+
+### The result at this head
+- Cross product: 273 substitutions on example-05 (21 shots x 13 panels) + 110 on example-02 (11 x 10) = **383,
+  none passed**. 38 caught as "wrong panel", 345 as "blank/unrelated", 0 refused as unreadable, 0 passed.
+- Real CLI, end to end: 6 sampled substitutions (seed 11) all caught; plus the court's three cases, each now
+  failing on the panel check itself rather than by adjacency: shot 18 declared p5_apart own 0.30 (blank),
+  shot 17 declared p9_charm own -0.11, shot 7 declared p4_eyes own -0.08.
+- Documented path at this head: 21 shots, median 0.90 s, 48% under 0.7 s, picture_gate 21 of 21 (min 0.99),
+  qc, grade, audio and rhythm all PASS.
+- example-02: picture_gate green, 11 of 11, min 0.49 on shot 9's whip entry; qc still red on the 30 ms line,
+  which is the documented fixture artifact. It is not a gated result and is not called one.
+
+### Found while doing this
+`tests/test_picture_gate.py` defined `test_z_at_agrees_with_the_framing_assemble_actually_produced` and
+`test_two_adjacent_shots_with_the_same_panel_fail_unless_the_plan_says_so` twice each. The second definition
+silently replaced the first, so two tests were never run and the suite count was two higher than the tests it
+actually executed. Both pairs are now one test each, keeping the stronger assertions.

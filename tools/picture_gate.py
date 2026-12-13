@@ -183,6 +183,32 @@ def text_mask(ass, plan, dur, fontsdir=""):
         return None
     return (a[:n*W*H].reshape(n, H, W).astype(np.float32)/255.0)
 
+def verdict_of(own, best, min_match, margin, unreadable):
+    """(state, why) for one comparison. Three failing states, because they are not the same claim.
+
+    blank       the frame does not look like the panel it names at all
+    wrong       another panel is clearly the better match
+    unreadable  own and the best rival are both weak and within the margin: the measurement cannot separate
+                them, so the gate refuses to decide instead of passing a coin flip. The court's sweep is
+                why this state exists: example-05 shot 18 declared as p5_apart printed PASS at 0.367
+                against its own 0.342, and no higher bar separates that from an honest frame at 0.49.
+    ok          the frame is its panel and no other panel comes within the margin
+    """
+    if own < min_match:
+        return "blank", (f"does not show its panel (match {own:.2f} < {min_match}): a blank or "
+                         f"unrelated frame")
+    if best > own + margin:
+        return "wrong", f"matches another panel better ({best:.2f} against its own {own:.2f})"
+    if own < unreadable and best < unreadable and abs(best - own) <= margin:
+        # Both weak AND near-tied: the scores say nothing about which panel this is. A weak frame whose own
+        # panel still wins by more than the margin is NOT this case - example-02's shot 9 scores 0.49 against
+        # 0.28 on a whip entry, a weak absolute match but a decisive comparison, and it must not be refused.
+        return "unreadable", (f"these panels cannot be told apart at this frame: own {own:.2f} and the best "
+                              f"rival {best:.2f} are both under {unreadable:.2f} and within {margin:.2f} of "
+                              f"each other, so the comparison has nothing to decide on")
+    return "ok", ""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("video"); ap.add_argument("--plan", required=True)
@@ -192,6 +218,12 @@ def main():
                     help="how much better another panel may match before the frame is the wrong one")
     ap.add_argument("--min-text", type=float, default=0.55,
                     help="share of the ASS mask's glyph pixels that must be dark in the render")
+    ap.add_argument("--unreadable", type=float, default=0.60,
+                    help="below this, both the own panel and the best rival are too weak to separate: the "
+                         "gate refuses to decide and fails instead of passing a coin flip")
+    ap.add_argument("--sweep", action="store_true",
+                    help="judge every shot against every other panel in the pool and print the count, instead "
+                         "of judging the plan as declared")
     a = ap.parse_args()
     plan = json.load(open(a.plan))
     # The gate-appropriate check: the fixture marker and the zone vocabulary, never the render-path
@@ -265,79 +297,9 @@ def main():
         if not os.path.exists(img):
             fails.append(f"shot {i}: panel missing: {img}")
             feats.append(None); ink_share.append(1.0); continue
-        # The frame is sampled at 80% of the shot, and a ramp move has reached 80% of its zoom there - not
-        # all of it. Building the reference at full zoom compares a 1.056x crop against a 1.07x one, which on
-        # a sparse panel (two small figures on flat paper) drops the match under any sane threshold. Keep both
-        # crops and let the better one speak: a wrong panel matches neither.
         _z = float(s.get("zoom", 0.08))
         ink_share.append(ink_box(panel_frame(img, 1.0 + _z))[1])
-        feats.append((img, _z))                    # the reference is rendered at each sample time
-    _mask = None
-    if a.ass and os.path.exists(a.ass):
-        try:
-            _mask = text_mask(a.ass, plan, dur)
-        except Exception:
-            _mask = None
-    _fps = int(plan.get("fps", 30))
-    t = 0.0
-    motion = []
-    def ref_at(panel, zoom, move, dur_s, when, t0, shot=None):
-        """The panel as the camera has it at `when`: cropped by the shot's own zoom at that frame, then
-        upscaled to the comparison grid. That is the same softness the renderer produced, so the comparison
-        is like for like and the camera's blur cannot read as a wrong panel."""
-        fps_ = float(_fps) or 30.0
-        frames_ = max(1, int(round(dur_s * fps_)))
-        n = int(round((when - t0) * fps_))
-        z = max(1.0, z_at(move, 1.0 + zoom, zoom, frames_, n))
-        # assemble.py's drift and whip entries scale the frame by 1.12 ON TOP of the zoompan crop (it needs the
-        # extra margin to rotate or slide inside). A reference that ignores it is 12% tighter than the panel and
-        # the gate scores a correct frame at 0.25 - which is what example-02's shot 9 was doing.
-        if move == "drift" or (shot is not None and shot.get("entry") == "whip"):
-            z *= 1.12
-        # The renderer's zoom is quantised to whole frames and the plan's `dur` is not, so the frame on screen
-        # can sit a few percent off the zoom the plan declares. Search a small window around it rather than
-        # pretending the declared number is exact; the ladder is symmetric, so it cannot favour a wrong panel.
-        return [edges(panel_frame(panel, z * k)) for k in (0.96, 0.98, 1.0, 1.02, 1.04)]
-
-    def score_at(i, when, ref, t0, dur_s, s):
-        """(own, [(other_j, ncc)]) for shot i's frame at `when`, glyphs masked out of both sides."""
-        ef = edges(grab(frames, when))
-        # The panel match is about the PICTURE. Mask the drawn glyphs out of both sides: on a panel whose top
-        # is bare paper a big hero line carries more edge energy than the art does, which dragged an honest
-        # frame to 0.14. Masking also stops the words from making a wrong panel look right.
-        cb = caption_box(_mask, when, _fps) if _mask is not None else None
-        mv = s.get("move", "in")
-        refs = ref_at(ref[0], ref[1], mv, dur_s, when, t0, s) if ref is not None else []
-        if cb is not None and refs:
-            x0, x1, y0, y1 = cb
-            Hh, Ww = ef.shape
-            ef = ef.copy()
-            ef[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
-            for r in refs:
-                r[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
-        own = max(ncc(ef, r) for r in refs) if refs else 0.0
-        others = []
-        # Every panel the directories offer, compared through THIS shot's move and zoom - a wrong panel is a
-        # wrong picture whatever its own shot was doing.
-        for pth in _pool:
-            if pth == s.get("image"):
-                continue
-            rj = max(ncc(ef, r) for r in ref_at(pth, float(s.get("zoom", 0.08)), mv, dur_s, when, t0, s))
-            others.append((pth, rj))
-        return own, others
-
-    for i, s in enumerate(shots):
-        img = s["image"]
-        if not os.path.exists(img):
-            fails.append(f"shot {i}: panel missing: {img}")
-            feats.append(None); ink_share.append(1.0); continue
-        # The frame is sampled at 80% of the shot, and a ramp move has reached 80% of its zoom there - not
-        # all of it. Building the reference at full zoom compares a 1.056x crop against a 1.07x one, which on
-        # a sparse panel (two small figures on flat paper) drops the match under any sane threshold. Keep both
-        # crops and let the better one speak: a wrong panel matches neither.
-        _z = float(s.get("zoom", 0.08))
-        ink_share.append(ink_box(panel_frame(img, 1.0 + _z))[1])
-        feats.append((img, _z))                    # the reference is rendered at each sample time
+        feats.append((img, _z))
     _mask = None
     if a.ass and os.path.exists(a.ass):
         try:
@@ -356,43 +318,126 @@ def main():
         _fb.append((_acc, _acc + _n))
         _acc += _n
 
+    # Reference cache. A reference is one panel cropped at a zoom and upscaled to the comparison grid - the
+    # same work for every shot that asks for the same (panel, zoom). Every shot compares against every panel
+    # in the pool, so without a cache the same 14 crops are rebuilt once per shot per sample. Keyed on the
+    # zoom rounded to 0.01: the ladder already absorbs the sub-percent gap between the plan's declared zoom
+    # and the renderer's frame-quantised one, so a hundredth is finer than the evidence.
+    _refcache, _refhits = {}, [0, 0]
+
+    def ref_at(panel, zoom, move, dur_s, when, t0, shot=None):
+        """The panel as the camera has it at `when`: cropped by the shot's own zoom at that frame, then
+        upscaled to the comparison grid. That is the same softness the renderer produced, so the comparison
+        is like for like and the camera's blur cannot read as a wrong panel."""
+        fps_ = float(_fps) or 30.0
+        frames_ = max(1, int(round(dur_s * fps_)))
+        n = int(round((when - t0) * fps_))
+        z = max(1.0, z_at(move, 1.0 + zoom, zoom, frames_, n))
+        # assemble.py's drift and whip entries scale the frame by 1.12 ON TOP of the zoompan crop (it needs the
+        # extra margin to rotate or slide inside). A reference that ignores it is 12% tighter than the panel and
+        # the gate scores a correct frame at 0.25 - which is what example-02's shot 9 was doing.
+        if move == "drift" or (shot is not None and shot.get("entry") == "whip"):
+            z *= 1.12
+        key = (panel, round(z, 2))
+        got = _refcache.get(key)
+        if got is None:
+            # The renderer's zoom is quantised to whole frames and the plan's `dur` is not, so the frame on
+            # screen can sit a few percent off the zoom the plan declares. Search a small window around it
+            # rather than pretending the declared number is exact; the ladder is symmetric, so it cannot
+            # favour a wrong panel.
+            got = [edges(panel_frame(panel, z * k)) for k in (0.96, 0.98, 1.0, 1.02, 1.04)]
+            _refcache[key] = got
+            _refhits[0] += 1
+        else:
+            _refhits[1] += 1
+        return got
+
+    def scores_at(when, s, dur_s, t0):
+        """{panel: ncc} for the frame at `when` against EVERY panel in the pool, through this shot's move.
+
+        One frame, every panel: the same numbers a substitution would be judged on, so the sweep mode below
+        and the ordinary verdict cannot disagree about what a panel scored.
+        """
+        ef = edges(grab(frames, when))
+        # The panel match is about the PICTURE. Mask the drawn glyphs out of both sides: on a panel whose top
+        # is bare paper a big hero line carries more edge energy than the art does, which dragged an honest
+        # frame to 0.14. Masking also stops the words from making a wrong panel look right.
+        cb = caption_box(_mask, when, _fps) if _mask is not None else None
+        mv = s.get("move", "in")
+        if cb is not None:
+            x0, x1, y0, y1 = cb
+            Hh, Ww = ef.shape
+            ef = ef.copy()
+            ef[int(y0*Hh):int(y1*Hh), int(x0*Ww):int(x1*Ww)] = 0.0
+        out = {}
+        for pth in _pool:
+            refs = ref_at(pth, float(s.get("zoom", 0.08)), mv, dur_s, when, t0, s)
+            if cb is not None:
+                # copy before masking: the cached reference is shared with every shot and sample that asks
+                # for the same (panel, zoom), and zeroing it in place would corrupt the cache
+                refs = [r.copy() for r in refs]
+                x0, x1, y0, y1 = cb
+                Hh, Ww = ef.shape
+                for r in refs:
+                    r[int(y0*Hh):int(y1*Hh), int(x0*Ww):int(x1*Ww)] = 0.0
+            out[pth] = max(ncc(ef, r) for r in refs)
+        return out
+
+    def verdict(own, best):
+        return verdict_of(own, best, a.min_match, a.margin, a.unreadable)
+
+    def sharpness(at):
+        """How much fine detail the rendered frame carries. A frame inside an entry smear, a whip or a
+        cut-blend has little, and a reference built for it matches nothing well - the sample is
+        uninformative whatever panel is asked."""
+        g = grab(frames, at).mean(axis=2)
+        gx = np.abs(g[:, 2:] - g[:, :-2]); gy = np.abs(g[2:, :] - g[:-2, :])
+        return float(gx.mean() + gy.mean())
+
+    chosen = {}       # shot -> {panel: ncc} at the sample that decided; the sweep reads these
     for i, s in enumerate(shots):
-        # Two samples, and the better one decides. 80% of the shot is past a ramp move's zoom, but on a sparse
-        # panel the grade and the grain have had the whole shot to drift, and the caption has had time to
-        # cover what little ink there is - at the shot's start the frame is closest to the panel it came from.
-        # Measured on example-02 shot 9: 0.396 against its own panel at the start, 0.136 at 80%, while its
-        # near-duplicate neighbour scores 0.231 at the start. One sample cannot see that; two can.
+        img = s["image"]
+        if not os.path.exists(img):
+            continue
         dur_s = float(s["dur"])
         n_frames = _fb[i][1] - _fb[i][0]
-        # Frame-aligned samples: the 80% frame of the shot's own frame span, plus the first frame for a sparse
-        # panel. Taking them from the frame boundary rather than from plan time is what stops a short shot's
-        # sample landing a frame inside its neighbour.
-        _ns = (0, max(0, int(n_frames * 0.8))) if ink_share[i] < 0.12 else (max(0, int(n_frames * 0.8)),)
-        samples = tuple((_fb[i][0] + n) / float(_fps) for n in _ns)
+        # Where to sample. The frame has to be READABLE before the comparison means anything: an entry smear
+        # or a whip's first frames are motion blur, and on those a true panel scores below a wrong one. So
+        # pick the sharpest frame of the shot's own span first (measured on the render, no reference built),
+        # then keep 80% of the shot as the second sample: it is past a ramp move's zoom and it is where the
+        # caption has had time to sit. A sparse panel (little ink) also gets the first frame.
+        _cands = sorted({min(n_frames - 1, int(n_frames * f)) for f in (0.0, 0.2, 0.4, 0.6, 0.8, 0.95)})
+        _sharp = {n: sharpness((_fb[i][0] + n) / float(_fps)) for n in _cands}
+        _best_sharp = max(_sharp, key=lambda n: _sharp[n])
+        _ns = {_best_sharp, min(n_frames - 1, int(n_frames * 0.8))}
+        if ink_share[i] < 0.12:
+            _ns.add(0)
+        samples = sorted((_fb[i][0] + n) / float(_fps) for n in _ns)
         cands = []
         for when in samples:
-            own_s, others_s = score_at(i, when, feats[i], t, dur_s, s)
-            cands.append((own_s, when, others_s))
-        # The sample that decides is the one where the evidence is most decisive, not the one with the
-        # highest own score: on a fixture whose panels are near-identical the start sample lifts the wrong
-        # panel as much as the right one, and on a sparse panel it lifts the right one clear.
-        # Ties break toward the higher own score, so two samples that are equally decisive resolve to the
-        # sharper one rather than to whichever came first.
-        own, mid, others = max(cands, key=lambda c: (c[0] - max([o[1] for o in c[2]] or [-1.0]), c[0]))
+            sc = scores_at(when, s, dur_s, t)
+            # The sample that decides is the one where the frame is most legible AS SOME PANEL - the highest
+            # match anywhere in the pool - and NOT the one where the declared panel happens to do best.
+            # Choosing on the declared panel let a wrong declaration steer the gate to a frame where nothing
+            # matched: example-05 shot 18 declared p5_apart scored 0.35 against 0.33 for its own panel, while
+            # the same shot's honest frame scores 0.98. The sample has to be chosen by the picture, not by the
+            # claim under test, or the test can pick its own evidence.
+            cands.append((max(sc.values()), sharpness(when), when, sc))
+        _, _, mid, sc = max(cands, key=lambda c: (c[0], c[1]))
+        own = sc.get(img, 0.0)
+        chosen[i] = sc
+        others = [(k, v) for k, v in sc.items() if k != img]
         best_j, best = max(others, key=lambda x: x[1]) if others else ("", -1.0)
-        # Panels of the same two characters legitimately score alike, so the test is asymmetric:
-        # the frame must match its own panel well enough, and no other panel may beat that by a
-        # margin. Requiring the own panel to win by a margin would reject honest reels.
-        ok = own >= a.min_match and best <= own + a.margin
+        state, why = verdict(own, best)
+        ok = state == "ok"
         rows.append(dict(shot=i, t=round(mid,2), match=round(own,3), best_other=round(best,3),
-                         best_other_shot=best_j, ok=ok))
+                         best_other_shot=best_j, ok=ok, state=state))
         if not ok:
-            if own < a.min_match:
-                fails.append(f"shot {i} at {mid:.2f}s does not show its panel (match {own:.2f} < "
-                             f"{a.min_match}): a blank or unrelated frame")
+            if state == "wrong":
+                fails.append(f"shot {i} at {mid:.2f}s matches panel {os.path.basename(best_j)} ({best:.2f}) "
+                             f"better than its own ({own:.2f}) - the wrong or a repeated panel")
             else:
-                fails.append(f"shot {i} at {mid:.2f}s matches panel {best_j} ({best:.2f}) better than "
-                             f"its own ({own:.2f}) - the wrong or a repeated panel")
+                fails.append(f"shot {i} at {mid:.2f}s: {why}")
         # motion: diagnostic only, grain and quiet animation are not separable here
         try:
             m1 = np.abs(grab(frames, t + 0.1) - grab(frames, t + max(0.12, float(s["dur"]) - 0.1))).mean()
@@ -400,9 +445,41 @@ def main():
         except Exception:
             motion.append(None)
         t += float(s["dur"])
+    if a.sweep:
+        # Every shot against every other panel in the pool, one substitution at a time, judged by the same
+        # verdict the reel is judged by. The count is printed because a sweep that covers a subset and says
+        # "all failed" is worse than no sweep: it is a claim about coverage that was never run.
+        tot = 0
+        passed = []
+        by_state = {}
+        for i, s in enumerate(shots):
+            sc = chosen.get(i)
+            if not sc:
+                continue
+            for pth in _pool:
+                if pth == s.get("image"):
+                    continue
+                tot += 1
+                own = sc[pth]
+                rj, rv = max(((q, v) for q, v in sc.items() if q != pth), key=lambda x: x[1])
+                st, why = verdict(own, rv)
+                by_state[st] = by_state.get(st, 0) + 1
+                if st == "ok":
+                    passed.append((i, pth, own, rj, rv))
+        print(f"substitutions run: {tot} = {len(chosen)} shots x {len(_pool)-1} other panels in the pool "
+              f"({len(_pool)} panels)")
+        print(f"  caught as wrong panel: {by_state.get('wrong', 0)}")
+        print(f"  caught as blank/unrelated: {by_state.get('blank', 0)}")
+        print(f"  refused as unreadable: {by_state.get('unreadable', 0)}")
+        print(f"  PASSED (the gate did not catch them): {len(passed)}")
+        for i, pth, own, rj, rv in passed:
+            print(f"    shot {i} declared {os.path.basename(pth)}: own {own:.3f}, best rival "
+                  f"{os.path.basename(rj)} {rv:.3f}")
+        sys.exit(0 if not passed else 1)
     good = sum(1 for r in rows if r["ok"])
     notes.append(f"panel match: {good} of {len(rows)} shots show their own panel "
                  f"(min {min((r['match'] for r in rows if r.get('match') is not None), default=0):.2f})")
+    notes.append(f"references: {_refhits[0]} built, {_refhits[1]} reused from the run cache")
     if motion:
         mv = [x for x in motion if x is not None]
         notes.append(f"frame change per shot (diagnostic, not gated - grain reads as motion and a "
