@@ -209,6 +209,17 @@ def main():
             continue
         ink_new, panel = cand[0]
         own_ink = ink_on(s["image"], box)
+        # The caption runs ACROSS the cut, so the box has to be clean on BOTH panels: the one it keeps and the
+        # one it arrives on. Only the arriving panel used to be checked, so a split was taken with the caption
+        # sitting on ink on the panel that keeps it - on the frame-grid plan that put "Kehna hai" on p8_wall at
+        # ink 0.99 and check_zones refused the reel.
+        if own_ink > a.bar:
+            refused.append(dict(line=k, text=text, cut=round(cut, 2), best=os.path.basename(panel),
+                                ink=round(own_ink, 3),
+                                why=f"the caption's box sits on ink on the panel it keeps "
+                                    f"({os.path.basename(s['image'])} {own_ink:.2f} > {a.bar})"))
+            out.append(dict(s))
+            continue
         # The split lands on a frame boundary and the two halves carry exactly the frames the original shot had.
         # Two independent snaps (round(cut-a0,3), round(a1-cut,3)) each round on their own and no longer sum to
         # the shot they replaced: the documented path lost another 33 ms that way on top of the quantise loss.
