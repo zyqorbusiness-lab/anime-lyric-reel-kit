@@ -195,7 +195,12 @@ def verdict_of(own, best, min_match, margin, unreadable):
     ok          the frame is its panel and no other panel comes within the margin
     """
     if own < min_match:
-        return "blank", (f"does not show its panel (match {own:.2f} < {min_match}): a blank or "
+        # Name the rival even here: a frame that is a clean picture of the WRONG panel scores low against its
+        # own and used to be reported as "blank", which is a different and less useful claim than "this is
+        # panel X". The reader has to be able to tell a blank frame from a wrong one.
+        rival = (f"; the best match in the pool is another panel at {best:.2f}" if best >= min_match else
+                 " and nothing in the pool matches it")
+        return "blank", (f"does not show its panel (match {own:.2f} < {min_match}){rival}: a blank or "
                          f"unrelated frame")
     if best > own + margin:
         return "wrong", f"matches another panel better ({best:.2f} against its own {own:.2f})"
@@ -312,11 +317,17 @@ def main():
     # Frame boundaries, the way assemble.py computes them: a shot's first frame is where the previous shot's
     # frames end. Plan time and frame time drift by a frame over a short reel (0.013 s here), and a sample taken
     # on plan time can land one frame inside the neighbouring shot.
-    _fb, _acc = [], 0
+    # assemble.py's own boundary arithmetic, not a lookalike: shot i owns the frames between
+    # round(start_i * fps) and round(start_{i+1} * fps), computed from the CUMULATIVE start time. Adding
+    # round(dur*fps) per shot instead drifts against it - on the 13-shot fixture the two models part company at
+    # shot 9 and are one frame apart by shot 12, and that one frame is the last frame of the PREVIOUS shot. The
+    # gate sampled it, found the previous panel at 0.997 and scored the shot as "blank" when the render was
+    # perfectly correct. A boundary that is one frame early is not a small error: it is the wrong picture.
+    _fb, _cum = [], 0.0
     for _s in shots:
-        _n = max(1, int(round(float(_s["dur"]) * float(_fps))))
-        _fb.append((_acc, _acc + _n))
-        _acc += _n
+        _d = float(_s["dur"])
+        _fb.append((int(round(_cum * float(_fps))), int(round((_cum + _d) * float(_fps)))))
+        _cum += _d
 
     # Reference cache. A reference is one panel cropped at a zoom and upscaled to the comparison grid - the
     # same work for every shot that asks for the same (panel, zoom). Every shot compares against every panel
@@ -406,7 +417,7 @@ def main():
         # pick the sharpest frame of the shot's own span first (measured on the render, no reference built),
         # then keep 80% of the shot as the second sample: it is past a ramp move's zoom and it is where the
         # caption has had time to sit. A sparse panel (little ink) also gets the first frame.
-        _cands = sorted({min(n_frames - 1, int(n_frames * f)) for f in (0.0, 0.2, 0.4, 0.6, 0.8, 0.95)})
+        _cands = sorted({min(n_frames - 1, max(0, int(n_frames * f))) for f in (0.0, 0.2, 0.4, 0.6, 0.8, 0.95)})
         _sharp = {n: sharpness((_fb[i][0] + n) / float(_fps)) for n in _cands}
         _best_sharp = max(_sharp, key=lambda n: _sharp[n])
         _ns = {_best_sharp, min(n_frames - 1, int(n_frames * 0.8))}

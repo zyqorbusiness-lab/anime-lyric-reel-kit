@@ -345,3 +345,35 @@ number. The failure was not the bar - it was where the frame was sampled.
 `test_two_adjacent_shots_with_the_same_panel_fail_unless_the_plan_says_so` twice each. The second definition
 silently replaced the first, so two tests were never run and the suite count was two higher than the tests it
 actually executed. Both pairs are now one test each, keeping the stronger assertions.
+
+## The gate's frame boundaries were one frame behind assemble's, and that scored a correct shot as blank
+`picture_gate` built each shot's frame span by adding `round(dur * fps)` per shot. `assemble.py` builds it from
+the CUMULATIVE start time - `round(start_i * fps)` to `round(start_{i+1} * fps)` - and the two models part
+company as soon as the per-shot rounding errors accumulate. On the 13-shot fixture they first disagree at shot 9
+and are one frame apart from shot 12 on: the gate thought shot 12 started at frame 489, the render started it
+at 490.
+
+One frame was enough. Frame 489 is the LAST frame of shot 11, so the sample the gate took for shot 12 was a
+clean picture of p12_eye (0.997 against p12_eye, 0.02 against the declared p2_glasses) and the gate reported
+"shot 12 does not show its panel: a blank or unrelated frame" on a render that was completely correct. With the
+sample chosen by "the highest match anywhere in the pool", the gate actively preferred that frame, because a
+frame of the neighbouring shot matches its own panel better than any frame inside the shot matches anything.
+
+Both halves are fixed: the gate now uses assemble's cumulative boundary arithmetic, verbatim, and the sample
+candidates are clamped inside the shot's own span. The same fixture now reports 13 of 13, min 0.99.
+
+The lesson is in the boundary comment and worth repeating here: a boundary one frame early is not a small
+error, it is the wrong picture, and a sampling rule that picks the most legible frame in a set is only safe if
+every frame in that set is inside the shot.
+
+## Honest scores before and after the sampling change, because a sampling change can buy its wins from the wrong side
+| measurement | decisive-sample (before) | sharpest-of-six + pool-max (after) | after the boundary fix |
+| --- | --- | --- | --- |
+| documented path, own-panel min | 0.98 | 0.99 | 0.99 |
+| sync control (example-02), own-panel min | 0.49 | 0.49 | 0.54 |
+| 13-shot fixture, own-panel min | not reached (the chain stopped at check_zones) | 0.02 | 0.99 |
+| cross product, substitutions that passed | 0 of 383 (subset sweep was 0 of 33) | 0 of 383 | 0 of 383 |
+| caught as "wrong panel" / "blank" | 34 / 239 | 32 / 241 | 32 / 241 |
+
+Honest scores went up or stayed level and the wrong-panel separation did not move: the sampling change did not
+buy its detections from the honest side.
