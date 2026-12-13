@@ -16,14 +16,14 @@
  "shots": [
   {
    "image": "examples/example-03/p1_twoshot.jpg",
-   "dur": 1.29,
+   "dur": 1.3,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "mr"
   },
   {
    "image": "examples/example-03/p2_eyes.jpg",
-   "dur": 2.21,
+   "dur": 2.2,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "tc"
@@ -37,7 +37,7 @@
   },
   {
    "image": "examples/example-03/p4_walkaway.jpg",
-   "dur": 1.59,
+   "dur": 1.6,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "tl"
@@ -51,14 +51,14 @@
   },
   {
    "image": "examples/example-03/p6_car.jpg",
-   "dur": 2.36,
+   "dur": 2.366666667,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "mr"
   },
   {
    "image": "examples/example-03/p7_crowd.jpg",
-   "dur": 1.31,
+   "dur": 1.3,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "bl"

@@ -215,3 +215,21 @@ def test_the_sweep_runs_every_shot_against_every_other_panel_and_says_how_many(t
     assert total == nshots * nother, p.stdout
     assert "PASSED (the gate did not catch them): 0" in p.stdout, p.stdout
     assert p.returncode == 0, p.stdout
+
+
+def test_quantise_preserves_the_total_and_is_idempotent():
+    """Rounding each shot on its own lost 70 ms on the documented path (11 fractional shots), the lyrics then
+    ran past the end of the track and qc reported entry gaps of -1720 ms. Largest-remainder rounding has to
+    keep the frame total exactly and change nothing the second time."""
+    pg = load_tool("picture_gate.py")
+    import plan_guard
+    shots = [dict(dur=d) for d in (1.29, 1.42, 0.80, 1.34, 0.80, 1.35, 1.11, 1.58, 1.61, 1.61, 1.35)]
+    plan = dict(fps=30, shots=[dict(x) for x in shots])
+    before = round(sum(s["dur"] for s in plan["shots"]) * 30)
+    plan_guard.quantise(plan)
+    after = sum(int(round(s["dur"] * 30)) for s in plan["shots"])
+    assert after == before, (before, after)
+    assert plan_guard.fractional_shots(plan) == []
+    once = [s["dur"] for s in plan["shots"]]
+    plan_guard.quantise(plan)
+    assert [s["dur"] for s in plan["shots"]] == once, "quantise is not idempotent"

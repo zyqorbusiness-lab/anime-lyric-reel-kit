@@ -11,28 +11,28 @@
  "shots": [
   {
    "image": "examples/example-02/p1_twoshot_left.jpg",
-   "dur": 1.42,
+   "dur": 1.433333333,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "mr"
   },
   {
    "image": "examples/example-02/p2_faces_low.jpg",
-   "dur": 1.42,
+   "dur": 1.433333333,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "tc"
   },
   {
    "image": "examples/example-02/p3_hands.jpg",
-   "dur": 1.42,
+   "dur": 1.433333333,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "tr"
   },
   {
    "image": "examples/example-02/p4_running_right.jpg",
-   "dur": 1.42,
+   "dur": 1.433333333,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "ml",
@@ -41,21 +41,21 @@
   },
   {
    "image": "examples/example-02/p5_crowd.jpg",
-   "dur": 1.42,
+   "dur": 1.433333333,
    "move": "out",
    "zoom": 0.07,
    "text_zone": "tc"
   },
   {
    "image": "examples/example-02/p6_car.jpg",
-   "dur": 1.42,
+   "dur": 1.433333333,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "ml"
   },
   {
    "image": "examples/example-02/p7_falling.jpg",
-   "dur": 1.42,
+   "dur": 1.433333333,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "tl",
@@ -64,21 +64,21 @@
   },
   {
    "image": "examples/example-02/p8_eye_left.jpg",
-   "dur": 1.42,
+   "dur": 1.4,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "mr"
   },
   {
    "image": "examples/example-02/p9_hand_in.jpg",
-   "dur": 1.42,
+   "dur": 1.4,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "tc"
   },
   {
    "image": "examples/example-02/p10_wide.jpg",
-   "dur": 1.42,
+   "dur": 1.4,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "tl",
@@ -87,7 +87,7 @@
   },
   {
    "image": "examples/example-02/p11_walk_away.jpg",
-   "dur": 1.42,
+   "dur": 1.4,
    "move": "out",
    "zoom": 0.07,
    "text_zone": "ml"
