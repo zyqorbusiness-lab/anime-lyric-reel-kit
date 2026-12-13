@@ -442,11 +442,17 @@ at 530, which the render gate reports as "the paper above the band is not clean 
 The patch now has to be clean as well as flat: `edge_frac <= 0.002`, or the shelves fall back to the panel's own
 paper colour. Do not loosen 0.002 to make a panel pass - a flat shelf is a tonal step the eye can read, a shelf
 with someone's hair tiled into it is a defect that only the render gate sees, and it cost a full cycle to trace
-because the stage measurement is the only place it is visible.
+because the stage measurement is the only place it is visible. And do not exempt the panel from the gate
+either: p4_eyes is full-bleed in the vertical reel now, which is the right composition for a close-up, but that
+must not become the way a panel avoids being checked - see below.
 
 ## The vertical text check measures ink in the box, not glyphs
 `check_vertical`'s post-render text test crops the line's box and asks whether there are ink edges inside it
 (0.02 of pixels). It does not compare against the ASS mask, so a box that overlaps the art band could pass with
 no words in it at all - the band's own lines are ink. It is sound today because every box the vertical plan
 places sits on paper, and the shelves are measured clean separately. Do not put a caption box next to the band,
-or on a native full-bleed shot, without replacing this with a glyph check like picture_gate's.
+or on a native full-bleed shot, without replacing this with a glyph check like picture_gate's. On a native shot
+there is no ink-in-box check at all in the first version of this - the gate skipped the shot before any test ran,
+so the risk there was not ink passing for glyphs, it was that nothing was measured. A native shot is now held to
+the text-in-box test on the panel's own ground (the whole frame is the panel), and the render table prints
+"full-bleed (no band) text <ink>" for it so the difference is visible rather than absent.

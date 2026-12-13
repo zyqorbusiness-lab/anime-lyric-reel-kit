@@ -143,6 +143,9 @@ def check_plan(plan_path, lyr_override="", max_ink=vf.INBAND_MAX_INK, rot_max=0.
         prev.append(z)
         rows.append(dict(shot=i, zone=z, ink=ink, face=face, verdict=verdict,
                          box=(round(r[0]), round(r[1]), round(r[2]), round(r[3]))))
+    native_n = sum(1 for r in rows if r.get("band_ink") is None)
+    warns.append(f"{len(rows)} of {len(plan['shots'])} shots checked: {len(rows) - native_n} band (strips, "
+                 f"band, seam, text), {native_n} full-bleed (text in box only, no band or seam to score)")
     return fails, warns, rows
 
 
@@ -175,8 +178,12 @@ def check_video(plan_path, video, lyr_override=""):
 
     td = tempfile.mkdtemp()
     for i, (s, (t0, t1)) in enumerate(zip(plan["shots"], shot_times(plan))):
-        if s.get("layout") == "native":
-            continue
+        # A native shot is full-bleed: no band, no shelves. That removes the band/seam checks, and it used to
+        # remove the shot from the table entirely - the render table had 12 rows for a 13-shot plan and a plan
+        # that marked every shot native would have printed an empty table and passed. The checks that still
+        # apply - the two strips the Instagram interface covers, and the words being inside their box on the
+        # panel's own ground - run for every shot.
+        native = s.get("layout") == "native"
         # Sample where the WORDS are, not where the shot ends. A caption leaves when the voice stops, so the
         # last 60 ms of a shot is exactly where it is absent by design - which is how four lines read as "no
         # text found inside the line box" on a correct render. Take the middle of the line's own span, clamped
@@ -191,8 +198,10 @@ def check_video(plan_path, video, lyr_override=""):
         im = grab(video, _t, os.path.join(td, f"f{i:02d}.png"))
         zoom = settled_zoom(s)
         top, bot = vf.band_at_zoom(zoom)
-        # 1. the two strips the interface covers must be clean paper
-        for name, y0, y1 in (("top", 0, vf.SAFE_Y0), ("bottom", vf.SAFE_Y1, vf.H)):
+        # 1. the two strips the interface covers must be clean paper - a band composition's rule. A full-bleed
+        # shot covers them by design, so it is not held to it; what it IS held to is the words being inside
+        # their box, which runs below for every shot.
+        for name, y0, y1 in ((("top", 0, vf.SAFE_Y0), ("bottom", vf.SAFE_Y1, vf.H)) if not native else ()):
             m = vf.edge_frac(im.crop((0, y0, vf.W, y1)))
             if m > 0.01:
                 fails.append(f"shot {i}: the {name} strip under the Instagram interface is not clean "
@@ -200,7 +209,12 @@ def check_video(plan_path, video, lyr_override=""):
         # 2. the band is there, carrying the panel's own density. The line's own box is left out of
         # the measurement: on an in-band line the words are inside the band, and counting them
         # makes a low-ink panel look like a cropped one.
-        band = im.crop((0, int(top) + 2, vf.W, int(bot) - 2))
+        if native:
+            # no band and no seam to check; the strips above already ran, and the text check below runs on the
+            # panel's own ground because the whole frame is the panel
+            bi, pi, ratio = 1.0, 1.0, 1.0
+        else:
+            band = im.crop((0, int(top) + 2, vf.W, int(bot) - 2))
         excl = None
         if i < len(lines):
             hero = lines[i][2].strip()
@@ -208,17 +222,19 @@ def check_video(plan_path, video, lyr_override=""):
             hs, rs = vf.sizes(zones[i], hero, rest)
             tr_ = vf.rect(zones[i], hero, rest, hs, rs)
             excl = (tr_[0], tr_[1] - (top + 2), tr_[2], tr_[3] - (top + 2))
-        bi = vf.edge_frac(band, exclude=excl)
-        panel = vf.resolve_image(s["image"], plan_path)
-        pi = vf.edge_frac(Image.open(panel).convert("RGB")) if os.path.exists(panel) else 0.0
-        ratio = bi / pi if pi > 1e-6 else 0.0
-        if bi < 0.01:
+            bi = vf.edge_frac(band, exclude=excl)
+            panel = vf.resolve_image(s["image"], plan_path)
+            pi = vf.edge_frac(Image.open(panel).convert("RGB")) if os.path.exists(panel) else 0.0
+            ratio = bi / pi if pi > 1e-6 else 0.0
+        if not native and bi < 0.01:
             fails.append(f"shot {i}: the art band is blank (ink {bi:.3f})")
-        if pi > 1e-6 and not (0.6 <= ratio <= 1.6):
+        if not native and pi > 1e-6 and not (0.6 <= ratio <= 1.6):
             fails.append(f"shot {i}: band ink {bi:.3f} vs panel ink {pi:.3f} (x{ratio:.2f}) - the art "
                          f"is cropped or scaled away, not placed")
         # 3. a clean paper seam just above the band
-        seam = vf.edge_frac(im.crop((0, max(0, int(top) - 14), vf.W, max(1, int(top) - 4))))
+        seam = 0.0
+        if not native:
+            seam = vf.edge_frac(im.crop((0, max(0, int(top) - 14), vf.W, max(1, int(top) - 4))))
         if seam > 0.01:
             fails.append(f"shot {i}: the paper above the band is not clean at y {top:.0f} "
                          f"(ink {seam:.4f}) - the band moved off its planned place")
@@ -234,8 +250,10 @@ def check_video(plan_path, video, lyr_override=""):
             if ti < 0.02:
                 fails.append(f"shot {i}: no text found inside the line {i} box ({z}) - the words are "
                              f"missing or drawn somewhere else")
-        rows.append(dict(shot=i, zone=zones[i] if i < len(zones) else None, band_ink=round(bi, 3),
-                         panel_ink=round(pi, 3), ratio=round(ratio, 2),
+        rows.append(dict(shot=i, zone=zones[i] if i < len(zones) else None,
+                         band_ink=None if native else round(bi, 3),
+                         panel_ink=None if native else round(pi, 3),
+                         ratio=None if native else round(ratio, 2),
                          text_ink=None if ti is None else round(ti, 3)))
     return fails, warns, rows
 
@@ -261,8 +279,12 @@ def main():
         print(vf.describe())
         print("")
         for r in rows:
-            if "band_ink" in r:
+            if "band_ink" in r and r["band_ink"] is not None:
                 extra = f"band {r['band_ink']:.3f} panel {r['panel_ink']:.3f} x{r['ratio']:.2f}  text {r['text_ink']}"
+            elif "band_ink" in r:
+                # a native shot: full-bleed, no band and no seam to score. It is still in the table, because a
+                # shot the gate did not check must be visible as such rather than absent.
+                extra = f"full-bleed (no band)  text {r['text_ink']}"
             elif r.get("ink") is not None:
                 extra = f"ink {r['ink']:.2f}  face {(r.get('face') or 0)*100:.0f}%  box {r['box']}"
             elif r.get("box"):

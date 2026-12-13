@@ -30,7 +30,14 @@ def test_example_05_vertical_chain_renders_and_passes_both_gates(tmp_path, media
                  "--beatmap", str(tmp_path / "beatmap.json"), timeout=900)
     log = p.stdout + p.stderr
     assert p.returncode == 0, log[-3000:]
-    # the plan-side gate, then the render-side gate: both are the same tool, and both have to pass
+    # The plan-side gate, then the render-side gate: both are the same tool, and both have to pass. Assert them
+    # BY NAME - qc prints "GATE: PASS" too, so counting that line alone can be satisfied without the render gate
+    # ever having run.
+    import re
+    for header in ("vertical gate (plan)", "vertical gate (render)"):
+        m = re.search(re.escape(header) + r"[^\n]*\n(?:.*\n){0,40}?\s*GATE: (PASS|FAIL)", log)
+        assert m, f"{header} did not run: {log[-3000:]}"
+        assert m.group(1) == "PASS", f"{header} said {m.group(1)}: {log[-3000:]}"
     assert log.count("GATE: PASS") >= 2, log[-3000:]
     assert "FAILED at" not in log, log[-3000:]
     assert "DONE " + str(out) in log, log[-3000:]
