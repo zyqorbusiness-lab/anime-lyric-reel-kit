@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+import fixtures_media as F
 from kit import ass_events, load_tool, run_tool, write_lyrics, write_plan
 
 
@@ -130,3 +131,25 @@ def test_missing_lyrics_file_exits_nonzero(tmp_path):
     p = run_tool("captions_ass.py", _beatmap(tmp_path), tmp_path / "nope.txt",
                  "--out", tmp_path / "x.ass")
     assert p.returncode != 0
+
+
+def test_a_line_on_a_frame_boundary_takes_the_shot_that_starts_there(tmp_path):
+    """The frame grid moved a cut from 9.699999 to 9.70 while a lyric line stayed at 9.69. Comparing raw
+    floats put the line in the PREVIOUS shot and gave it that panel's zone - measured at 0.99 ink on p8_wall,
+    which is how the documented path came to fail check_zones. A time within one frame of a cut belongs to
+    the shot that starts there."""
+    import json
+    from kit import load_tool, write_plan
+    ca = load_tool("captions_ass.py")
+    panels = [F.make_panel(str(tmp_path / f"p{i}.png"), w=640, h=360, variant=i) for i in range(2)]
+    # 43 frames then 43 frames at 30 fps: the cut is at exactly 1.433333 s
+    plan = write_plan(tmp_path / "p.json",
+                      [dict(image=panels[0], dur=43 / 30.0, move="push", zoom=0.06, text_zone="top_left"),
+                       dict(image=panels[1], dur=43 / 30.0, move="push", zoom=0.06, text_zone="bottom_right")],
+                      w=640, h=360)
+    masks = ca.shot_masks(plan)
+    # 9.69 s against a cut at 9.70 s is the real case: 10 ms early, less than a frame, the same instant.
+    for t, want in ((43 / 30.0, "bottom_right"), (43 / 30.0 - 0.01, "bottom_right"),
+                    (43 / 30.0 - 0.1, "top_left")):
+        got = ca.mask_at(masks, t)[1]
+        assert got == want, f"t={t:.6f} took zone {got}, wanted {want}"

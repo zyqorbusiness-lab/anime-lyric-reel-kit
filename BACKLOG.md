@@ -382,3 +382,11 @@ every frame in that set is inside the shot.
 
 Honest scores went up or stayed level and the wrong-panel separation did not move: the sampling change did not
 buy its detections from the honest side.
+
+## Every number written before the frame grid is suspect
+Every number written before the frame grid was measured against a reel whose shot boundaries could sit a frame
+off the plan, and the ones quoted most often are the most likely to have been quoted from a stale run. Three
+went today: the sync control's "30 ms fixture artifact" (it was frame drift; the reel passes qc now), the copy of
+that claim in this file, and README's under-vocal line "22 shots, median 0.94 s, 41%" (the measured run is 21
+shots, 0.90 s, 48%). When a number from before 63dac00 is quoted again, re-measure it on frame-grid artifacts or
+say which timebase it came from.
