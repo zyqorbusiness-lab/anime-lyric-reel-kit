@@ -175,8 +175,23 @@ def main():
                 for k,sh in enumerate(plan["shots"]):
                     li=sh.get("line",-1)
                     if li is not None and li>=0: named.setdefault(li,[]).append(k)
+                # A reel legitimately opens mid-phrase: a hook cut with -ss starts part-way through a sung
+                # line, so that line's start is before reel time and its caption should already be running at
+                # frame 0. Clamp it to zero and say so, rather than calling a hook an authoring error. A line
+                # that ENDS before the reel starts is different - nothing of it is on screen - so that still
+                # fails, and so does a clamp whose caption never appears at frame 0.
+                clamped=[]
                 for i,r in enumerate(rows):
                     s0_,s1_=float(r[0]),float(r[1])
+                    if s1_ <= 0.0:
+                        fails.append(f"lyric line {i} ({s0_}-{s1_}s) ends before the reel starts - it is never "
+                                     f"on screen, so either the hook cut is wrong or the line does not belong")
+                        continue
+                    if s0_ < 0.0:
+                        clamped.append((i, s0_))
+                        notes.append(f"lyric line {i} starts {abs(s0_)*1000:.0f} ms before the reel and was "
+                                     f"clamped to 0s: the reel opens mid-word")
+                        s0_ = 0.0
                     if any(s0_>=a-0.001 and s1_<=b+0.001 for a,b in spans): continue
                     idx=named.get(i,[])
                     if idx and all(idx[j+1]==idx[j]+1 for j in range(len(idx)-1)) \
@@ -185,6 +200,25 @@ def main():
                     near=min(spans,key=lambda ab: abs(ab[0]-s0_)) if spans else (0.0,0.0)
                     fails.append(f"lyric line {i} ({s0_}-{s1_}s) does not sit inside the shot(s) drawn for it "
                                  f"(nearest {near[0]:.2f}-{near[1]:.2f}s) - its caption runs over a cut")
+                # The clamp is only honest if the words are actually on screen at frame 0.
+                if clamped and plan.get("ass") and os.path.exists(plan["ass"]):
+                    def _ts(t):
+                        hh,mm,ss=t.split(":")
+                        return int(hh)*3600+int(mm)*60+float(ss)
+                    covers0=False
+                    for _l in open(plan["ass"],encoding="utf-8",errors="ignore"):
+                        if not _l.startswith("Dialogue:"):
+                            continue
+                        _q=_l.split(",",9)
+                        if len(_p if False else _q)<10: continue
+                        try:
+                            if _ts(_q[1]) <= 0.001 and _ts(_q[2]) > 0.001:
+                                covers0=True; break
+                        except Exception:
+                            continue
+                    if not covers0:
+                        fails.append("the reel opens mid-word but no caption covers frame 0 - the first "
+                                     "line's words must already be on screen")
                 # C2: nothing may print past the end of the video
                 vid_end=dur
                 last=max(float(r[1]) for r in rows) if rows else 0
