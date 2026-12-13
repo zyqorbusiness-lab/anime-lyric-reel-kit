@@ -265,7 +265,13 @@ def check_video(plan_path, video, lyr_override=""):
             r = vf.rect(z, hero, rest, hs, rs)
             ti = vf.edge_frac(im.crop((int(r[0]), int(r[1]), int(r[2]), int(r[3]))))
             if mask is None:
-                fails.append(f"shot {i}: the ASS mask would not render, so the words cannot be checked")
+                # Say which it is: an empty track and a track that will not render are different problems, and
+                # "would not render" reads like a tool error when the real answer is "there are no words".
+                _no_dialogue = not any(ln.startswith("Dialogue:") for ln in
+                                       open(_ass, encoding="utf-8", errors="ignore")) if os.path.exists(_ass) else True
+                fails.append(f"shot {i}: the ASS track carries no dialogue, so there are no words to check"
+                             if _no_dialogue else
+                             f"shot {i}: the ASS mask would not render, so the words cannot be checked")
             else:
                 im_i = min(mask.shape[0] - 1, max(0, int(round(_t * fps_))))
                 # 0.5, not 0.75: the mask's lighter pixels are the PAPER-COLOURED halo the vertical captions
