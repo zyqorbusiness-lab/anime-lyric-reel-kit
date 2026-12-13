@@ -338,7 +338,10 @@ number. The failure was not the bar - it was where the frame was sampled.
 - Documented path at this head: 21 shots, median 0.90 s, 48% under 0.7 s, picture_gate 21 of 21 (min 0.99),
   qc, grade, audio and rhythm all PASS.
 - example-02: picture_gate green, 11 of 11, min 0.49 on shot 9's whip entry; qc still red on the 30 ms line,
-  which is the documented fixture artifact. It is not a gated result and is not called one.
+  which is the documented fixture artifact. It is not a gated result and is not called one. [SUPERSEDED: since the
+  frame grid, example-02 passes qc - entry 10..50 ms, exit -20..+20 ms. The 30 ms was frame drift, not the phrase
+  detector, and the fixture-artifact explanation was wrong. It now stops at grade instead, on the panels' own paper
+  spread of 36 dE76 and a 0.996 highlight on p8_eye_left.]
 
 ### Found while doing this
 `tests/test_picture_gate.py` defined `test_z_at_agrees_with_the_framing_assemble_actually_produced` and
