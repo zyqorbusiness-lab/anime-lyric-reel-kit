@@ -72,14 +72,16 @@ def main():
     if not rows:
         sys.exit("no lyric lines")
     dur = a.dur or 18.2
-    # Lay the lines on an even grid instead of reusing the file's own times. The phrase detector needs
-    # every phrase short enough that no internal syllable swell can be mistaken for a phrase break, and
-    # the tail short enough that the last phrase cannot be split - that is what makes the stand-in
-    # produce exactly one detected phrase per line, which is the whole point of it.
+    # The phrases go EXACTLY where the lyric file says. A stand-in is a control: if its onsets are on the
+    # declared times, then a caption that lands late is a real defect and nothing else. Laying the lines on an
+    # even grid instead (which this did) leaves the tone a few hundred ms off the words it is standing in for,
+    # and then every sync measurement against it is measuring the stand-in.
     gap = a.gap
-    plen = (dur - a.lead_in - a.tail - (len(rows) - 1) * gap) / len(rows)
-    if plen < 0.95:
-        sys.exit(f"{dur}s is too short for {len(rows)} lines with a {gap}s gap (phrase {plen:.2f}s)")
+    if any(e - s < 0.5 for s, e, *_ in rows):
+        sys.exit("a declared line is shorter than 0.5s: the phrase detector cannot see it, so this track "
+                 "would not be a control for that line")
+    if max(e for _s, e, *_ in rows) > dur:
+        sys.exit(f"the lyrics run to {max(e for _s, e, *_ in rows):.2f}s but --dur is {dur}s")
     n = int(round(dur * a.sr))
     t = np.arange(n) / a.sr
     out = np.zeros(n, dtype=np.float64)
@@ -88,8 +90,7 @@ def main():
     out += 0.0015 * rng.standard_normal(n)
     spans = []
     for i, (_s, _e, hero, rest) in enumerate(rows):
-        s0 = a.lead_in + i * (plen + gap)
-        e0 = s0 + plen
+        s0, e0 = float(_s), float(_e)
         spans.append((s0, e0))
         i0, i1 = int(s0 * a.sr), int(e0 * a.sr)
         f0 = 196.0 * (1.0 + 0.06 * np.sin(2 * np.pi * 0.21 * i))
@@ -118,7 +119,7 @@ def main():
         w.setsampwidth(2)
         w.setframerate(a.sr)
         w.writeframes(pcm.tobytes())
-    print(json.dumps(dict(out=a.out, dur=round(dur, 3), phrases=len(rows), phrase_len=round(plen, 3),
+    print(json.dumps(dict(out=a.out, dur=round(dur, 3), phrases=len(rows), phrase_len=round(sum(e - s0 for s0, e, *_ in rows) / len(rows), 3),
                           peak=round(peak, 3), note="STAND-IN tone, not a song - gates only")))
 
 

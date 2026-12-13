@@ -158,3 +158,22 @@ The margin between the right panel and its near-duplicate is 0.04 with the bar a
 knowing: the gate catches this pair, but not by much. Choosing the most decisive sample rather than the
 highest score is what keeps the synthetic fixture honest, whose panels are near-identical by construction and
 whose start sample lifts a neighbour as much as its own panel.
+
+## The exact-onset stand-in fixed the sync control and changed the rhythm fixture
+`tools/standin_hook.py` now places each phrase exactly on the lyric file's declared span instead of on an even
+grid. That was the right control: with the tone on the words, a caption that lands late is a defect and
+nothing else. Two consequences, both measured on the same day:
+
+- example-02: picture_gate PASS, qc's lyric gate fails on ONE line at the exact edge of the documented exit
+  tolerance - "line 5 disappears 30 ms BEFORE the voice stops (text out 8.44 s, voice ends 8.47 s)". Entry
+  gaps 0-50 ms, exit gaps -30..+10 ms over 11 lines and 11 phrases, hash ok. The 30 ms is the phrase detector's
+  estimate of where the stand-in's tone ends, not the reel leaving early: the caption leaves on the declared
+  end.
+- example-05, the documented path: rhythm_gate now FAILS. 16 shots, median 1.23 s, 25% of shots under 0.7 s
+  against a 30% floor (it was 22 shots and passed). The even grid gave beatmap.py a different beat grid, and
+  cut_under_vocal split fewer lines under the vocal.
+
+So the stand-in is doing two jobs - sync control and rhythm fixture - and they pull apart. The open question is
+whether the documented path should get its fast cuts from a stand-in built for rhythm (accented gaps, as
+`--accent` already supports) while the sync control keeps the exact onsets. Not decided here, and rhythm_gate
+was not touched.
