@@ -6,7 +6,7 @@
   "phrases": 13
  },
  "pipeline": {
-  "duration": 15.9,
+  "duration": 15.73,
   "entry_max_ms": 0,
   "entry_min_ms": 0,
   "exit_max_ms": 60,
@@ -19,7 +19,7 @@
   "median": 1.31,
   "phrases": 12,
   "rc": 3,
-  "shots": 13,
+  "shots": 12,
   "tp": -7.2,
   "width": 640,
   "zones_busy": null
