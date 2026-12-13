@@ -49,7 +49,10 @@ def main():
     for i, s in enumerate(plan["shots"]):
         n = {k: v for k, v in s.items() if k not in ("text_zone", "layout")}
         n["text_zone"] = vf.map_landscape_zone(s.get("text_zone", "")) or zones[i]
-        n["layout"] = "native" if a.native else "band"
+        # A shot the source plan marks native keeps it: a full-bleed close-up has no shelves, which is how a
+        # panel with no clean paper patch avoids the flat-shelf fallback (p4_eyes: its flattest 240 px patch
+        # still carries 0.0054 of ink, so its tiled shelves read smoother than its neighbours').
+        n["layout"] = "native" if (a.native or s.get("layout") == "native") else "band"
         n["line"] = s.get("line", i)
         shots.append(n)
     # the variety rules run again on the mapped zones: snapping every panel onto a shelf can put

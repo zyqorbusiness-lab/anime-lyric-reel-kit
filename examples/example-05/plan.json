@@ -82,7 +82,8 @@
    ],
    "line": 3,
    "part": 1,
-   "of": 1
+   "of": 1,
+   "layout": "native"
   },
   {
    "image": "examples/example-05/p5_apart.jpg",
