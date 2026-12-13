@@ -198,7 +198,9 @@ def main():
             for f in fails:
                 print(" -", f)
         else:
-            print("RHYTHM GATE: PASS - style bands reported as diagnostics, hard defects only")
+            print("RHYTHM GATE: PASS - the shot median, the fast-hit share, the longest and the shortest shot "
+                  "and any flash frame were gated; the smear share, hold, gap and text-up bands were reported "
+                  "as diagnostics and were not")
     sys.exit(1 if fails else 0)
 
 
