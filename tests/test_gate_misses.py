@@ -91,8 +91,12 @@ def test_the_gate_refuses_a_reel_whose_declared_ass_is_missing(media, tmp_path):
     badpath = str(tmp_path / "declared_missing.json")
     json.dump(bad, open(badpath, "w"), indent=1)
     r = run_tool("picture_gate.py", out, "--plan", badpath, "--ass", "")
-    assert r.returncode != 0, "a reel whose declared ASS track is missing passed the picture gate"
+    # The proof is the NAMED refusal, not the exit code: this fixture's flat panel fails the picture check on
+    # its own (match 0.00 against a 0.35 bar), so rc != 0 is satisfied for an unrelated reason. Revert the fix
+    # and this assertion is what fails; the rc assertion alone would not notice.
     assert "does not exist" in r.stdout, r.stdout
+    assert "declares an ASS track" in r.stdout, r.stdout
+    assert r.returncode != 0, "a reel whose declared ASS track is missing passed the picture gate"
 
 
 def _small_reel(tmp_path, media, shot, ass=None, name="reel"):

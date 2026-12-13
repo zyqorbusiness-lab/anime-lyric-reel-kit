@@ -38,6 +38,8 @@ TARGET = {
     # from references/reference-deep-dive.md, section 7, 8 frames per reel at native width (A confidence)
     # the deep dive measured p99 0.905-0.979 over 8 frames per reel; this gate reads every 1 s frame of
     # the reel, so it carries 0.01 of slack at the bottom rather than failing on the sampling difference.
+    # The top is 0.985 = 0.979 measured + 0.006 slack, matching the floor's 0.01 slack in kind; there is no
+    # p99.9 measurement of the reference set anywhere in the tree, so nothing finer than that can be claimed.
     # BOTH ends are enforced, AT THE QUANTILE THE BAND WAS MEASURED AT: per-frame p99, brightest frame.
     # The study reads p99 over 8 frames per reel; the gate used to read p99.9 over every 4 fps frame and then
     # apply this band to it, which is a quantile mismatch in both directions - a p99 ceiling cannot judge a
@@ -693,8 +695,10 @@ def cmd_measure(a):
         print(f"  paper sampled: {rep.get('paper_sampling','')}")
         print(f"  hue spread across the plan's panels {rep.get('hue_spread_plan_dE')} dE76 "
               f"(GATED: limit {BANDS['hue_spread_dE']}, one paper hue per reel)")
-        print(f"  hue spread across rendered frames {rep['hue_spread_dE']} dE76 (REPORTED, not gated: the "
-              f"band was measured on panels, and the anchor's per-channel gain stretches it on screen)")
+        print(f"  hue spread across rendered frames {rep['hue_spread_dE']} dE76 (REPORTED, NOT GATED: on-screen "
+              f"paper hue has no band - 5.0 was measured on the plan's panels, and the rendered spread is mostly "
+              f"the grade's own falloff, 7.84 with the vignette at 0.12 and 0.0 with it off, so a band for it "
+              f"would have to be re-derived from post-gain reference renders, which are not in this tree)")
         for r in rep.get("paper_per_frame", [])[:5]:
             if r["dE"] <= 0.5:
                 break
