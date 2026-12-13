@@ -125,6 +125,8 @@ def main():
     plan = json.load(open(a.plan))
     # Loading the plan is where a misspelled zone or a missing ASS belongs: fail here, once, before any
     # measurement, so no gate can turn a typo into "nothing to score".
+    if getattr(a, "ass", "") and not plan.get("ass"):
+        plan["ass"] = a.ass
     try:
         import plan_guard as _pg
         _bad = _pg.validate(plan, getattr(a, "lyrics", ""), os.path.dirname(os.path.abspath(a.plan)))

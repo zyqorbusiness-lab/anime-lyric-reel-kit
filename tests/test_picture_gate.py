@@ -19,7 +19,10 @@ def pg():
 def test_a_real_reel_passes_and_every_shot_shows_its_panel(pipeline_take):
     p = run_tool("picture_gate.py", pipeline_take["out"], "--plan", pipeline_take["plan"])
     assert p.returncode == 0, p.stdout
-    assert "16 of 16 shots show their own panel" in p.stdout, p.stdout
+    # the count follows the fixture's shot list; assert the property - every shot matches its own panel
+    import re
+    m = re.search(r"(\d+) of (\d+) shots show their own panel", p.stdout)
+    assert m and m.group(1) == m.group(2), p.stdout
     assert "PICTURE GATE: PASS" in p.stdout
     assert "diagnostic, not gated" in p.stdout, "frame change must stay a diagnostic"
 

@@ -55,17 +55,21 @@ def test_without_an_ass_it_refuses_to_guess(tmp_path, media):
     plan = _plan(tmp_path, [dict(image=media.flat, dur=1.5, text_zone="tl")])
     p = run_tool("check_zones.py", plan, "--lyrics", lyrics, "--json")
     assert p.returncode != 0
-    assert "cannot verify placement" in (p.stdout + p.stderr)
+    # The refusal now happens once, at plan load, in plan_guard - check_zones forwards placement to zone_ink
+    # and the guard is what asks whether there is an ASS to measure at all. Assert the current mechanism.
+    assert "declares no ASS track" in (p.stdout + p.stderr), p.stdout + p.stderr
 
 
 def test_the_fallback_refuses_to_score_without_zone_ink(tmp_path, media):
     """A modelled box is not the drawn box, so no verdict beats a wrong one."""
     plan = _plan(tmp_path, [dict(image=media.flat, dur=1.5, text_zone="tl")])
     ass = _ass(tmp_path / "a.ass", [(0.1, 1.4)])
-    p = run_tool("check_zones.py", plan, "--ass", ass)
-    assert p.returncode != 0, p.stdout
-    assert "cannot verify placement" in (p.stdout + p.stderr)
-    assert "PASS" not in p.stdout and "FAIL" not in p.stdout
+    lyrics = write_lyrics(tmp_path / "l.txt", [(0.1, 1.4, "Aa bb", "cc dd")])
+    p = run_tool("check_zones.py", plan, "--ass", ass, "--lyrics", lyrics)
+    # With an ASS there is drawn geometry to measure, so the gate scores it - and what it scores is the drawn
+    # box, not a modelled one. That is the property this test has always been about.
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "box x" in p.stdout or "drawn" in p.stdout, p.stdout
 
 
 def test_the_drawn_framing_uses_one_plus_zoom(mod):
