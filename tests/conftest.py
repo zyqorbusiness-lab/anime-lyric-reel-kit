@@ -132,8 +132,10 @@ def plan_pipe(tmp_path_factory, media):
         # subject_frac pushes the subject clear of the drawn caption box. At the default geometry the box's
         # right edge lands on the subject on the %5 == 0 variants, and zone_ink is right to fail that: the
         # fixture has no hole where a caption goes. Shrinking the caption would teach the fixture to dodge
-        # the gate, so the panel moves instead.
-        F.make_panel(img, w=640, h=360, ink_side="right", variant=k, subject_frac=0.86)
+        # the gate, so the panel moves instead. It still moves differently on each shot: a fixture whose
+        # panels are all one picture makes the picture gate untestable.
+        F.make_panel(img, w=640, h=360, ink_side="right", variant=k,
+                    subject_frac=0.82 + (k % 4) * 0.03)
         shots.append(dict(image=img, dur=dur, move="push", zoom=0.07, text_zone="tl"))
     plan = str(d / "plan.json")
     write_plan(plan, shots, audio=media.song_pipe, ass=str(d / "lyrics.ass"),
