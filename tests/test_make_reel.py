@@ -100,8 +100,9 @@ def test_the_split_projection_covers_the_whole_plan(media):
     assert (cuv.projected_median_ok(done_long_first, rest_short, 0.45, 0.45)
             == cuv.projected_median_ok(done_short_first, rest_long, 0.45, 0.45)), (
         "the projection depends on the order the shots are processed in")
-    # And the band edge: a projection that lands exactly on 0.80 is refused, because rounding puts it outside.
-    assert not cuv.projected_median_ok([0.80, 0.80, 0.80], [], 0.80, 0.80)
+    # The band edge is inclusive - 0.80 is inside the study's band - and anything under it is refused.
+    assert cuv.projected_median_ok([0.80, 0.80, 0.80], [], 0.80, 0.80)
+    assert not cuv.projected_median_ok([0.70, 0.70, 0.70], [], 0.70, 0.70)
     # A plan with room accepts the split; a plan whose halves would dominate refuses it.
     assert cuv.projected_median_ok([1.4, 1.4, 1.4], [], 0.45, 0.45)
     assert not cuv.projected_median_ok([0.5, 0.5, 0.5, 0.5, 0.5], [], 0.45, 0.45)

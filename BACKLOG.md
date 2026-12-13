@@ -265,3 +265,18 @@ asymmetric rule the gate already had - the frame must match its own panel, and n
 more than the margin. So the absolute bar stays low (0.35, below every true score) as a blank-frame floor, and
 the margin rule does the discriminating. Raising it to the 0.6-0.75 the court suggested would fail true shots,
 which is why it was not raised.
+
+## The comparison set was declared-only, and that let a wrong panel pass
+The gate compared a frame against the panels OTHER SHOTS DECLARE. Substitute one shot's panel and the true panel
+is declared nowhere, so it never entered the comparison: shot 15 of the documented path, declared as p8_wall,
+passed at 0.54 while the frame was p9_charm. The near-duplicate rule caught the court's first attempt only by
+accident, because the substituted panel happened to be adjacent.
+
+The comparison set is now every panel image in the plan's panel directories, compared through the shot's own move
+and zoom. The true panel is always in it, so the documented path's true minimum went from 0.48 to 0.99 and the
+court's case fails: "shot 15 matches p9_charm (1.00) better than its own (0.54)". Cost: the documented path's
+gate run went from ~20 s to ~40 s (24 shots, ~13 panels, two samples).
+
+The full substitution sweep, `scripts/wrong_panel_sweep.py`, one run per substitution, every shot of both
+examples: 33 substitutions, 33 failures, none passed. The margin rule now carries the decision the absolute bar
+cannot - which is the whole reason the bar stays at 0.35.
