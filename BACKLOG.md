@@ -115,3 +115,17 @@ on the subject. Two honest ways out: draw the fixture's panels with the subject 
 change, and the picture gate still needs them distinct), or shrink the fixture's caption box so it stops
 before the subject. Neither is done; `test_golden` errors until it is, and its baseline has not been
 regenerated.
+
+## The three older examples cannot be rendered as shipped
+Ran each once at d444d04 with its own plan, its own lyrics file and its own hook: all three stop at
+vocal_align, because the lyric file and the hook disagree about how many phrases the track has.
+
+    example-01  build/hook.wav    14 phrases detected,  8 lines given
+    example-02  build/hook02.wav  13 phrases detected, 11 lines given
+    example-03  build/hook03.wav  14 phrases detected, 12 lines given
+
+This is not caused by removing `fixture: true` - vocal_align runs whether or not the marker is there, so
+these examples were already unrenderable. It matters because SKILL.md names example-02 as the reference
+implementation to copy. Fixing it means either re-timing each lyrics file against the hook it ships with
+(vocal_align will not do it when the counts differ, by design) or re-cutting each hook to the line count its
+example declares. Not started: it changes the examples' content, and the line counts are the user's material.
