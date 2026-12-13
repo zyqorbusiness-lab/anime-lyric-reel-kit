@@ -50,6 +50,18 @@ def main():
     if not audio or not os.path.exists(audio):
         sys.exit(f"plan.audio missing or not found: {audio!r}")
 
+    # One command, not two. A 16:9 plan has to be re-framed to 1080x1920 before anything vertical can score
+    # it, and asking the reader to run plan_vertical.py first is how this command used to fail with "plan is
+    # 1280x720, a vertical reel is 1080x1920". Stage the vertical plan here and carry it through every stage.
+    work = a.plan
+    if (int(plan.get("w", 0)), int(plan.get("h", 0))) != (1080, 1920):
+        stem = os.path.splitext(os.path.basename(a.plan))[0]
+        staged = os.path.join(os.path.dirname(a.plan) or "build", f"{stem}-vertical.json")
+        run("plan_vertical", [a.py, f"{HERE}/plan_vertical.py", a.plan, "--out", staged])
+        work = staged
+        plan = json.load(open(work))
+        print(f"[plan_vertical] working plan: {work}")
+
     if a.lines:
         lyr = plan.get("lyrics") or {}
         out_lyr = lyr.get("file") or "build/lyrics-v.txt"
@@ -59,28 +71,35 @@ def main():
         meta = json.load(open(os.path.splitext(out_lyr)[0] + ".json"))
         plan["lyrics"] = dict(file=out_lyr, audio_sha256=meta["audio_sha256"],
                               title=lyr.get("title", os.path.basename(audio)))
-        json.dump(plan, open(a.plan, "w"), indent=1)
+        json.dump(plan, open(work, "w"), indent=1)
         print(f"[vocal_align] plan.lyrics updated: {out_lyr}")
 
     os.makedirs(os.path.dirname(a.beatmap) or ".", exist_ok=True)
     run("beatmap", [a.py, f"{HERE}/beatmap.py", audio, "--out", a.beatmap])
 
     lyr_file = (plan.get("lyrics") or {}).get("file", "")
-    run("check_vertical", [a.py, f"{HERE}/check_vertical.py", a.plan, "--lyrics", lyr_file])
+    # The shots were timed to the OLD lyric lines. Re-aligning the words without re-timing the shots leaves
+    # every caption running past the shot it was cut for - measured at 0.02 to 0.12 s on six of thirteen lines,
+    # which qc reports as "does not sit inside the shot(s) drawn for it". Re-time them to the lines the
+    # aligner just wrote, then quantise (plan_from_lyrics does both).
+    if a.lines and lyr_file:
+        run("plan_from_lyrics", [a.py, f"{HERE}/plan_from_lyrics.py", work, "--lyrics", lyr_file])
+        plan = json.load(open(work))
+    run("check_vertical", [a.py, f"{HERE}/check_vertical.py", work, "--lyrics", lyr_file])
 
     ass = plan.get("ass") or "build/lyrics-v.ass"
     os.makedirs(os.path.dirname(ass) or ".", exist_ok=True)
     run("captions", [a.py, f"{HERE}/captions_vertical.py", a.beatmap, lyr_file,
-                     "--zones-from", a.plan, "--out", ass])
+                     "--zones-from", work, "--out", ass])
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-    asm = [a.py, f"{HERE}/assemble_vertical.py", a.plan, "--out", a.out]
+    asm = [a.py, f"{HERE}/assemble_vertical.py", work, "--out", a.out]
     if a.stages:
         asm += ["--keep-stages", a.stages]
     run("assemble", asm)
 
-    run("qc", [a.py, f"{HERE}/qc.py", a.out, "--plan", a.plan])
-    run("check_vertical", [a.py, f"{HERE}/check_vertical.py", a.plan, "--video", a.out,
+    run("qc", [a.py, f"{HERE}/qc.py", a.out, "--plan", work])
+    run("check_vertical", [a.py, f"{HERE}/check_vertical.py", work, "--video", a.out,
                            "--lyrics", lyr_file])
     print(f"\nDONE {a.out}")
 

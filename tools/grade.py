@@ -696,9 +696,11 @@ def cmd_measure(a):
         print(f"  hue spread across the plan's panels {rep.get('hue_spread_plan_dE')} dE76 "
               f"(GATED: limit {BANDS['hue_spread_dE']}, one paper hue per reel)")
         print(f"  hue spread across rendered frames {rep['hue_spread_dE']} dE76 (REPORTED, NOT GATED: on-screen "
-              f"paper hue has no band - 5.0 was measured on the plan's panels, and the rendered spread is mostly "
-              f"the grade's own falloff, 7.84 with the vignette at 0.12 and 0.0 with it off, so a band for it "
-              f"would have to be re-derived from post-gain reference renders, which are not in this tree)")
+              f"paper hue has no band - the 5.0 was measured on the plan's panels. The grade's falloff explains "
+              f"part of this and the anchor's per-channel gain the rest, and how much depends on the reel: "
+              f"measured, the documented reel reads 2.1 with the vignette at 0.12 and 0.0 with it off, the sync "
+              f"control 7.84 with and 6.28 without. A band for it would have to be re-derived from post-gain "
+              f"reference renders, which are not in this tree)")
         for r in rep.get("paper_per_frame", [])[:5]:
             if r["dE"] <= 0.5:
                 break
@@ -706,9 +708,11 @@ def cmd_measure(a):
                   f"{r['panel']:18s} paper #{r['paper'][0]:02X}{r['paper'][1]:02X}{r['paper'][2]:02X} "
                   f"dE {r['dE']:.2f}")
         print(f"  paper share {rep['paper_share'] * 100:.0f}%  ink share {rep['ink_share'] * 100:.0f}%  "
-              f"clipped {rep['clip'] * 100:.1f}%   (bible video bands: paper "
-              f"{TARGET['paper_share'][0] * 100:.0f}-{TARGET['paper_share'][1] * 100:.0f}%, ink "
-              f"{TARGET['ink_share'][0] * 100:.0f}-{TARGET['ink_share'][1] * 100:.0f}%)")
+              f"clipped {rep['clip'] * 100:.1f}%   (REPORTED, NOT GATED for paper and ink: the bible's "
+              f"{TARGET['paper_share'][0] * 100:.0f}-{TARGET['paper_share'][1] * 100:.0f}% paper and "
+              f"{TARGET['ink_share'][0] * 100:.0f}-{TARGET['ink_share'][1] * 100:.0f}% ink are video-frame "
+              f"statistics and this kit's art is flat, so the two are not comparable; clipped white IS gated "
+              f"at 2%)")
         print(f"  vignette corner drop {rep['vignette_drop'] * 100:.1f}%  (reference range "
               f"{TARGET['vignette'][0] * 100:.0f}..+{TARGET['vignette'][1] * 100:.0f}%, median "
               f"{TARGET['vignette_median'] * 100:.0f}%)")
