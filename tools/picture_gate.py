@@ -82,6 +82,24 @@ def panel_frame(path, zoom=1.08):
         im = im.crop(((w0-cw)//2, (h0-ch)//2, (w0+cw)//2, (h0+ch)//2))
     return np.asarray(im.resize((W, H)), dtype=np.float32) / 255.0
 
+def ink_box(arr, q=0.10, pad=0.04):
+    """Where a panel's ink is, and how much of it there is: (bbox in normalised coords, ink share).
+
+    A sparse panel - two small figures on flat paper - is where one edge comparison has least to work with,
+    because most of the frame is paper and the grade and grain decide the score. The share says whether a
+    shot needs the second sample.
+    """
+    g = arr.mean(axis=2) if arr.ndim == 3 else arr
+    thr = np.quantile(g, q)
+    m = g <= thr
+    if not m.any():
+        return (0.0, 1.0, 0.0, 1.0), 0.0
+    H, W = g.shape
+    ys, xs = np.nonzero(m)
+    return ((max(0.0, xs.min() / W - pad), min(1.0, (xs.max() + 1) / W + pad),
+             max(0.0, ys.min() / H - pad), min(1.0, (ys.max() + 1) / H + pad)), float(m.mean()))
+
+
 def ncc(a, b):
     a = a.ravel() - a.mean(); b = b.ravel() - b.mean()
     na, nb = np.linalg.norm(a), np.linalg.norm(b)
@@ -182,19 +200,21 @@ def main():
     elif _distinct < len(shots):
         notes.append(f"{len(shots) - _distinct} shot(s) repeat a panel another shot already uses "
                      f"({_distinct} distinct over {len(shots)} shots)")
-    feats = []
+    feats, ink_share = [], []
     for i, s in enumerate(shots):
         img = s["image"]
         if not os.path.exists(img):
             fails.append(f"shot {i}: panel missing: {img}")
-            feats.append(None); continue
+            feats.append(None); ink_share.append(1.0); continue
         # The frame is sampled at 80% of the shot, and a ramp move has reached 80% of its zoom there - not
         # all of it. Building the reference at full zoom compares a 1.056x crop against a 1.07x one, which on
         # a sparse panel (two small figures on flat paper) drops the match under any sane threshold. Keep both
         # crops and let the better one speak: a wrong panel matches neither.
         _z = float(s.get("zoom", 0.08))
-        _refs = [edges(panel_frame(img, 1.0 + _z)), edges(panel_frame(img, 1.0 + _z * 0.8))]
+        _pf = panel_frame(img, 1.0 + _z)
+        _refs = [edges(_pf), edges(panel_frame(img, 1.0 + _z * 0.8))]
         feats.append(_refs)
+        ink_share.append(ink_box(_pf)[1])
     _mask = None
     if a.ass and os.path.exists(a.ass):
         try:
@@ -204,45 +224,56 @@ def main():
     _fps = int(plan.get("fps", 30))
     t = 0.0
     motion = []
-    for i, s in enumerate(shots):
-        # Sample where the camera has settled, not at the midpoint. The reference crop is the panel at the
-        # shot's maximum zoom, and a ramp move reaches that zoom at the END of the shot - so on a 0.2s fast
-        # cut the midpoint frame is still mid-ramp and scores badly against it, which read as "this shot does
-        # not show its panel". 80% of the shot is past the ramp and still clear of the next cut.
-        mid = t + float(s["dur"]) * 0.8
-        f = grab(frames, mid)
-        ef = edges(f)
-        ref = feats[i]
+    def score_at(i, when, ref):
+        """(own, [(other_j, ncc)]) for shot i's frame at `when`, glyphs masked out of both sides."""
+        ef = edges(grab(frames, when))
         # The panel match is about the PICTURE. Mask the drawn glyphs out of both sides: on a panel whose top
         # is bare paper a big hero line carries more edge energy than the art does, which dragged an honest
         # frame to 0.14. Masking also stops the words from making a wrong panel look right.
-        cb = caption_box(_mask, mid, _fps) if _mask is not None else None
-        if cb is not None and ref is not None:
+        cb = caption_box(_mask, when, _fps) if _mask is not None else None
+        refs = list(ref) if ref is not None else []
+        if cb is not None and refs:
             x0, x1, y0, y1 = cb
             Hh, Ww = ef.shape
             ef = ef.copy()
             ef[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
-            _masked = []
-            for r in ref:
-                r = r.copy()
+            refs = [r.copy() for r in refs]
+            for r in refs:
                 r[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
-                _masked.append(r)
-            ref = _masked
-        own = max(ncc(ef, r) for r in ref) if ref is not None else 0.0
+        own = max(ncc(ef, r) for r in refs) if refs else 0.0
         others = []
         for j in range(len(shots)):
             if j == i or feats[j] is None:
                 continue
-            # Another shot's panel is compared at its own best crop, the same way its own frame would be.
-            rjs = feats[j]
+            rjs = list(feats[j])
             if cb is not None:
-                _m2 = []
+                x0, x1, y0, y1 = cb
+                Hh, Ww = ef.shape
+                rjs = [r.copy() for r in rjs]
                 for r in rjs:
-                    r = r.copy()
                     r[int(y0 * Hh):int(y1 * Hh), int(x0 * Ww):int(x1 * Ww)] = 0.0
-                    _m2.append(r)
-                rjs = _m2
             others.append((j, max(ncc(ef, r) for r in rjs)))
+        return own, others
+
+    for i, s in enumerate(shots):
+        # Two samples, and the better one decides. 80% of the shot is past a ramp move's zoom, but on a sparse
+        # panel the grade and the grain have had the whole shot to drift, and the caption has had time to
+        # cover what little ink there is - at the shot's start the frame is closest to the panel it came from.
+        # Measured on example-02 shot 9: 0.396 against its own panel at the start, 0.136 at 80%, while its
+        # near-duplicate neighbour scores 0.231 at the start. One sample cannot see that; two can.
+        dur_s = float(s["dur"])
+        # Two samples only where the panel is sparse enough for one sample to be dominated by the grade: on a
+        # panel with plenty of ink the 80% sample is the better one, and adding the start sample there only
+        # lets near-identical panels borrow each other's score.
+        samples = (t + 0.02, t + dur_s * 0.8) if ink_share[i] < 0.12 else (t + dur_s * 0.8,)
+        cands = []
+        for when in samples:
+            own_s, others_s = score_at(i, when, feats[i])
+            cands.append((own_s, when, others_s))
+        # The sample that decides is the one where the evidence is most decisive, not the one with the
+        # highest own score: on a fixture whose panels are near-identical the start sample lifts the wrong
+        # panel as much as the right one, and on a sparse panel it lifts the right one clear.
+        own, mid, others = max(cands, key=lambda c: c[0] - max([o[1] for o in c[2]] or [-1.0]))
         best_j, best = max(others, key=lambda x: x[1]) if others else (-1, -1.0)
         # Panels of the same two characters legitimately score alike, so the test is asymmetric:
         # the frame must match its own panel well enough, and no other panel may beat that by a

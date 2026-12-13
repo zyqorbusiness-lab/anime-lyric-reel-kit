@@ -104,16 +104,22 @@ def make_panel(path, w=640, h=360, ink_side="right", busy=0.0, variant=0, subjec
     d = ImageDraw.Draw(im)
     x0 = 0 if ink_side == "left" else w // 2
     cx = x0 + w // 4 + (variant % 5) * (w // 20) - (w // 40)
+    _dy = 0
     if subject_frac is not None:                  # a panel that leaves a hole where a caption goes
         cx = int(subject_frac * w)
-    d.ellipse([cx - w // 10, h // 6, cx + w // 10, h // 2], fill=(250, 245, 238), outline=INK, width=3)
-    d.ellipse([cx - w // 14, h // 4, cx + w // 14, h // 2 + h // 6], fill=PAPER, outline=INK, width=3)
+        # ... and still moves on every shot: a fixture whose panels are indistinguishable makes the picture
+        # gate untestable, which is the failure mode this whole exercise is about.
+        _dy = (variant % 3) * (h // 20)
+    d.ellipse([cx - w // 10, h // 6 + _dy, cx + w // 10, h // 2 + _dy], fill=(250, 245, 238),
+              outline=INK, width=3)
+    d.ellipse([cx - w // 14, h // 4 + _dy, cx + w // 14, h // 2 + h // 6 + _dy], fill=PAPER,
+              outline=INK, width=3)
     for i in range(28):
-        yy = h // 6 + i * (h // 3) // 28
+        yy = h // 6 + _dy + i * (h // 3) // 28
         d.line([cx - w // 10, yy, cx + w // 10, yy], fill=INK, width=1)
     for i in range(10):
         xx = cx - w // 12 + i * (w // 6) // 10
-        d.line([xx, h // 3, xx, h // 2 + h // 8], fill=INK, width=1)
+        d.line([xx, h // 3 + _dy, xx, h // 2 + h // 8 + _dy], fill=INK, width=1)
     if variant:
         for k in range(3 + variant % 4):          # kept on the subject's side, off the text zone
             yy = h // 2 + (k + 1) * (h // 14)

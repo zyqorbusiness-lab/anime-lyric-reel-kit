@@ -145,8 +145,16 @@ At 640x360 the wrong neighbour wins outright (0.14 against 0.08), so this is not
 ink-box crop made the right panel score lower still (0.14). Two sparse near-duplicate panels have less
 separating them than the grain does.
 
-So there is no threshold, crop or resolution change that passes the right panel and fails the wrong one here.
-The honest state is what is in the tree: README says example-02 renders end to end and that picture_gate flags
-shot 9, with the number and the reason. The real fix is a panel set whose neighbouring shots are not near
-duplicates - an art change, not a gate change - or a comparator that reads the figure's pose rather than its
-edges.
+So no threshold, crop or resolution change passes the right panel and fails the wrong one here.
+
+What did work is a second sampling point. `picture_gate` now scores each shot twice - 0.02 s in, where the
+frame is closest to its panel, and at 80% of the shot - and lets the sample with the most decisive margin
+decide (own score minus the best other panel). Measured:
+
+    example-02, shot 9 as declared (p10_wide)      0.396 at the start, 0.136 at 80%   PASS (11 of 11, min 0.38)
+    the same reel with shot 9 declared as p11      0.231 at the start, 0.171 at 80%   FAIL (0.34 < 0.35)
+
+The margin between the right panel and its near-duplicate is 0.04 with the bar at 0.35 - thin, and worth
+knowing: the gate catches this pair, but not by much. Choosing the most decisive sample rather than the
+highest score is what keeps the synthetic fixture honest, whose panels are near-identical by construction and
+whose start sample lifts a neighbour as much as its own panel.
