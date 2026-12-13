@@ -60,15 +60,22 @@ def paper_patch(im, size=240):
     shelves makes the stage one sheet.
     """
     a = np.asarray(im.convert("RGB"), dtype=np.float32)
-    best, best_sd = None, 1e9
+    best, best_sd, best_ink = None, 1e9, 1.0
     step = max(1, size // 3)
     for y in range(0, max(1, a.shape[0] - size), step):
         for x in range(0, max(1, a.shape[1] - size), step):
             p = a[y:y + size, x:x + size]
             sd = float(p.reshape(-1, 3).std(axis=0).mean())
-            if sd < best_sd:
-                best_sd, best = sd, p
-    if best is None:
+            # The patch has to be CLEAN paper, not just flat: it is TILED over the whole stage, so any ink in
+            # it is repeated across the shelves. On p4_eyes - a close-up with hair across the frame - the
+            # flattest patch still carried strands, and tiling it put them 35 px above the art band, where
+            # the vertical render gate found them ("the paper above the band is not clean at y 532").
+            ink = vf.edge_frac(Image.fromarray(p.astype(np.uint8)))
+            if (ink > 0.002, sd) < (best_ink > 0.002, best_sd):
+                best_sd, best, best_ink = sd, p, ink
+    if best is None or best_ink > 0.002:
+        # No clean patch: fall back to the panel's own paper colour. A flat shelf is a tonal step the eye can
+        # see at 4/255; a shelf with someone's hair tiled into it is worse.
         return Image.new("RGB", (size, size), paper_colour(im))
     return Image.fromarray(best.astype(np.uint8))
 
