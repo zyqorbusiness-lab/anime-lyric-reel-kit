@@ -143,9 +143,10 @@ def check_plan(plan_path, lyr_override="", max_ink=vf.INBAND_MAX_INK, rot_max=0.
         prev.append(z)
         rows.append(dict(shot=i, zone=z, ink=ink, face=face, verdict=verdict,
                          box=(round(r[0]), round(r[1]), round(r[2]), round(r[3]))))
-    native_n = sum(1 for r in rows if r.get("band_ink") is None)
-    warns.append(f"{len(rows)} of {len(plan['shots'])} shots checked: {len(rows) - native_n} band (strips, "
-                 f"band, seam, text), {native_n} full-bleed (text in box only, no band or seam to score)")
+    native_n = sum(1 for s in plan["shots"] if s.get("layout") == "native")
+    warns.append(f"{len(plan['shots'])} shots planned: {len(plan['shots']) - native_n} band, {native_n} "
+                 f"full-bleed (the render gate checks the words on both, and the band geometry on the band "
+                 f"ones)")
     return fails, warns, rows
 
 
@@ -177,6 +178,18 @@ def check_video(plan_path, video, lyr_override=""):
             zones[i] = l[4].strip()
 
     td = tempfile.mkdtemp()
+    # The ASS mask, rendered once from the same track the renderer used: the glyph comparison below needs it,
+    # and building it per shot would re-render the whole subtitle track for every cut.
+    mask = None
+    fps_ = float(plan.get("fps", vf.FPS) or vf.FPS)
+    _ass = plan.get("ass") or ""
+    if _ass and os.path.exists(_ass):
+        try:
+            import picture_gate as _pg
+            _dur = sum(float(s["dur"]) for s in plan["shots"])
+            mask = _pg.text_mask(_ass, plan, _dur)
+        except Exception as _e:
+            mask = None
     for i, (s, (t0, t1)) in enumerate(zip(plan["shots"], shot_times(plan))):
         # A native shot is full-bleed: no band, no shelves. That removes the band/seam checks, and it used to
         # remove the shot from the table entirely - the render table had 12 rows for a 13-shot plan and a plan
@@ -209,9 +222,9 @@ def check_video(plan_path, video, lyr_override=""):
         # 2. the band is there, carrying the panel's own density. The line's own box is left out of
         # the measurement: on an in-band line the words are inside the band, and counting them
         # makes a low-ink panel look like a cropped one.
+        band = None
         if native:
-            # no band and no seam to check; the strips above already ran, and the text check below runs on the
-            # panel's own ground because the whole frame is the panel
+            # no band and no seam to check: a full-bleed shot is the panel
             bi, pi, ratio = 1.0, 1.0, 1.0
         else:
             band = im.crop((0, int(top) + 2, vf.W, int(bot) - 2))
@@ -222,7 +235,7 @@ def check_video(plan_path, video, lyr_override=""):
             hs, rs = vf.sizes(zones[i], hero, rest)
             tr_ = vf.rect(zones[i], hero, rest, hs, rs)
             excl = (tr_[0], tr_[1] - (top + 2), tr_[2], tr_[3] - (top + 2))
-            bi = vf.edge_frac(band, exclude=excl)
+            bi = vf.edge_frac(band, exclude=excl) if band is not None else 0.0
             panel = vf.resolve_image(s["image"], plan_path)
             pi = vf.edge_frac(Image.open(panel).convert("RGB")) if os.path.exists(panel) else 0.0
             ratio = bi / pi if pi > 1e-6 else 0.0
@@ -238,7 +251,11 @@ def check_video(plan_path, video, lyr_override=""):
         if seam > 0.01:
             fails.append(f"shot {i}: the paper above the band is not clean at y {top:.0f} "
                          f"(ink {seam:.4f}) - the band moved off its planned place")
-        # 4. the words are really in the box the plan promises
+        # 4. the words are really in the box the plan promises - and they are WORDS, not ink. The old test
+        # measured edge energy inside the box, which a full-bleed shot passes on its own art (0.035 against a
+        # 0.02 bar, with no caption on screen at all), so it printed as a check and was not one. Compare
+        # against a mask rendered from the same ASS instead, exactly as picture_gate does: a pixel the mask
+        # says is a glyph has to be dark in the render. No second render, and nothing the art can satisfy.
         ti = None
         if i < len(lines):
             hero = lines[i][2].strip()
@@ -247,9 +264,26 @@ def check_video(plan_path, video, lyr_override=""):
             hs, rs = vf.sizes(z, hero, rest)
             r = vf.rect(z, hero, rest, hs, rs)
             ti = vf.edge_frac(im.crop((int(r[0]), int(r[1]), int(r[2]), int(r[3]))))
-            if ti < 0.02:
-                fails.append(f"shot {i}: no text found inside the line {i} box ({z}) - the words are "
-                             f"missing or drawn somewhere else")
+            if mask is None:
+                fails.append(f"shot {i}: the ASS mask would not render, so the words cannot be checked")
+            else:
+                im_i = min(mask.shape[0] - 1, max(0, int(round(_t * fps_))))
+                # 0.5, not 0.75: the mask's lighter pixels are the PAPER-COLOURED halo the vertical captions
+                # carry for in-band lines, and a halo cannot be dark by design - counting it read a correct
+                # render at 0.34 on the two haloed shots. The core strokes read 0.84-1.00 there, and an absent
+                # caption still reads 0 because the mask draws nothing at all.
+                mk = mask[im_i] < 0.5
+                if not mk.any():
+                    fails.append(f"shot {i}: the ASS draws no glyphs at {_t:.2f}s - the caption is missing")
+                else:
+                    small = np.asarray(im.convert("L").resize((mask.shape[2], mask.shape[1])),
+                                       dtype=np.float32) / 255.0
+                    share = float((small[mk] < 0.45).mean())
+                    ti = share
+                    if share < 0.55:
+                        fails.append(f"shot {i}: {share * 100:.0f}% of the glyph pixels the ASS draws are "
+                                     f"dark in the render (needs 55%) - the words are missing or drawn "
+                                     f"somewhere else")
         rows.append(dict(shot=i, zone=zones[i] if i < len(zones) else None,
                          band_ink=None if native else round(bi, 3),
                          panel_ink=None if native else round(pi, 3),
