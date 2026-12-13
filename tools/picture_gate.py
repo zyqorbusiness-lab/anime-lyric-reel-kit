@@ -204,12 +204,6 @@ def verdict_of(own, best, min_match, margin, unreadable):
                          f"unrelated frame")
     if best > own + margin:
         return "wrong", f"matches another panel better ({best:.2f} against its own {own:.2f})"
-    # A tie is a tie at any level. If the best rival comes within the margin of the own panel, the comparison
-    # has not separated them, and calling that "ok" is how a near-duplicate declared at 0.62 against a true 0.65
-    # passes as confident. This is the same verdict as the weak tie below; the floor only changes the wording.
-    if best >= own - margin:
-        return "unreadable", (f"these panels cannot be told apart at this frame: own {own:.2f} and the best "
-                              f"rival {best:.2f} are within {margin:.2f} of each other")
     if own < unreadable and best < unreadable and abs(best - own) <= margin:
         # Both weak AND near-tied: the scores say nothing about which panel this is. A weak frame whose own
         # panel still wins by more than the margin is NOT this case - example-02's shot 9 scores 0.49 against

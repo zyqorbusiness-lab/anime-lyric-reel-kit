@@ -95,11 +95,6 @@ def main():
             print(f"note: last shot adjusted by {delta:+.2f}s so the reel runs {target:.2f}s "
                   f"(track {track:.2f}s, last caption ends {end:.2f}s)")
     plan["shots"] = new
-    try:
-        import plan_guard as _pg
-        _pg.quantise(plan)
-    except Exception:
-        pass
     json.dump(plan, open(a.plan, "w"), indent=1)
     print(f"{a.plan}: {len(new)} shots, {sum(s['dur'] for s in new):.2f}s, audio {audio_end:.2f}s, "
           f"each shot covers its line plus the gap to the next "

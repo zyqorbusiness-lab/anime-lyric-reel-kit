@@ -267,11 +267,6 @@ def main():
     target = a.out or (os.path.splitext(a.plan)[0] + ".uv.json")
     if os.path.abspath(target) == os.path.abspath(a.plan):
         sys.exit("refusing to rewrite the plan in place: pass --out")
-    try:
-        import plan_guard as _pg
-        _pg.quantise(plan)
-    except Exception:
-        pass
     json.dump(plan, open(target, "w"), indent=1)
 
     for m in made:

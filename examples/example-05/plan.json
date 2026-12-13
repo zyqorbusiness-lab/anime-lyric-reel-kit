@@ -16,7 +16,7 @@
  "shots": [
   {
    "image": "examples/example-05/p1_twoshot.jpg",
-   "dur": 1.3,
+   "dur": 1.29,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "tr",
@@ -34,7 +34,7 @@
   },
   {
    "image": "examples/example-05/p11_shoulder.jpg",
-   "dur": 1.433333,
+   "dur": 1.42,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "tc",
@@ -68,7 +68,7 @@
   },
   {
    "image": "examples/example-05/p4_eyes.jpg",
-   "dur": 1.333333,
+   "dur": 1.34,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "bc",
@@ -106,7 +106,7 @@
   },
   {
    "image": "examples/example-05/p6_laugh.jpg",
-   "dur": 1.333333,
+   "dur": 1.35,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "br",
@@ -124,7 +124,7 @@
   },
   {
    "image": "examples/example-05/p11_walk.jpg",
-   "dur": 1.1,
+   "dur": 1.11,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "tr",
@@ -142,7 +142,7 @@
   },
   {
    "image": "examples/example-05/p8_wall.jpg",
-   "dur": 1.566667,
+   "dur": 1.58,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "ml",
@@ -160,7 +160,7 @@
   },
   {
    "image": "examples/example-05/p9_charm.jpg",
-   "dur": 1.6,
+   "dur": 1.61,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "bl",
@@ -178,7 +178,7 @@
   },
   {
    "image": "examples/example-05/p10_walk.jpg",
-   "dur": 1.6,
+   "dur": 1.61,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "tc",
@@ -196,7 +196,7 @@
   },
   {
    "image": "examples/example-05/p13_wide.jpg",
-   "dur": 1.333333,
+   "dur": 1.35,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "tl",
@@ -222,7 +222,7 @@
   },
   {
    "image": "examples/example-05/p12_eye.jpg",
-   "dur": 1.333333,
+   "dur": 1.33,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "bl",
@@ -240,7 +240,7 @@
   },
   {
    "image": "examples/example-05/p2_glasses.jpg",
-   "dur": 2.066667,
+   "dur": 2.08,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "tc",
