@@ -390,3 +390,34 @@ went today: the sync control's "30 ms fixture artifact" (it was frame drift; the
 that claim in this file, and README's under-vocal line "22 shots, median 0.94 s, 41%" (the measured run is 21
 shots, 0.90 s, 48%). When a number from before 63dac00 is quoted again, re-measure it on frame-grid artifacts or
 say which timebase it came from.
+
+## What each grade band gates, at which quantile, and why that is the quantity it was measured on
+Two of grade's bands were being applied to a statistic they were never derived from. Both are fixed in the gate,
+neither band moved.
+
+**Shoulder.** The study's band is p99 0.905-0.979 per frame, 14 reels, 8 frames each (reference-deep-dive section
+7). The gate read p99.9 over every 4 fps frame and applied that band to it - a quantile mismatch in both
+directions: at p99.9 the 0.895 floor is met by almost anything, and a p99 ceiling cannot judge a p99.9 reading.
+The sync control's 0.992 against 0.985 was that mismatch, not a blown highlight. The gate now reads the MEDIAN of
+the per-frame p99, because the study records one number per reel while this gate reads 63-71 frames, and the max
+swings 0.040 on sampling alone (documented reel: 0.820 over 8 evenly spaced frames, 0.860 over 71) against a 0.01
+slack. Max and p99.9 are printed as reported numbers and no longer claim to be gated.
+
+At the honest quantile the two reels are: documented 0.773 median (FAIL, floor 0.895), sync control 0.932 (PASS).
+The documented reel is short at every aggregate - median 0.773, max 0.860, pooled 0.773 - so this is a finding
+about the reel's highlights, not a sampling artefact.
+
+**Hue.** BANDS["hue_spread_dE"] = 5.0 was justified by a plan-level measurement (example-05's own panels read 3.99
+when it was set, 2.24 now) but applied to rendered frames, where the anchor's per-channel gain stretches
+example-02's 4.58 to 7.84. The gate now judges the plan's own panel spread - the quantity the band came from -
+and prints the rendered spread as a reported number. If "one paper hue per reel" ever turns out to mean the
+rendered reel, 5.0 has to be re-derived from reference renders, and the reference reels are not in this tree.
+
+**The art job that follows from the shoulder red**, sized per panel from the frame-grid reel (per-shot p99,
+median over the shot's frames): at or above 0.895 - p3_lookup 0.929, p6_laugh 0.912, p4_eyes 0.906, p9_charm
+0.906, p12_eye 0.906. Below it - p2_glasses 0.894, p11_walk 0.876, p13_wide 0.859, p10_walk 0.847, p8_wall
+0.804, p5_apart 0.763. Six panels carry no lit core. Measured on one of the lit ones, the vignette costs 0.041
+of p95 (0.965 without it, 0.924 with it) and the study's own reference is corner/centre 0.75-1.06, median 0.92
+against our 0.887 - so the vignette is faithful and is not the deficit. What the six need: about 5% of the frame
+at luma 0.93 or above in the central field, in the highlight family (a specular, a lit rim, a white collar, a sky
+patch), which is what the five lit panels already carry.
