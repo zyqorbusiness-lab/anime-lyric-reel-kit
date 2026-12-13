@@ -168,7 +168,9 @@ nothing else. Two consequences, both measured on the same day:
   tolerance - "line 5 disappears 30 ms BEFORE the voice stops (text out 8.44 s, voice ends 8.47 s)". Entry
   gaps 0-50 ms, exit gaps -30..+10 ms over 11 lines and 11 phrases, hash ok. The 30 ms is the phrase detector's
   estimate of where the stand-in's tone ends, not the reel leaving early: the caption leaves on the declared
-  end.
+  end. [WRONG, and corrected: on the frame grid this reel passes qc with entry 10..50 ms and exit -20..+20 ms.
+  The 30 ms was the plan's fractional shot durations drifting the render away from the plan, not the phrase
+  detector. Any "fixture artifact" written before the frame grid is suspect for the same reason.]
 - example-05, the documented path: rhythm_gate now FAILS. 16 shots, median 1.23 s, 25% of shots under 0.7 s
   against a 30% floor (it was 22 shots and passed). The even grid gave beatmap.py a different beat grid, and
   cut_under_vocal split fewer lines under the vocal.
