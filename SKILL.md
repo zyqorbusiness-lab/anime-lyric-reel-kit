@@ -50,17 +50,30 @@ python3 tools/make_reel_vertical.py build/example-05-plan.json \
   --lines examples/example-04/lyrics_source.txt --out out/reel-v.mp4
 ```
 
-Give it the same 16:9 plan you use for the horizontal reel. The command stages `plan_vertical.py` itself (so the
-plan you pass is never overwritten), re-aligns the lyrics to the track, re-times the shots to the lines the
-aligner wrote, and quantises the durations to whole frames. It then runs `captions_vertical.py`,
-`assemble_vertical.py`, `qc.py` and `check_vertical.py` twice - once on the plan and once on the render - and
-stops at the first gate that fails. `--stages DIR` keeps the paper stages for inspection.
+Give it the same 16:9 plan you use for the horizontal reel. The order is fixed, and the cheap gate runs before
+anything is drawn:
+
+```
+plan_vertical.py      only when the plan is not already 1080x1920
+vocal_align.py -> beatmap.py -> plan_from_lyrics.py    re-times the shots, quantises to whole frames
+check_vertical.py on the PLAN     <- stops here, before any render, on a shelf or zone mistake
+captions_vertical.py -> assemble_vertical.py -> qc.py -> check_vertical.py on the RENDER
+```
+
+The staged copy is written beside your plan as `<name>-vertical.json`, and only when the plan you pass is not
+already 1080x1920. Pass a plan that is already vertical and that copy is skipped, so the re-aligned lyrics are
+written back into the file you passed - hand the command a copy if you want to keep the original.
+`--stages DIR` keeps the paper stages for inspection.
 
 **`layout`** decides whether a shot is a band or full-bleed. `"band"` (the default, and what `plan_vertical.py`
-writes) puts the panel in the band and leaves the shelves for the words. `"native"` means the panel is already
-tall art and covers the whole frame - use it for a close-up that reads better filling a phone screen, and note
-that a native shot has no shelves, so its words go on the panel's own paper and the render gate checks them
-there. A shot the plan marks `"native"` keeps that layout through `plan_vertical.py`.
+writes) puts the panel in the band and leaves the shelves for the words. `"native"` fills the frame from
+whatever panel you give it: it cover-fits, so a 1280x720 panel is upscaled about 2.7x and centre-cropped to the
+middle third, keeping about 32% of the width and throwing away the other 68%. That suits a close-up you are
+happy to see that big; art actually drawn tall (1080x1920) needs no crop and fills the frame at 1:1.
+`plan_vertical.py` prints the scale factor and the share of the picture each native shot keeps, so the cost
+shows up while the plan is being written instead of as a soft shot in a finished reel. A native shot has no
+shelves, so its words go on the panel's own paper and the render gate checks them there. A shot the plan marks
+`"native"` keeps that layout through `plan_vertical.py`.
 
 The vertical gate's numbers, so you know what it is judging: the two strips the Instagram interface covers must
 be clean paper (band shots), the band's ink must be 0.6-1.6x the panel's own, the paper above the band must be

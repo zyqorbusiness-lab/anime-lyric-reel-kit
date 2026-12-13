@@ -444,7 +444,8 @@ paper colour. Do not loosen 0.002 to make a panel pass - a flat shelf is a tonal
 with someone's hair tiled into it is a defect that only the render gate sees, and it cost a full cycle to trace
 because the stage measurement is the only place it is visible. And do not exempt the panel from the gate
 either: p4_eyes is full-bleed in the vertical reel now, which is the right composition for a close-up, but that
-must not become the way a panel avoids being checked - see below.
+must not become the way a panel avoids being checked - see below, and note that full-bleed on a 16:9 panel is a
+2.67x upscale with two thirds of the drawing cropped away (measured further down).
 
 ## The vertical text check measures ink in the box, not glyphs
 `check_vertical`'s post-render text test crops the line's box and asks whether there are ink edges inside it
@@ -463,3 +464,32 @@ line gives a few hundred mask pixels, so a single pixel is worth about 0.9% of t
 near the 0.55 bar would be noisy. It is not near the bar today: correct renders read 0.84-1.00 and a missing
 caption reads 0.00, so the margin is the discrimination. If a shot ever lands in the 0.5-0.6 range, raise the
 mask resolution rather than lower the bar.
+
+## `layout: native` on a 16:9 panel is a 2.67x upscale and a 68% crop, and the plan now says so
+p4_eyes, the kit's own full-bleed example, is 1280x720. `assemble_vertical.stage_native` cover-fits, so
+`max(1080/1280, 1920/720)` = 2.667: the panel is scaled to 3413x1920 and centre-cropped to 1080x1920. That keeps
+405 px of its 1280 px width - 32% of the drawing reaches the frame, 68% is discarded - and every surviving pixel
+is interpolated up 2.67x. That is what the full-bleed shot in the vertical test reel has been all along.
+
+SKILL.md taught the flag with the opposite premise ("the panel is already tall art and covers the whole frame"),
+which the kit's own example contradicts: a reader who followed the guide on a landscape panel got a crop they
+were never told about. The sentence is now what the code does, and `plan_vertical.py` prints, per native shot,
+the scale it applies and the share of width and height that survives, plus one notice naming the worst native
+shot. It is a notice, not a gate - the render gate still judges the frame it made, and no threshold was added,
+moved or relaxed. It prints at plan time because the cost is invisible afterwards: a 2.67x upscale of line art
+reads as slightly soft line work, not as a mistake, and the only person who can say whether that suits a shot is
+the one choosing the composition. `--panels` builds genuinely tall 1080x1920 panels and reports x1.00 / 100%, so
+the honest path sits next to the cheap one in the same log.
+
+What this does not settle: whether p4_eyes should be native at all. Full-bleed is what a close-up wants (no
+shelves, and its flattest 240 px patch carries 0.0054 of ink, which is why the tiled shelves read smoother than
+its neighbours'), but two thirds of the drawing is being thrown away to get it. That is a composition decision
+and it belongs with the panels' lighting pass, not here.
+
+## The vertical chain writes its re-timed lyrics into the plan you passed when that plan is already vertical
+`make_reel_vertical.py` stages a vertical copy only when the plan it is given is not 1080x1920. Hand it a plan
+that is already vertical and `work = a.plan`: `vocal_align` and `plan_from_lyrics` write the timed lines and the
+re-timed shots straight back into that file. It is the right behaviour for the common case (a 16:9 plan gets a
+copy, the original is untouched) and it was documented as an unconditional promise. SKILL.md now says when the
+copy happens and that an already-vertical plan is edited in place. Do not make it always copy: a staged copy of a
+plan the caller already owns is a second file that drifts from the one they edit.
