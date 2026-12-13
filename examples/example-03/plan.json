@@ -18,14 +18,14 @@
   },
   {
    "image": "examples/example-03/p2_eyes.jpg",
-   "dur": 0.72,
+   "dur": 0.733333,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "tc"
   },
   {
    "image": "examples/example-03/p3_hands.jpg",
-   "dur": 1.04,
+   "dur": 1.033333,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "ml"
@@ -41,21 +41,21 @@
   },
   {
    "image": "examples/example-03/p5_running.jpg",
-   "dur": 1.32,
+   "dur": 1.333333,
    "move": "in",
    "zoom": 0.07,
    "text_zone": "tr"
   },
   {
    "image": "examples/example-03/p6_car.jpg",
-   "dur": 1.32,
+   "dur": 1.333333,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "mr"
   },
   {
    "image": "examples/example-03/p7_crowd.jpg",
-   "dur": 0.52,
+   "dur": 0.533333,
    "move": "slam",
    "zoom": 0.07,
    "text_zone": "bl"
@@ -78,7 +78,7 @@
   },
   {
    "image": "examples/example-03/p10_handin.jpg",
-   "dur": 1.12,
+   "dur": 1.133333,
    "move": "push",
    "zoom": 0.07,
    "text_zone": "tc"
@@ -92,7 +92,7 @@
   },
   {
    "image": "examples/example-03/p12_wide.jpg",
-   "dur": 2.27,
+   "dur": 2.266667,
    "move": "drift",
    "zoom": 0.07,
    "text_zone": "tl"

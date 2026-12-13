@@ -77,6 +77,40 @@ def fixture_marker_status(plan):
 KNOWN_ZONES = ("tc", "bc", "tl", "tr", "bl", "br", "ml", "mr")
 
 
+def quantise(plan):
+    """Put every shot on whole frames: dur = n / fps.
+
+    A duration that is not a whole number of frames cannot be rendered as written. assemble.py computes each
+    shot's span from cumulative round(start * fps), so a 0.16 s shot at 30 fps (4.8 frames) renders 4 frames and
+    every later cut is a frame early - the plan, the model and the render then disagree, and a gate probing the
+    plan's own time samples the neighbouring shot. The court measured exactly that: six shots of 1.42, 0.16,
+    0.90, 0.12, 1.00 and 0.50 s rendered 43, 4, 27, 4, 30, 15 = 123 frames where the model said 124.
+    """
+    fps = int(plan.get("fps", 30) or 30)
+    for s in plan.get("shots") or []:
+        try:
+            n = max(1, int(round(float(s["dur"]) * fps)))
+        except (KeyError, TypeError, ValueError):
+            continue
+        s["dur"] = round(n / float(fps), 9)
+    return plan
+
+
+def fractional_shots(plan, tol=1e-4):
+    """[(index, dur, frames)] for every shot whose duration is not a whole number of frames."""
+    fps = float(plan.get("fps", 30) or 30)
+    bad = []
+    for i, s in enumerate(plan.get("shots") or []):
+        try:
+            n = float(s["dur"]) * fps
+        except (KeyError, TypeError, ValueError):
+            bad.append((i, s.get("dur"), None))
+            continue
+        if abs(n - round(n)) > tol:
+            bad.append((i, float(s["dur"]), n))
+    return bad
+
+
 def validate(plan, lyrics_path="", base_dir="", render_ready=False):
     """Return a list of failure strings; empty means the plan is loadable.
 
@@ -85,6 +119,13 @@ def validate(plan, lyrics_path="", base_dir="", render_ready=False):
     failure would take the words away from the gate whose job is to report them.
     """
     fails = []
+    # Whole frames, or the render cannot agree with the plan. Refused rather than rounded here: a plan that
+    # says 0.16 s is asking for 4.8 frames, and silently rendering 4 makes every later cut a frame early.
+    for i, d, n in fractional_shots(plan):
+        fps = int(plan.get("fps", 30) or 30)
+        near = f"{round(n)}/{fps} = {round(n)/fps:.4f}s" if n is not None else "not a number"
+        fails.append(f"shot {i} has dur {d!r}s, which is not a whole number of frames at {fps} fps "
+                     f"(nearest: {near}); quantise the plan (plan_guard.quantise) before writing it")
     marker = fixture_marker_error(plan)
     if marker:
         fails.append(marker)

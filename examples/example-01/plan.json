@@ -11,71 +11,71 @@
  "shots": [
   {
    "image": "examples/example-01/p1_twoshot.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "drift",
    "zoom": 0.07
   },
   {
    "image": "examples/example-01/p2_eyes.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "in",
    "zoom": 0.1,
    "shake": 1
   },
   {
    "image": "examples/example-01/p3_hands.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "out",
    "zoom": 0.07
   },
   {
    "image": "examples/example-01/p4_running.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "in",
    "zoom": 0.12,
    "fx": "whip"
   },
   {
    "image": "examples/example-01/p8_fall.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "in",
    "zoom": 0.09,
    "fx": "flash"
   },
   {
    "image": "examples/example-01/p7_crowd.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "pan_l",
    "zoom": 0.06
   },
   {
    "image": "examples/example-01/p6_car.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "drift",
    "zoom": 0.08
   },
   {
    "image": "examples/example-01/p9_edge.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "in",
    "zoom": 0.11
   },
   {
    "image": "examples/example-01/p11_girl.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "out",
    "zoom": 0.07,
    "shake": 1
   },
   {
    "image": "examples/example-01/p12_boydown.jpg",
-   "dur": 1.42,
+   "dur": 1.433333,
    "move": "drift",
    "zoom": 0.09
   },
   {
    "image": "examples/example-01/p5_back.jpg",
-   "dur": 1.46,
+   "dur": 1.466667,
    "move": "pan_l",
    "zoom": 0.06
   }
