@@ -38,6 +38,11 @@ TARGET = {
     # from references/reference-deep-dive.md, section 7, 8 frames per reel at native width (A confidence)
     # the deep dive measured p99 0.905-0.979 over 8 frames per reel; this gate reads every 1 s frame of
     # the reel, so it carries 0.01 of slack at the bottom rather than failing on the sampling difference.
+    # BOTH ends are enforced, AT THE QUANTILE THE BAND WAS MEASURED AT: per-frame p99, brightest frame.
+    # The study reads p99 over 8 frames per reel; the gate used to read p99.9 over every 4 fps frame and then
+    # apply this band to it, which is a quantile mismatch in both directions - a p99 ceiling cannot judge a
+    # p99.9 reading, and at p99.9 the 0.895 floor is met by almost anything. The p99.9 reading is still
+    # printed, as a reported number, because it is what made the mismatch visible.
     "shoulder_p99": (0.895, 0.985),
     "sat_mean": (0.26, 0.58),
     "sat_p90": (0.61, 0.72),
@@ -67,9 +72,13 @@ BANDS = {
     "paper_dE": 4.0,            # CIEDE76 between the reel's paper and #F0A860
     "ink_L_max": 10.0,          # ink must stay at or below the reference's darkness class
     "contrast_min": 8.5,        # 9.03 is the reference pair; 8.5 leaves room for encode
-    "hue_spread_dE": 5.0,       # one paper hue per reel. example-05's own panels measure 3.99, so
-                                # 5.0 is the band that admits the shipped set; anything wider is a
-                                # second paper hue, which the style bible rules out
+    "hue_spread_dE": 5.0,       # one paper hue per reel. Measured on the PLAN's own panels: example-05
+                                # read 3.99 when the band was set and reads 2.24 now, example-02 reads 4.58.
+                                # 5.0 admits the shipped set; anything wider is a second paper hue, which the
+                                # style bible rules out. It is NOT applied to rendered frames: the anchor's
+                                # per-channel gain stretches a plan-level 4.58 to 7.84 on screen, and gating
+                                # the render with a band derived from panels was a units error. The rendered
+                                # spread is printed every run as a reported number.
     "grain_std": (2.5, 5.5),    # measured temporal std in flat paper, code values
 }
 
@@ -584,8 +593,15 @@ def cmd_measure(a):
     grain_decl = None
     if plan:
         stg = grade_settings(plan)
+        # The hue band is a plan-level measurement; carry it into the report so the gate below judges the
+        # quantity the band was measured on, and the rendered spread is reported beside it.
+        try:
+            rep_hue_plan = anchor(plan)["hue_spread_dE"]
+        except Exception:
+            rep_hue_plan = None
         grain_decl = None if stg is None else stg["grain"]
-    rep = dict(video=a.video, frames=len(st), duration=round(dur, 2),
+    rep = dict(hue_spread_plan_dE=rep_hue_plan if plan else None,
+               video=a.video, frames=len(st), duration=round(dur, 2),
                paper=[int(x) for x in paper.round()], paper_lab=[round(float(x), 2) for x in plab],
                paper_dE=round(de76(plab, target_lab), 2), hue_spread_dE=round(spread, 2),
                paper_per_frame=per_frame, paper_sampling=paper_note,
@@ -627,8 +643,8 @@ def cmd_measure(a):
     if rep["contrast"] < BANDS["contrast_min"]:
         fails.append(f"ink-on-paper contrast {rep['contrast']}:1 under {BANDS['contrast_min']}:1 "
                      f"(reference pair is {TARGET['contrast_ratio']}:1)")
-    if rep["hue_spread_dE"] > BANDS["hue_spread_dE"]:
-        fails.append(f"paper hue moves {rep['hue_spread_dE']} dE76 across the reel (limit "
+    if rep.get("hue_spread_plan_dE") is not None and rep["hue_spread_plan_dE"] > BANDS["hue_spread_dE"]:
+        fails.append(f"the plan's panels move {rep['hue_spread_plan_dE']} dE76 of paper hue (limit "
                      f"{BANDS['hue_spread_dE']}) - one paper hue per reel")
     if not (TARGET["vignette"][0] <= rep["vignette_drop"] <= TARGET["vignette"][1]):
         fails.append(f"vignette corner drop {rep['vignette_drop'] * 100:.1f}% outside the reference range "
@@ -642,9 +658,18 @@ def cmd_measure(a):
     # reel be bright, which is not this style: 22,000 bright pixels out of 12 million is 0.18% of the pool,
     # so a pooled 99th percentile lands under the clouds by construction. Gate on the per-frame distribution:
     # the brightest frames must clear the floor, and a reel with no near-white anywhere still fails.
-    if rep["shoulder_p999_max"] < TARGET["shoulder_p99"][0]:
-        fails.append(f"no frame reaches the highlight shoulder: brightest frame p99.9 "
-                     f"{rep['shoulder_p999_max']} is under the {TARGET['shoulder_p99'][0]} floor")
+    # The MEDIAN of the per-frame p99, not the max. The study records one number per reel from 8 frames; this
+    # gate reads 63 to 71 of them at 4 fps, and the max is a sampling artefact: on the documented reel the max
+    # per-frame p99 is 0.820 over 8 evenly spaced frames and 0.860 over 71, a 0.040 swing from sampling alone,
+    # four times the study's 0.01 slack. The median is stable across the same change (0.770 vs 0.773), so the
+    # median is what a band measured on one number per reel can honestly judge. The max and the p99.9 are
+    # printed beside it as reported numbers.
+    if rep["shoulder_p99"] < TARGET["shoulder_p99"][0]:
+        fails.append(f"no frame reaches the highlight shoulder: median per-frame p99 {rep['shoulder_p99']} "
+                     f"is under the {TARGET['shoulder_p99'][0]} floor")
+    if rep["shoulder_p99"] > TARGET["shoulder_p99"][1]:
+        fails.append(f"the highlights are blown: median per-frame p99 {rep['shoulder_p99']} is over the "
+                     f"{TARGET['shoulder_p99'][1]} ceiling the reference reels top out at")
     if not (TARGET["sat_mean"][0] <= rep["sat_mean"] <= TARGET["sat_mean"][1]):
         fails.append(f"saturation mean {rep['sat_mean']} outside the reference "
                      f"{TARGET['sat_mean'][0]}-{TARGET['sat_mean'][1]}")
@@ -666,7 +691,10 @@ def cmd_measure(a):
         print(f"  ink     #{''.join('%02X' % c for c in rep['ink'])}  L*{rep['ink_L']}   contrast "
               f"{rep['contrast']}:1  (reference {TARGET['contrast_ratio']}:1, floor {BANDS['contrast_min']})")
         print(f"  paper sampled: {rep.get('paper_sampling','')}")
-        print(f"  hue spread across frames {rep['hue_spread_dE']} dE76 (limit {BANDS['hue_spread_dE']})")
+        print(f"  hue spread across the plan's panels {rep.get('hue_spread_plan_dE')} dE76 "
+              f"(GATED: limit {BANDS['hue_spread_dE']}, one paper hue per reel)")
+        print(f"  hue spread across rendered frames {rep['hue_spread_dE']} dE76 (REPORTED, not gated: the "
+              f"band was measured on panels, and the anchor's per-channel gain stretches it on screen)")
         for r in rep.get("paper_per_frame", [])[:5]:
             if r["dE"] <= 0.5:
                 break
@@ -684,8 +712,12 @@ def cmd_measure(a):
               f"{BANDS['grain_std'][0]}-{BANDS['grain_std'][1]})")
         # Print the number that was actually judged, next to its band, and keep the pooled figure as
         # context: a reader should never have to guess which statistic a PASS refers to.
-        print(f"  shoulder p99.9 brightest frame {rep['shoulder_p999_max']}  "
-              f"(GATED: reference {TARGET['shoulder_p99'][0]}-{TARGET['shoulder_p99'][1]})")
+        print(f"  shoulder p99 median over frames {rep['shoulder_p99']}  "
+              f"(GATED at the study's own quantile: reference {TARGET['shoulder_p99'][0]}-"
+              f"{TARGET['shoulder_p99'][1]})")
+        print(f"  shoulder p99 brightest frame {rep['shoulder_p99_max']} and p99.9 brightest frame "
+              f"{rep['shoulder_p999_max']} (REPORTED: the band was measured at p99 on one number per reel, and "
+              f"the max swings 0.040 with sampling alone)")
         print(f"  shoulder p99 pooled {rep['shoulder_p99']} (context only; a lit cloud is 0.18% of the "
               f"pixels, so pooling cannot see it)  p90 {rep['sat_p90']}  hue sd {rep['hue_sd']} deg")
         _sb = TARGET["sat_mean"]

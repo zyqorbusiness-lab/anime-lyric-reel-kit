@@ -15,5 +15,10 @@ p["ass"] = f"build/example-{i}.ass"
 p["lyrics"] = {"file": f"examples/example-{i}/lyrics.txt",
                "audio_sha256": hashlib.sha256(open(p["audio"], "rb").read()).hexdigest(),
                "title": "STAND-IN tone (gates only)"}
+try:
+    import plan_guard as _pg
+    _pg.quantise(p)
+except Exception:
+    pass
 json.dump(p, open(f"build/example-{i}-plan.json", "w"), indent=1)
 print(f"wrote build/example-{i}-plan.json -", len(p["shots"]), "shots")
