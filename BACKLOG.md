@@ -177,3 +177,28 @@ So the stand-in is doing two jobs - sync control and rhythm fixture - and they p
 whether the documented path should get its fast cuts from a stand-in built for rhythm (accented gaps, as
 `--accent` already supports) while the sync control keeps the exact onsets. Not decided here, and rhythm_gate
 was not touched.
+
+## Comparator calibration at 22a2ee9+, and the shot it cannot judge
+Measured with the two-sample, most-decisive-margin rule over both fixtures at the head of this cycle
+(`picture_gate --json`, all shots):
+
+    documented path, example-05, 24 shots
+      own-panel score:  min 0.334   p10 0.545   median 0.723   max 0.998
+      best-other score: max 0.774   median 0.608   (inflated by repeated panels: cut_under_vocal splits a
+                                                     line over a panel already used, so a shot's "other"
+                                                     panel is sometimes its own picture)
+    sync control, example-02, 11 shots
+      own-panel score:  min 0.509   p10 0.569   median 0.997   max 0.998
+      best-other score: max 0.473   median 0.368
+
+The documented path fails on one shot: shot 7, `p5_apart`, 0.334 against the 0.35 bar. It is NOT the wrong
+panel. The frame at that time is the right panel under a `slam` move, motion-blurred - edges smeared into the
+paper, so an edge-map comparison has almost nothing to score, and its best-other lands on the same 0.334
+because the frame carries no discriminating structure at all. The second-lowest score in the whole run, 0.471,
+is shot 18 on `p8_wall` under an `in` move: the same cause.
+
+So the two distributions do not overlap on a wrong panel; they overlap on BLURRED FRAMES. A bar cannot separate
+those, because the information is not in the frame. The options, none taken here: compare a blurred shot against
+a reference blurred by its own move (the "rendered reference" idea, ~0.2-0.5 s per distinct panel), or score
+fast-move shots on colour/ink layout rather than edges. Moving the 0.35 bar down would let every genuinely blank
+frame through, which is what the bar is for.

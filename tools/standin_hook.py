@@ -5,9 +5,17 @@ usage: standin_hook.py lyrics.txt --out build/hook04.wav [--dur 18.2] [--seed 7]
 
 The reference song in examples/example-04 and example-05 is private, so a clean clone has no audio and
 `make_reel.py` stops at the first stage. This makes a deterministic track with the same SHAPE as the
-hook: one voiced phrase per lyric line, at the times in the lyrics file, with a music bed under it and a
-dip at every phrase boundary. Every timing gate (vocal_align, the qc lyric gate) then runs exactly as it
-would on the real song.
+hook: one voiced phrase per lyric line, ON the times in the lyrics file (a control: if the tone is on the
+words, a caption that lands late is a defect and nothing else), with a music bed under it, a dip at every
+phrase boundary, and a clean stop a few milliseconds before each declared end so the phrase detector's
+estimate of the voice's end cannot sit past it. Every timing gate (vocal_align, the qc lyric gate) then runs
+exactly as it would on the real song.
+
+Two jobs, two fixtures. With no accents this is the SYNC CONTROL (example-02 runs on it): the phrases are on
+the declared times and nothing else moves. With --accent it is the RHYTHM fixture (the documented example-05
+path): irregular, syncopated hits in most gaps, so beatmap.py derives its grid from the audio rather than from
+a regular grid that happened to be regular. Its rhythm result says the machinery reads accents; it says
+nothing about the reference's rhythm or about any real song.
 
 THIS IS NOT A SONG. It is a synthetic tone whose phrase structure is known, so it can only prove that
 the machinery works: it says nothing about whether the words are right, how the hook sounds, or whether
@@ -95,21 +103,42 @@ def main():
         i0, i1 = int(s0 * a.sr), int(e0 * a.sr)
         f0 = 196.0 * (1.0 + 0.06 * np.sin(2 * np.pi * 0.21 * i))
         syll = max(2, len((hero + " " + rest).split()))
-        out[i0:i1] += 0.80 * phrase_tone(t[i0:i1] - s0, e0 - s0, f0, rng, syll)
+        seg = 0.80 * phrase_tone(t[i0:i1] - s0, e0 - s0, f0, rng, syll)
+        # A clean stop: the tone reaches zero a few milliseconds BEFORE the declared end, so the phrase
+        # detector's estimate of where the voice ends cannot sit past it. The first version ended on its own
+        # decay tail, and the detector read the end 30 ms late - which then failed qc's exit tolerance on a
+        # reel that was doing exactly what the lyric file said.
+        _f = max(1, int(0.012 * a.sr))
+        if seg.size > 2 * _f:
+            seg[-_f:] *= np.linspace(1.0, 0.0, _f)
+            seg[:_f] *= np.linspace(0.0, 1.0, _f)
+        out[i0:i1] += seg
     for i in range(len(spans) - 1):
         m = (t >= spans[i][1]) & (t < spans[i + 1][0])
         out[m] *= 0.45
     if a.accent > 0:
-        # A short low thump, decaying, centred in each gap: a beat for a fast hit to land on.
+        # Hits in the gaps, and deliberately NOT a second metronome: position, length and presence all vary
+        # from gap to gap, from the seed. A regular click track would give beatmap a grid that came from the
+        # fixture's regularity rather than from musical structure, and then a green rhythm result would be
+        # manufactured one level down. These are syncopated: some near the phrase end, some near the next
+        # onset, some missing.
         for i in range(len(spans) - 1):
             if (i - a.accent_offset) % max(1, a.accent_every) or i < a.accent_offset:
                 continue
-            c = (spans[i][1] + spans[i + 1][0]) / 2.0
-            j0 = int((c - 0.01) * a.sr)
-            j1 = int((c + a.accent) * a.sr)
+            if rng.random() < 0.35:
+                continue                                     # a gap with no hit
+            g0, g1 = spans[i][1], spans[i + 1][0]
+            glen = max(0.05, g1 - g0)
+            pos = g0 + glen * (0.2 + 0.6 * rng.random())      # anywhere in the gap, not its centre
+            ln = a.accent * (0.6 + 0.8 * rng.random())
+            j0 = int(pos * a.sr)
+            j1 = int(min(pos + ln, g1) * a.sr)
+            if j1 - j0 < 8:
+                continue
             seg = t[j0:j1] - t[j0]
-            out[j0:j1] += 1.6 * np.exp(-seg / (a.accent / 2.0)) * np.sin(2 * np.pi * 82.0 * seg)
-    peak = float(np.abs(out).max())
+            f = 70.0 + 40.0 * rng.random()
+            out[j0:j1] += (1.2 + 0.6 * rng.random()) * np.exp(-seg / (ln / 2.0)) * np.sin(2 * np.pi * f * seg)
+    peak = float(np.abs(out).max()) or 1e-9
     out = out / max(peak, 1e-9) * 0.72
     pcm = (out * 32767).astype("<i2")
     import os

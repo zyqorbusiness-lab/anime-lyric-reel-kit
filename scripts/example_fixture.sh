@@ -12,7 +12,11 @@
 # examples 01-03 ship a TIMED lyric file (start|end|hero|rest), so there is no --lines: vocal_align is for an
 # untimed lyric sheet, and running it on a timed file reads the timestamps as words.
 #
-# It proves the machinery, not the song: never ship a reel cut to this track.
+# Two fixtures, two controls. This script builds the SYNC control: no accents, so every phrase sits exactly on
+# the time its lyric line declares, and a caption that lands late is a defect rather than a measurement of the
+# stand-in. The documented path (scripts/standin_fixture.sh) builds the RHYTHM fixture instead - irregular
+# accented hits in the gaps - because that one exists to show the cut structure coming out of the audio.
+# Neither proves anything about a real song: never ship a reel cut to either track.
 set -e
 cd "$(dirname "$0")/.."
 ID=${1:?usage: scripts/example_fixture.sh 01|02|03}
