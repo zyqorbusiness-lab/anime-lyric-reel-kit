@@ -110,7 +110,15 @@ def main():
 
     la = _load("lyric_asr", "lyric_asr.py")
     rows = read_lines(lyrics)
-    words, wav, engine = la.transcribe(audio, a.engine, work=a.work, model_dir=a.model)
+    try:
+        words, wav, engine = la.transcribe(audio, a.engine, work=a.work, model_dir=a.model)
+    except la.NoEngine as e:
+        # 78 is EX_CONFIG: this machine cannot run the check. It is not a verdict on the words.
+        print(f"lyric_check: not run: no ASR engine here ({e})")
+        print("              the lines are placed on the detected sung phrases in order; this cannot tell "
+              "you the words are what is sung, and a wrong file with the same line count passes every "
+              "other gate")
+        sys.exit(78)
     if not words:
         print("lyric_check: the ASR heard no words at all - nothing can be verified")
         sys.exit(2)

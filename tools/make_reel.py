@@ -39,6 +39,21 @@ def run(stage, cmd):
         sys.exit(f"FAILED at {stage}")
     return out
 
+def lyric_check_outcome(rc):
+    """What the run does with lyric_check's exit code.
+
+    0 is a clean verdict. 78 (EX_CONFIG) means this machine has no ASR engine, so the words were not
+    verified - that is tolerated and said out loud. Anything else is a verdict about the words - 1 means
+    lines that are not in the audio, 2 means nothing was heard at all - and a verdict fails the run. A gate
+    must not become a note.
+    """
+    if rc == 0:
+        return "ok"
+    if rc == 78:
+        return "skipped"
+    return "fail"
+
+
 SKIPPED = []
 
 
@@ -209,13 +224,19 @@ def main():
     if plan.get("fixture"):
         skip("qc.lyric_gate", "fixture plan (qc says so on its own line too)")
     lc = [a.py, f"{here}/lyric_check.py", "--plan", work, "--report", "build/lyric-check.json"]
-    try:
-        run("lyric_check", lc)
-    except SystemExit:
-        # Not a missing feature: the contract is that the words in the declared lyric file are placed on the
-        # vocal. Whether that file is what the recording says is the user's check, not the pipeline's.
-        print("[lyric_check] not run: the words come from the declared lyric file and are placed on the "
-              "vocal; whether that file matches the recording is outside what this pipeline checks")
+    print(f"[lyric_check] {' '.join(lc)}")
+    _lc = subprocess.run(lc, capture_output=True, text=True)
+    if (_lc.stdout or "").strip():
+        print("  " + _lc.stdout.strip().replace("\n", "\n  "))
+    _outcome = lyric_check_outcome(_lc.returncode)
+    if _outcome == "skipped":
+        # No engine on this machine. That is the only code this stage tolerates: a verdict - the words are
+        # not in the audio (1), or nothing was heard at all (2) - fails the run like any other gate.
+        print("[lyric_check] SKIPPED: no ASR engine here, so the words were not verified against the song")
+    elif _outcome == "fail":
+        if (_lc.stderr or "").strip():
+            print("  " + _lc.stderr.strip().replace("\n", "\n  "))
+        sys.exit("FAILED at lyric_check")
     # A fixture plan is built to exercise the chain, not to look like the references: its panels carry no
     # grain and one saturation mode by construction, so the style gates cannot pass and are not asked to.
     # They are skipped by name and out loud; every other stage still runs.

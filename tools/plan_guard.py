@@ -43,22 +43,33 @@ def fixture_marker_error(plan):
     a stand-in, is a real edit: on that plan the marker is an error rather than a shortcut, and it would
     quietly ship a reel nobody gated.
     """
+    status, msg = fixture_marker_status(plan)
+    return msg if status == "refused" else None
+
+
+def fixture_marker_status(plan):
+    """("absent" | "legitimate" | "unchecked" | "refused", message).
+
+    "legitimate" means the marker was CHECKED and the plan declares no real track. "unchecked" means there
+    was nothing to check it against - no track in the plan, or no hash - and that is not the same statement,
+    so a gate must not print one when it means the other.
+    """
     if not plan.get("fixture"):
-        return None
+        return "absent", None
     lyr = plan.get("lyrics") or {}
     audio = plan.get("audio") or ""
     sha = (lyr.get("audio_sha256") or "").strip().lower()
     if not audio or not sha or not os.path.exists(audio):
-        return None
+        return "unchecked", ("the plan declares no track (or no hash) to check the marker against")
     h = hashlib.sha256(open(audio, "rb").read()).hexdigest().lower()
     if h != sha:
-        return None                                   # the plan is not even pointing at that track
+        return "legitimate", None                     # the plan is not even pointing at that track
     title = lyr.get("title") or ""
     if STANDIN_TITLE.search(title):
-        return None
-    return (f"plan is marked fixture: true but declares a real track: lyrics.audio_sha256 matches {audio} "
-            f"and the title {title!r} is not a stand-in. The marker is for a plan with no real track; on a "
-            f"real edit it is an error, not a shortcut")
+        return "legitimate", None
+    return "refused", (f"plan is marked fixture: true but declares a real track: lyrics.audio_sha256 matches "
+                       f"{audio} and the title {title!r} is not a stand-in. The marker is for a plan with no "
+                       f"real track; on a real edit it is an error, not a shortcut")
 
 KNOWN_ZONES = ("tc", "bc", "tl", "tr", "bl", "br", "ml", "mr")
 

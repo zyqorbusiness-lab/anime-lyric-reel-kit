@@ -57,7 +57,9 @@ def test_without_an_ass_it_refuses_to_guess(tmp_path, media):
     assert p.returncode != 0
     # The refusal now happens once, at plan load, in plan_guard - check_zones forwards placement to zone_ink
     # and the guard is what asks whether there is an ASS to measure at all. Assert the current mechanism.
-    assert "declares no ASS track" in (p.stdout + p.stderr), p.stdout + p.stderr
+    # check_zones says it itself: the load guard no longer takes the words away from the gate that
+    # reports them.
+    assert "no ASS to measure" in (p.stdout + p.stderr), p.stdout + p.stderr
 
 
 def test_the_fallback_refuses_to_score_without_zone_ink(tmp_path, media):

@@ -80,9 +80,16 @@ def ensure_vosk_model(model_dir="build/models", url=VOSK_HI_URL):
     return path
 
 
+class NoEngine(RuntimeError):
+    """The ASR engine this run asked for is not installed. Distinct from a verdict about the words."""
+
+
 def vosk_words(wav, model_dir="build/models"):
     """[(word_devanagari, start_s, end_s), ...] from the offline Hindi model."""
-    from vosk import Model, KaldiRecognizer, SetLogLevel
+    try:
+        from vosk import Model, KaldiRecognizer, SetLogLevel
+    except ImportError as e:
+        raise NoEngine(f"vosk is not installed ({e}); pip install vosk and fetch the model")
     import wave
     SetLogLevel(-1)
     model = Model(ensure_vosk_model(model_dir))

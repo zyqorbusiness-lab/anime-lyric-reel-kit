@@ -124,8 +124,14 @@ def main():
             if hashlib.sha256(open(plan["audio"],"rb").read()).hexdigest() != lyr["audio_sha256"]:
                 fails.append("lyrics were timed for a DIFFERENT track (audio hash mismatch) - retime them")
         if plan.get("ass") and plan.get("fixture"):
-            notes.append("FIXTURE: the marker is legitimate (this plan declares no real track), so the lyric "
-                         "gate is skipped: this run says nothing about whether the words sit on the vocal")
+            _st, _why = _pg.fixture_marker_status(plan)
+            if _st == "legitimate":
+                notes.append("FIXTURE: the marker was checked and is legitimate (this plan declares no real "
+                             "track), so the lyric gate is skipped: this run says nothing about whether the "
+                             "words sit on the vocal")
+            else:
+                notes.append(f"FIXTURE: the marker could NOT be checked ({_why}), so the lyric gate is "
+                             f"skipped: this run says nothing about whether the words sit on the vocal")
         elif plan.get("ass") and not lyr:
             fails.append("no lyric source declared in the plan (plan.lyrics) - cannot prove the words "
                          "belong to this track")

@@ -2,7 +2,7 @@
 import json, os
 
 import fixtures_media as F
-from kit import run_tool, sha256, write_lyrics, write_plan
+from kit import load_tool, run_tool, sha256, write_lyrics, write_plan
 
 
 def test_one_command_runs_the_whole_chain(pipeline_take):
@@ -77,3 +77,12 @@ def test_a_plan_without_its_audio_stops_immediately(tmp_path, media):
     p = run_tool("make_reel.py", plan, "--out", tmp_path / "reel.mp4")
     assert p.returncode != 0
     assert "plan.audio missing" in p.stderr, p.stderr
+
+
+def test_a_lyric_verdict_fails_the_run_and_a_missing_engine_does_not():
+    """0 clean, 78 no engine (tolerated), anything else is a verdict about the words and stops the run."""
+    mr = load_tool("make_reel.py")
+    assert mr.lyric_check_outcome(0) == "ok"
+    assert mr.lyric_check_outcome(78) == "skipped"
+    assert mr.lyric_check_outcome(1) == "fail"      # a line is not in the audio
+    assert mr.lyric_check_outcome(2) == "fail"      # the ASR heard nothing at all
