@@ -202,3 +202,38 @@ those, because the information is not in the frame. The options, none taken here
 a reference blurred by its own move (the "rendered reference" idea, ~0.2-0.5 s per distinct panel), or score
 fast-move shots on colour/ink layout rather than edges. Moving the 0.35 bar down would let every genuinely blank
 frame through, which is what the bar is for.
+
+## C50: the margin rule was degenerate on a third of the documented path
+best_other included shots that declare the SAME panel, so on the documented path (9 of 24 shots repeat a panel,
+because cut_under_vocal splits a line over a panel already on screen) a shot was compared against its own
+picture: the margin was identically 0.000 and max() picked the first sample, the blurriest one. Same-image
+shots are now excluded from best_other and ties break toward the higher own score. The calibration below was
+re-measured after that, and after the reference became a rendered one.
+
+## Rendered reference: the gate compares like for like, with four limits
+The reference for a shot is now the declared panel put through the shot's own move and zoom at the sampled
+frame, so a `slam`'s upscaled softness is on both sides. Limits, written here so the next reader does not have
+to rediscover them:
+- Two panels that render within noise of each other are indistinguishable at that crop, and the honest output
+  is to say so rather than pick one. On this tree the near-duplicate pair is example-02's p10_wide/p11_walk_away.
+- The reference is computed by picture_gate's own `z_at`, mirroring assemble.py's expressions rather than
+  calling them: if both sides came from assemble's code, a bug there would be invisible to the gate.
+- A severely blurred frame is a diagnostic, not a decision - the gate says the frame is soft and why.
+- It costs about 0.2-0.5 s per distinct panel, which is why the whole gate went from ~7 s to ~20 s on 24 shots.
+
+## Near-duplicate panels are judged on the panels, not on rendered frames
+Fixed crop, fixed zoom, same edge comparison, no render: deterministic, milliseconds, and a verdict about the
+art cannot depend on the gate's eyesight. Only ADJACENT shots are judged, because reusing a panel across a
+split is the edit working. Measured separation on this tree: an identical adjacent pair scores 1.000, the
+closest distinct adjacent pair 0.514, so the 0.95 threshold has a wide margin rather than a tuned one. Failing
+by default is deliberate - a flag-and-allow would be the silent pass with a sentence attached. The one way to
+say yes is `repeat_ok` on the later shot, and then the gate prints that it was accepted by the plan.
+
+## rhythm_gate at 24 shots, 11 cuts under the vocal (first measurement)
+    shots 24, median 0.59s, under 0.7s 54%, max 2.12s
+    smear entries 3/24 = 12%   flash entries 0
+    RHYTHM GATE: FAIL - shot median 0.59s outside the measured band 0.8-1.6s
+With the irregular accented stand-in the planner now clears the fast-cut floor (54% against 30%) and breaks the
+other side of the band: eleven splits across thirteen lines pull the median to 0.59 s. That is a kit finding in
+cut_under_vocal, not a fixture artifact - the split count is not bounded by the median band. rhythm_gate was not
+touched.

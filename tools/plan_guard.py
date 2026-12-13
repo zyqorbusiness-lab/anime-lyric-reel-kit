@@ -30,9 +30,12 @@ import os
 import re
 import sys
 
-# Titles a stand-in track carries. A plan whose track is real and whose title is not one of these is an
-# edit, not a fixture.
-STANDIN_TITLE = re.compile(r"stand-?in|fixture|synthetic|test[- ]?signal|probe|placeholder", re.I)
+# The exact titles this repo's own scripts write on a stand-in track. This was a substring allowlist
+# (stand-in, fixture, synthetic, probe...), which was a hole: a real song titled with one of those words was
+# ALLOWED - the hash matches because the lyrics really were timed for that audio, and the hash proves that, not
+# that the audio is a song. Six words an author controls skipped seven gates. Exact titles only, so satisfying
+# it is a deliberate act, not a word in a title.
+STANDIN_TITLES = {"stand-in hook", "stand-in tone (gates only)", "fixture"}
 
 
 def fixture_marker_error(plan):
@@ -64,8 +67,8 @@ def fixture_marker_status(plan):
     h = hashlib.sha256(open(audio, "rb").read()).hexdigest().lower()
     if h != sha:
         return "legitimate", None                     # the plan is not even pointing at that track
-    title = lyr.get("title") or ""
-    if STANDIN_TITLE.search(title):
+    title = (lyr.get("title") or "").strip().lower()
+    if title in STANDIN_TITLES:
         return "legitimate", None
     return "refused", (f"plan is marked fixture: true but declares a real track: lyrics.audio_sha256 matches "
                        f"{audio} and the title {title!r} is not a stand-in. The marker is for a plan with no "
