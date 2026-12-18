@@ -126,3 +126,25 @@ distance from the highlight edge: +4.6 at 4 px, +2.2 at 8 px, 0 at 24 px. Over p
   reel pixels, which this lane does not have.
 - The song is private, so the numbers above come from a stand-in track (`tools/standin_hook.py`, one voiced
   phrase per lyric line). Every number here is a picture measurement and does not depend on the audio.
+
+## Why the example plan's vignette is 0.08 and not 0.12
+
+Measured on 2026-12-18, three runs of the documented path with everything else identical:
+
+| plan `vignette` | corner drop measured by `grade measure` | shoulder p99 median | central near-white |
+|---|---|---|---|
+| 0.08 | 6.8% | 0.839 | 0.38% |
+| 0.12 (the old value) | 11.0% | 0.814 | 0.16% |
+| 0.16 | 14.9% | 0.801 | 0.09% |
+
+The reference set measures a corner drop of **-6% to +25%, median 8%** (deep dive section 7). At 0.12 this kit
+was at 11%, roughly 1.4x the style's median, and the extra darkening cost 0.025 of the shoulder - the quantity
+the grade gate fails on. At 8% the paper is flat to the border the way the references are, and the shoulder is
+0.839.
+
+The example plan therefore uses 0.08. This is a correction toward the measured style, not a tuning to pass a
+gate: the shoulder still does not reach 0.895 at 8% (0.839), so the vignette was never the whole gap, only part
+of it. The remaining gap is near-white area in the central field, which is an art question (see BACKLOG).
+
+Do not lower it below the reference band's low end (-6%, two reels brighter at the corners) and do not raise it
+back toward 0.12 without a measurement that says the references are darker than this table says.

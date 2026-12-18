@@ -7,7 +7,7 @@
  "ass": "build/lyrics-05.ass",
  "fontsdir": "assets/fonts",
  "grain": 0.04,
- "vignette": 0.12,
+ "vignette": 0.08,
  "lyrics": {
   "file": "examples/example-04/lyrics.txt",
   "audio_sha256": "04c6c1b67d6f17ca2c59acfb534920cd4c3c257bcad55660a3bcfec219f36a34",
