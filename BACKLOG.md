@@ -493,3 +493,45 @@ re-timed shots straight back into that file. It is the right behaviour for the c
 copy, the original is untouched) and it was documented as an unconditional promise. SKILL.md now says when the
 copy happens and that an already-vertical plan is edited in place. Do not make it always copy: a staged copy of a
 plan the caller already owns is a second file that drifts from the one they edit.
+
+## The paper share is 65% against the bible's 25-45%, and it is a separate gap from the shoulder
+Measured by `grade.py measure` on the documented run at e3b2984 (out/reel-05.mp4, stand-in fixture): paper
+share 65%, ink share 6%, clipped 0.0%, against the bible's video bands of paper 25-45% and ink 10-25%. This is
+reported, not gated, and it is not the same defect as the shoulder.
+
+Why it is high: the reference frames carry two more tones than our panels do - a paper highlight family
+(#F0D8C0 / #F0F0D8, 9-16% of the frame, median 10%) and a paper shadow (#D89048, median 2%) - so their paper
+share is broken up by tone, while our panels are one flat paper with thin line art on top. Nothing about the
+timing, the words or the composition is involved.
+
+Two ways out, both for later, neither free:
+1. Art: draw the panels with the study's own two extra tones (a lit area and a shadow area inside the paper
+   family). That is what the references have, it lands the share in band, and it changes no composition - but
+   it is a redraw of every panel, so it belongs to a panel pass, not to a lighting fix.
+2. Grade: split the paper into core and highlight tones in the render instead of the art. Cheaper, but the
+   anchor is one per-channel gain to #F0A860 and the hue gate reads the paper mode, so a second tone moves the
+   paper reading and needs its own measurement before it is trusted. Do not assume it is a small change.
+
+Do not solve this by recomposing approved art, and do not treat the shoulder fix as having fixed it: they are
+different measurements of different things.
+
+## The shoulder floor cannot be reached by lighting these panels: the paper family tops out at 0.858
+The grade gate needs the median per-frame p99 of relative luminance at or above 0.895. Measured on the six
+dark panels at e3b2984: near-white (Y >= 0.895) covers 0.17-0.74% of the frame, and the p99 needs about 1% of
+the frame up there. The study's own paper-highlight colours cannot supply it: #F0D8C0 is Y 0.714 and the
+brightest of the family, #F0F0D8, is 0.858 - under the floor by construction. The reference reels reach
+0.905-0.979 with near-white *area*: lit clouds, white collars, the whites of eyes, over roughly 1-3% of frame.
+
+Three things were tried and measured before this was written down, and all three are wrong for a reason:
+- A soft radial patch of light in the empty sky: p99 0.939, and it reads as a bloom. This style has no
+  halation (references/grade.md: the ring outside a dark stroke measures DARKER on 11 of the 14 reference
+  reels), so a soft glow is the one thing that cannot be added to it.
+- A luminance lift of the drawn whites: p99 0.939, but it whitens bare skin - p11_walk's legs go white, which
+  reads as stockings - and flattens hair, because in this style skin IS paper and the drawn whites are the
+  same value as skin highlights.
+- The same lift gated on saturation so paper and skin stay put: skin survives, hair still flattens in the
+  close-up, and p5_apart only reaches 0.864, because its whites are two small clouds.
+
+So the honest fix is white AREA, not a curve: a drawn cloud in the empty sky of the panels that are short, or
+white garments as the references have. Both are art additions and both are the user's call. The harness for
+these experiments is `tools/light_panel.py` (untracked while the route is undecided).
