@@ -533,5 +533,6 @@ Three things were tried and measured before this was written down, and all three
   close-up, and p5_apart only reaches 0.864, because its whites are two small clouds.
 
 So the honest fix is white AREA, not a curve: a drawn cloud in the empty sky of the panels that are short, or
-white garments as the references have. Both are art additions and both are the user's call. The harness for
-these experiments is `tools/light_panel.py` (untracked while the route is undecided).
+white garments as the references have. Both are art additions and both are the user's call. The pass that does the
+white-area route is `tools/panel_light.py`; it pastes a cloud the set already drew and lifts only that
+cloud's own fill, so nothing already drawn moves.

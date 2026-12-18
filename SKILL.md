@@ -207,6 +207,14 @@ central field where the vignette is weakest, with 10-15% of the frame in the hig
 without one fail with "no frame reaches the highlight shoulder", and the fix is a lighting pass on the panel,
 never a lighter paper and never a wider band.
 
+`tools/panel_light.py` is that pass. It pastes a cloud the set already drew (`assets/cloud-sprite.png`, taken
+from the set's own art at 1:1, `--mirror` so it is not a stamp) into empty sky and lifts only that cloud's own
+fill to the target luma, leaving every pixel outside it alone: `panel_light.py panel.jpg --sprite
+assets/cloud-sprite.png --at 0.58,0.10 --mirror --report`. Two other routes look fine on a number and are
+wrong: a soft radial patch of light reads as a bloom (this style has no halation), and a luminance lift of the
+drawn whites whitens bare skin, because in this style skin IS paper. Check the result by eye before shipping -
+a cloud that is out of scale with the panel's own clouds reads as pasted.
+
 ### Step 5 — Move them
 
 Camera moves are set per shot with `move` in the plan: `drift` (slow push plus a tiny handheld wobble, the
