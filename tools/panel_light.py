@@ -45,6 +45,11 @@ def srgb_encode(lin):
     return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(np.clip(lin, 0, None), 1 / 2.4) - 0.055)
 
 
+def smoothstep(x):
+    x = np.clip(x, 0.0, 1.0)
+    return x * x * (3 - 2 * x)
+
+
 def sprite_mask(sprite, feather=1.2):
     a = np.asarray(sprite, dtype=np.float64) / 255.0
     paper = np.array(SPRITE_PAPER, dtype=np.float64) / 255.0
@@ -87,6 +92,37 @@ def light(panel, sprite, at, mirror=False, peak=0.94):
     return Image.fromarray((np.clip(srgb_encode(out), 0, 1) * 255).round().astype(np.uint8))
 
 
+def garment(panel, boxes, peak=0.97, sat_max=0.35, lo=0.55, hi=0.75):
+    """Lift the drawn whites of the garments inside the given boxes, and nothing else.
+
+    Garment whites (collars, shirt folds) are near-neutral and bright; skin in this style is warm paper. A
+    saturation gate alone is not enough - a girl's bare legs read pale and neutral too, which is how an earlier
+    whole-panel lift turned them into stockings - so the lift is also confined to boxes drawn around the
+    garments. Every pixel outside those boxes is returned unchanged.
+    """
+    arr = np.asarray(panel.convert("RGB"), dtype=np.float64) / 255.0
+    lin = srgb_decode(arr)
+    y = rel_y(arr)
+    mx = arr.max(-1); mn = arr.min(-1)
+    sat = np.where(mx > 1e-6, (mx - mn) / np.maximum(mx, 1e-6), 0.0)
+    w = smoothstep((y - lo) / max(hi - lo, 1e-6))
+    w = w * (1.0 - smoothstep((sat - sat_max * 0.6) / max(sat_max * 0.4, 1e-6)))
+    h, W = y.shape
+    m = np.zeros((h, W))
+    for box in boxes:
+        x0, y0, x1, y1 = box
+        m[int(y0 * h):int(y1 * h), int(x0 * W):int(x1 * W)] = 1.0
+    m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)),
+                   dtype=np.float64) / 255.0
+    w = w * m
+    target = TARGET_LIN * (float(peak) / TARGET_Y)
+    if target.max() > 1.0:
+        raise SystemExit(f"--peak {peak} is above what this warm hue reaches without clipping "
+                         f"({TARGET_Y:.3f})")
+    out = lin + (target - lin) * w[..., None]
+    return Image.fromarray((np.clip(srgb_encode(out), 0, 1) * 255).round().astype(np.uint8))
+
+
 def report(panel, tag=""):
     rgb = np.asarray(panel.convert("RGB"), dtype=np.float64) / 255.0
     y = rel_y(rgb)
@@ -97,23 +133,34 @@ def report(panel, tag=""):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("panel")
-    ap.add_argument("--sprite", required=True, help="the cloud image to paste, cropped from a panel that has one")
-    ap.add_argument("--at", required=True, help="top-left corner in normalised panel coordinates, x,y")
+    ap.add_argument("--sprite", default="", help="the cloud image to paste, cropped from a panel that has one")
+    ap.add_argument("--at", default="", help="top-left corner in normalised panel coordinates, x,y")
     ap.add_argument("--mirror", action="store_true", help="flip the sprite so it is not a stamp")
     ap.add_argument("--peak", type=float, default=0.94,
                     help="relative luminance the cloud's fill reaches (floor 0.895, ceiling 0.985)")
     ap.add_argument("--out", default="", help="where to write; defaults to overwriting the panel")
     ap.add_argument("--quality", type=int, default=95)
+    ap.add_argument("--garment", action="append", default=[],
+                    help="x0,y0,x1,y1 box around a garment to lift instead of pasting a cloud; repeatable")
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
 
-    at = tuple(float(v) for v in a.at.split(","))
-    if len(at) != 2:
-        sys.exit(f"--at wants x,y, got {a.at!r}")
+    at = ()
+    if not a.garment:
+        at = tuple(float(v) for v in a.at.split(","))
+        if len(at) != 2:
+            sys.exit(f"--at wants x,y, got {a.at!r}")
     panel = Image.open(a.panel)
     if a.report:
         report(panel, f"{os.path.basename(a.panel)} before: ")
-    lit = light(panel, Image.open(a.sprite), at, a.mirror, a.peak)
+    if a.garment:
+        boxes = [tuple(float(v) for v in b.split(",")) for b in a.garment]
+        for b in boxes:
+            if len(b) != 4:
+                sys.exit(f"--garment wants x0,y0,x1,y1, got {b!r}")
+        lit = garment(panel, boxes, a.peak)
+    else:
+        lit = light(panel, Image.open(a.sprite), at, a.mirror, a.peak)
     if a.report:
         report(lit, f"{os.path.basename(a.panel)} after:  ")
     out = a.out or a.panel
