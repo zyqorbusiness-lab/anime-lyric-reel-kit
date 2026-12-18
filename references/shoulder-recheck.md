@@ -32,11 +32,17 @@ near-white **0.03%**.
 - It is **not** a floor every reference meets. Three do not: 0.664 (a night reel, 17% shadow), 0.857 and 0.880.
   The deep dive's 8-frame sample hid them, which is the same sampling error this week was about: a statistic
   read off a handful of frames is not the distribution.
-- So the honest statement of the bar is "about the reference median", not "the reference minimum". A reel at
-  0.895 is a typical reference reel; a reel under it is not automatically wrong, and a reel at 0.664 is a
-  reference.
+- So the honest statement of the bar is "about the reference median", not "the reference minimum". **A reel at
+  0.895 is a typical reference reel.** Three of these fourteen do not reach it, and one of them (0.664, a night
+  reel) is a reference in good standing - so a reel under the floor is not automatically wrong, and 0.895 is
+  not a pass mark that the references themselves meet.
+- **The sampling catch, stated plainly:** the deep dive read 8 frames per reel and reported 0.905-0.979; every
+  frame at 4 fps gives 0.664-0.942. Eight frames hid three failures. A number read off a handful of frames is
+  not the distribution, and this is the same error the gate work has been about all week - it just happened one
+  level up, in the study the gate was calibrated against.
 - Our gap is large and it is in the right place: 0.03% of the central field carries near-white against a
-  reference median of 3.4% (range 0-8.2%). That, not a curve, is what the panel work has to close.
+  reference median of 3.4% (range 0-8.2%). That, not a curve, is what the panel work has to close. **The target
+  for the panels is the central near-white share: 3-4% of the central field.**
 
 Do not lower the floor to make the current reel pass, and do not treat this table as licence to relabel the
 gate: the floor is a policy number and the policy belongs to the user. What the table changes is the target the
