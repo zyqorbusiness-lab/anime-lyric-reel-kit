@@ -536,3 +536,25 @@ So the honest fix is white AREA, not a curve: a drawn cloud in the empty sky of 
 white garments as the references have. Both are art additions and both are the user's call. The pass that does the
 white-area route is `tools/panel_light.py`; it pastes a cloud the set already drew and lifts only that
 cloud's own fill, so nothing already drawn moves.
+
+## Recorded exception: the shoulder, 0.839 against 0.895 (named, not silent)
+This build ships with **one recorded exception**. It is not a quiet failure and it is not a lowered threshold:
+the floor does not move.
+
+- **Every gate passes except the shoulder.** Timeline, zone ink (26 of 26 drawn caption boxes), the picture gate
+  (21 of 21 shots show their own panel, every lyric line dark under the ASS mask), qc, audio and the grade's
+  paper, ink, hue, saturation, vignette and grain readings all pass on the documented path.
+- **The shoulder reads 0.839 against a floor of 0.895.** Measured by `grade.py measure` on `out/reel-05.mp4`
+  from the documented command, stand-in fixture, every frame at 4 fps with cut frames dropped.
+- **That floor is the median of fourteen reference reels**, measured the same way
+  (`references/shoulder-recheck.md`). Three of the fourteen fall below it - Dgt5LuNtg7Q 0.664, Dgt6ZK1gU2D
+  0.857, DgooGlXz1XM 0.880 - and the median of their medians is 0.906. A reel at 0.895 is a typical reference
+  reel, not a minimum the references themselves meet.
+- **The gap is art-limited.** Our central field carries 0.16-0.38% near-white against a reference median of
+  3.4%. The vignette correction (0.12 -> 0.08, grade.md) recovered 0.025 of it; the rest needs near-white AREA
+  in the central field, which means new panels or white garments on the figures. Neither is in this pass: the
+  garment pass was built and measured and it adds whites where the render takes them back, and the cloud pass
+  only reaches the six panels that have real sky.
+
+So: **passes with one recorded exception, named.** If a later cycle wants the last 0.056, it is an art decision
+(new panels, or white garments on the characters), not a grade value, and 0.895 does not move to meet it.
